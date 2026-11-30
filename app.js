@@ -110,20 +110,42 @@ function finishRun(){const D=day(); const km=parseFloat($("#run-km").value), min
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
 
 /* ---------- rest-day stretching ---------- */
+const SL=()=>(P().stretch&&P().stretch.length?P().stretch:STRETCH);
 let stT=null, stI=-1, stLeft=0;
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
-function renderStretch(box,D){const tot=STRETCH.reduce((a,x)=>a+x[1],0); const done=D.stretch;
+function renderStretch(box,D){const tot=SL().reduce((a,x)=>a+x[1],0); const done=D.stretch;
   box.innerHTML=`<h2 style="margin-bottom:2px">Rest day: stretch &amp; yoga</h2><p class="mute" style="margin:0 0 12px">About ${Math.round(tot/60)} minutes, nice and easy. Breathe slowly and never push into pain.</p>
    <div id="st-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${stI>=0?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
-   <div class="st-list">${STRETCH.map((x,i)=>`<div class="st-row${i===stI?" on":""}${i<stI||done?" past":""}" data-i="${i}"><span class="st-n">${i+1}</span><div class="sp"><b>${esc(x[0])}</b><span class="mute small">${esc(x[2])}</span></div><span class="st-t">${mmss(x[1])}</span></div>`).join("")}</div>
+   <div class="st-list">${SL().map((x,i)=>`<div class="st-row${i===stI?" on":""}${i<stI||done?" past":""}" data-i="${i}"><span class="st-n">${i+1}</span><div class="sp"><b>${esc(x[0])}</b><span class="mute small">${esc(x[2])}</span></div><span class="st-t">${mmss(x[1])}</span></div>`).join("")}</div>
    ${done?`<div class="done-banner">Stretch logged. Your body thanks you.</div>`:`<div class="row" style="margin-top:12px"><button class="primary sp" id="st-go">${stI>=0?"Pause":"Start guided"}</button><button class="ghost" id="st-done">Mark done</button></div>`}`;
   if(stI>=0) updStretch()}
-function updStretch(){const el=$("#st-now"); if(!el) return; const x=STRETCH[stI]; el.style.display="block";
-  el.innerHTML=`<div class="small">Now · ${stI+1} of ${STRETCH.length}</div><div style="font-size:22px;font-family:'Barlow Condensed';font-weight:700">${esc(x[0])} · ${mmss(stLeft)}</div>`;
+function updStretch(){const el=$("#st-now"); if(!el) return; const x=SL()[stI]; el.style.display="block";
+  el.innerHTML=`<div class="small">Now · ${stI+1} of ${SL().length}</div><div style="font-size:22px;font-family:'Barlow Condensed';font-weight:700">${esc(x[0])} · ${mmss(stLeft)}</div>`;
   $$(".st-row").forEach(r=>{const i=+r.dataset.i; r.classList.toggle("on",i===stI); r.classList.toggle("past",i<stI)})}
-function stretchTick(){stLeft--; if(stLeft<=0){stI++; if(stI>=STRETCH.length){clearInterval(stT);stT=null;stI=-1;stretchDone();return}
-    stLeft=STRETCH[stI][1]; try{navigator.vibrate&&navigator.vibrate(120)}catch(e){} toast(`Next: ${STRETCH[stI][0]}`)} updStretch()}
+function stretchTick(){stLeft--; if(stLeft<=0){stI++; if(stI>=SL().length){clearInterval(stT);stT=null;stI=-1;stretchDone();return}
+    stLeft=SL()[stI][1]; try{navigator.vibrate&&navigator.vibrate(120)}catch(e){} toast(`Next: ${SL()[stI][0]}`)} updStretch()}
 function stretchDone(){const D=day(); D.stretch=true; touch(today()); persist(); renderToday(); celebrate(); toast("Stretch logged")}
+
+/* ---------- strength class ---------- */
+// Rough "intermediate" estimated-1RM-to-bodyweight ratios for these machines and lifts. Score 1.0 = solid intermediate.
+const BENCH={smith_press:1.0,chest_machine:.8,mts_row:.85,seated_row:.8,cable_row:.8,pulldown:.85,pulldown_b:.85,db_ohp:.4,ohp_machine:.65,
+  leg_press:2.2,smith_squat:1.0,leg_curl:.75,leg_ext:1.5,hip_thrust:1.5,rdl:.5};
+const LOWER=new Set(["leg_press","smith_squat","leg_curl","leg_ext","hip_thrust","rdl"]);
+const CLASSES=[[0,"Rookie"],[.6,"Novice"],[.85,"Intermediate"],[1.15,"Advanced"],[1.45,"Elite"],[1.8,"Legend"]];
+function strengthClass(){
+  const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(me.id==="vihaan"?65:null);
+  const ratios=[]; const seen=new Set();
+  for(const S of Object.values(P().sessions)) for(const e of S.ex){const id=e[0]; if(seen.has(id)||!BENCH[id]) continue; seen.add(id);
+    const h=history(id); let est=null;
+    if(h.length) est=Math.max(...h.slice(-3).map(x=>best(x.sets)));
+    else if(e[2]) est=e1rm(e[2],Math.round((e[4]+e[5])/2));
+    if(est&&bwKg){const f=me.avatar==="f"?(LOWER.has(id)?.75:.62):1; ratios.push(est/(bwKg*2.2046)/(BENCH[id]*f))}}
+  if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
+  ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
+  let i=0; while(i<CLASSES.length-1&&score>=CLASSES[i+1][0]) i++;
+  const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.4;
+  return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.6)/1.2)),i};
+}
 
 /* ---------- XP ---------- */
 function growth(){
@@ -142,23 +164,23 @@ function growth(){
 
 /* ---------- avatars ---------- */
 let av=null, avFor=null, lastP=null;
-function renderHero(animate){const g=growth();
+function renderHero(animate){const g=growth(); const C=strengthClass(); g.p=C.p;
   if(!av||avFor!==me.id){if(av&&av.destroy) av.destroy(); av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
   else if(Math.abs(g.p-lastP)>0.0005){av.set(g.p,!!animate); lastP=g.p}
-  $("#lvl").textContent=g.level; $("#lvl-name").textContent=LEVELS[g.level-1]; $("#xpbar").style.width=g.pct+"%";
-  $("#xp-note").textContent=g.level>=10?`${g.sessions} sessions · ${g.prs} PRs`:`${fmt(g.toNext)} XP to level ${g.level+1} · ${g.prs} PRs`; return g}
+  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`Strength score ${fmt(C.score,2)}`:""; $("#xpbar").style.width=C.pct+"%";
+  $("#xp-note").textContent=C.score==null?C.why:(C.next?`${fmt(C.pct)}% of the way to ${C.next}`:"Top class")+` · Level ${g.level} · ${g.prs} PRs`; g.cls=C; return g}
 function celebrate(){const w=$("#figwrap"); if(av) av.flex();
   for(let i=0;i<10;i++){const s=document.createElement("span"); s.className="spark"; s.textContent=["✦","★","•"][i%3];
     s.style.left=(50+Math.random()*20-10)+"%"; s.style.top="45%"; s.style.color=i%2?"var(--red)":"var(--steel)";
     s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
 
 /* ---------- today ---------- */
-function curSession(){const D=day(); const sched=P().week[new Date().getDay()]; let c=pick||D.session||sched; if(c&&!P().sessions[c]) c=null; return {c,sched}}
+function curSession(){const D=day(); const sched=P().week[new Date().getDay()]; let c=pick||D.session||sched; if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched}}
 function renderToday(animate){
   const D=day(); const {c:cur,sched}=curSession();
   $("#today-date").textContent=`${me.name} · `+new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
   $("#today-title").textContent=cur?P().sessions[cur].name:"Rest day";
-  $("#session-chips").innerHTML=Object.entries(P().sessions).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("");
+  $("#session-chips").innerHTML=Object.entries(P().sessions).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched?" · today":""}</button>`;
   $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
@@ -184,7 +206,8 @@ function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); 
 function finish(){const D=day(); const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true; touch(today()); persist();
-  const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs;
+  const c0=strengthClass(); const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs; const c1=strengthClass();
+  if(c1.i!=null&&c0.i!=null&&c1.i>c0.i){setTimeout(()=>toast(`Class up! You're now ${c1.name}`),300);return}
   toast(after.level>before.level?`Level up! You're level ${after.level}`:n>0?`${n} new PR${n>1?"s":""}`:"Session logged")}
 
 /* ---------- progress ---------- */
@@ -298,8 +321,15 @@ $("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(
 
 /* ---------- plan editor ---------- */
 function planChanged(){P().t=Date.now(); persist()}
+function stretchEditor(){const L=SL();
+  return `<details class="sess" data-k="__stretch"><summary>Rest day: stretch &amp; yoga<span class="sp"></span><span class="mute small">${L.length} moves</span></summary>
+   ${L.map((x,j)=>`<div class="exrow" data-j="${j}"><input data-st="name" value="${esc(x[0])}" aria-label="Stretch name">
+     <div class="nums" style="grid-template-columns:minmax(0,1fr) minmax(0,3fr) 44px"><div><label>Seconds</label><input data-st="sec" type="number" inputmode="numeric" value="${x[1]}"></div>
+     <div><label>Cue</label><input data-st="cue" value="${esc(x[2])}"></div><button class="x" data-st="del" aria-label="Remove">✕</button></div></div>`).join("")}
+   <div class="row" style="margin-top:8px"><button data-st="add">Add stretch</button><span class="sp"></span><button class="ghost" data-st="reset">Reset to default</button></div></details>`}
+function ensureStretch(){if(!P().stretch||!P().stretch.length) P().stretch=JSON.parse(JSON.stringify(STRETCH)); return P().stretch}
 function renderEditor(){const pl=P();
-  $("#editor").innerHTML=Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?DAYS[i]:"").filter(Boolean).join(" ")||"no day"}</span></summary>
+  $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?DAYS[i]:"").filter(Boolean).join(" ")||"no day"}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
     <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${d}</button>`).join("")}</div>
     ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
@@ -309,12 +339,17 @@ function renderEditor(){const pl=P();
       <div><label>Max reps</label><input data-e="hi" type="number" inputmode="numeric" value="${e[5]}"></div>
       <button class="x" data-e="del" aria-label="Remove exercise">✕</button></div></div>`).join("")}
     <div class="row" style="margin-top:8px">${s.kind==="run"?"":`<button data-e="addex">Add exercise</button>`}<span class="sp"></span><button class="ghost" data-e="delsess">Remove session</button></div></details>`).join("")}
-$("#editor").addEventListener("input",e=>{const t=e.target; const sd=t.closest(".sess"); if(!sd) return; const S=P().sessions[sd.dataset.k]; const f=t.dataset.e;
+$("#editor").addEventListener("input",e=>{const t=e.target; const sd=t.closest(".sess"); if(!sd) return;
+  if(t.dataset.st){const L=ensureStretch(); const x=L[+t.closest(".exrow").dataset.j]; if(!x) return; if(t.dataset.st==="name") x[0]=t.value; else if(t.dataset.st==="sec") x[1]=Math.max(10,Math.min(600,+t.value||30)); else if(t.dataset.st==="cue") x[2]=t.value; planChanged(); return} const S=P().sessions[sd.dataset.k]; const f=t.dataset.e;
   if(f==="sname"){S.name=t.value; sd.querySelector("summary").firstChild.textContent=t.value}
   else {const row=t.closest(".exrow"); const ex=S.ex[+row.dataset.j]; if(!ex) return;
     if(f==="name"){ex[1]=t.value} else if(f==="start"){ex[2]=t.value===""?null:+t.value} else if(f==="sets"){ex[3]=Math.max(1,Math.min(8,+t.value||1))} else if(f==="lo"){ex[4]=+t.value||1} else if(f==="hi"){ex[5]=+t.value||1}}
   planChanged()});
-$("#editor").addEventListener("click",e=>{const b=e.target.closest("button[data-e]"); if(!b) return; const sd=b.closest(".sess"); const k=sd.dataset.k; const pl=P(); const S=pl.sessions[k]; const f=b.dataset.e;
+$("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data-st]");
+  if(sb){const L=ensureStretch(); const f=sb.dataset.st;
+    if(f==="del") L.splice(+sb.closest(".exrow").dataset.j,1); else if(f==="add") L.push(["New stretch",60,"Describe the move"]); else if(f==="reset") P().stretch=JSON.parse(JSON.stringify(STRETCH));
+    planChanged(); renderEditor(); const d=$('#editor details[data-k="__stretch"]'); if(d) d.open=true; return}
+  const b=e.target.closest("button[data-e]"); if(!b) return; const sd=b.closest(".sess"); const k=sd.dataset.k; const pl=P(); const S=pl.sessions[k]; const f=b.dataset.e;
   if(f==="day"){const i=+b.dataset.d; pl.week[i]=pl.week[i]===k?null:k}
   else if(f==="del"){S.ex.splice(+b.closest(".exrow").dataset.j,1)}
   else if(f==="addex"){S.ex.push(["ex_"+Date.now().toString(36),"New exercise",null,3,8,12])}
@@ -326,14 +361,14 @@ document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
     if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="today"){pick=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
-  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done) D.session=pick; renderToday(); return}
+  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(today()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
     if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(today()); persist(); b.classList.toggle("on",S.done); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.id==="finish") return finish();
   if(b.id==="finish-run") return finishRun();
-  if(b.id==="st-go"){ if(stT){clearInterval(stT);stT=null;b.textContent="Resume";return} if(stI<0){stI=0;stLeft=STRETCH[0][1]} stT=setInterval(stretchTick,1000); b.textContent="Pause"; updStretch(); return}
+  if(b.id==="st-go"){ if(stT){clearInterval(stT);stT=null;b.textContent="Resume";return} if(stI<0){stI=0;stLeft=SL()[0][1]} stT=setInterval(stretchTick,1000); b.textContent="Pause"; updStretch(); return}
   if(b.id==="st-done"){ if(stT){clearInterval(stT);stT=null} stI=-1; return stretchDone()}
   if(b.dataset.feel){const D=day(); D.run=D.run||{}; D.run.feel=b.dataset.feel; if(!D.session) D.session=curSession().c; touch(today()); persist(); $$("[data-feel]").forEach(x=>x.classList.toggle("on",x===b)); return}
   if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(today()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
