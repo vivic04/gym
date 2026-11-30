@@ -198,8 +198,9 @@ function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); 
   if(left<=0){clearInterval(rtH); el.classList.add("go"); el.querySelector("span").textContent="Go! Next set"; try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} setTimeout(()=>{el.hidden=true; el.classList.remove("go"); el.querySelector("span").textContent="Rest"},4000)}}
 
 /* ---------- recovery (Apple Health via Shortcut) ---------- */
-function hAvg(key,n,skip=0){const v=[]; for(let i=skip;i<skip+n;i++){const h=HEALTH[daysAgo(i)]; if(h&&h[key]>0) v.push(+h[key])} return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
-function factors(){const F=[]; const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
+function sleepOf(d){const h=HEALTH[d]; return (h&&h.sleep_h)||(db.days[d]&&db.days[d].sleep)||0}
+function hAvg(key,n,skip=0){const v=[]; for(let i=skip;i<skip+n;i++){const d=daysAgo(i),h=HEALTH[d]; const x=key==="sleep_h"?sleepOf(d):h&&h[key]; if(x>0) v.push(+x)} return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"Aim for 7–9 hours. Same bedtime every night, screens off 30 minutes before."})}
   const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"A resting heart rate well above your normal means you're under-recovered or getting sick. Go lighter."})}
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
@@ -218,19 +219,22 @@ const tone=v=>v>=75?["var(--ok2)","var(--ok)"]:v>=55?["var(--steel2)","var(--ste
 function renderRecoveryTab(){const R0=readiness(); const el=$("#rec-body"); const hasH=Object.keys(HEALTH).length;
   if(!R0){el.innerHTML=`<div class="card"><p class="mute">Log a few days, and set up the Apple Health shortcut, to see your recovery.</p></div>`+shortcutCard();return}
   const [bg,fg]=tone(R0.v); const low=R0.F.slice().sort((a,b)=>a.v-b.v)[0];
-  const nights=[6,5,4,3,2,1,0].map(i=>({d:daysAgo(i),h:(HEALTH[daysAgo(i)]||{}).sleep_h||0}));
+  const nights=[6,5,4,3,2,1,0].map(i=>({d:daysAgo(i),h:sleepOf(daysAgo(i))}));
   el.innerHTML=`<div class="card" style="text-align:center">
      <div class="ring" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b><span>readiness</span></div></div>
      <h2 style="margin:10px 0 2px">${esc(R0.label)}</h2><p class="mute small" style="margin:0">Biggest lever right now: <b style="color:${tone(low.v)[1]}">${esc(low.l.toLowerCase())}</b>. ${esc(low.tip)}</p></div>
    <div class="card"><h3 style="margin-bottom:6px">What's feeding it</h3>${R0.F.map(f=>{const [b2,f2]=tone(f.v);return `<div class="factor"><div class="row"><b>${esc(f.l)}</b><span class="sp"></span><span class="num" style="color:${f2};font-size:20px">${f.v}</span></div>
       <div class="bar" style="margin:6px 0 4px"><i style="width:${f.v}%;background:${f2}"></i></div><div class="mute small">${esc(f.d)}</div></div>`}).join("")}</div>
-   ${hasH?`<div class="card"><div class="row"><h3>Sleep, last 7 nights</h3><span class="sp"></span><span class="mute small">target 7–9 h</span></div>
+   ${nights.some(n=>n.h)?`<div class="card"><div class="row"><h3>Sleep, last 7 nights</h3><span class="sp"></span><span class="mute small">target 7–9 h</span></div>
      <div class="sleepbars">${nights.map(n=>`<div><div class="sb"><i style="height:${Math.min(100,n.h/10*100)}%;background:${n.h>=7?"var(--ok)":n.h>=6?"var(--steel)":n.h?"var(--red)":"var(--line)"}"></i></div><span>${n.h?fmt(n.h,1):"–"}</span><span class="mute">${DAYS[new Date(n.d+"T12:00").getDay()]}</span></div>`).join("")}</div></div>`:""}
-   ${hasH?"":shortcutCard()}`}
+   `}
 function shortcutCard(){return `<div class="card"><h3>Connect Apple Health</h3><p class="mute small">An iPhone Shortcut sends last night's sleep, your steps, resting heart rate and weight here every morning. The setup steps are in Settings → Apple Health.</p></div>`}
-function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=readiness(); if(!R0){el.innerHTML="";return}
-  const [bg,fg]=tone(R0.v); const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
-  el.innerHTML=`<button class="card recmini" data-v2="recovery"><div class="ring sm" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b></div></div>
+function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=readiness(); const sl=sleepOf(today());
+  const ask=!sl&&AD()===today()?`<div class="card"><div class="row"><h3>How did you sleep?</h3><span class="sp"></span><span class="mute small">one tap</span></div>
+    <div class="row" style="gap:6px;margin-top:8px">${[[5,"5 h or less"],[6,"6 h"],[7,"7 h"],[8,"8 h"],[9,"9 h+"]].map(([v,l])=>`<button class="ghost" data-sleep="${v}" style="flex:1;min-height:40px;padding:0 4px;font-size:13px">${l}</button>`).join("")}</div></div>`:"";
+  if(!R0){el.innerHTML=ask;return}
+  const [bg,fg]=tone(R0.v); const h={sleep_h:sl};
+  el.innerHTML=ask+`<button class="card recmini" data-v2="recovery"><div class="ring sm" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b></div></div>
    <div class="sp" style="text-align:left"><div class="mute small">Recovery</div><b>${esc(R0.label)}</b><div class="mute small">${h.sleep_h?`${fmt(h.sleep_h,1)} h sleep · `:""}${R0.F.length} factors</div></div><span class="mute">›</span></button>`}
 const SLOTS=[["breakfast","Breakfast"],["lunch","Lunch"],["pregym","Pre-gym"],["postgym","Post-gym"],["dinner","Dinner"]];
 function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&MEALS.days&&MEALS.days[AD()];
@@ -486,6 +490,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="tok-save"){saveTok(); sync(true); return}
   if(b.id==="sync-now") return sync(true);
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
+  if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
   if(b.id==="tok-copy"){if(!cfg.token){toast("Save your token first");return} navigator.clipboard.writeText(cfg.token).then(()=>toast("Copied. In the cookbook, open Settings and tap Paste"),()=>toast("Couldn't copy"));return}
   if(b.id==="logout"){clearTimeout(syncT); const go=()=>{LS.set("gym.who",null); me=null; db=null; showLogin()}; if(cfg.token){b.textContent="Saving…"; sync(false).finally(()=>{b.textContent="Switch profile"; go()})} else go(); return}
   if(b.id==="copy"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast("Copied"),()=>toast("Couldn't copy")); return}
@@ -533,7 +538,7 @@ async function pullExtras(){ if(!cfg.token||!me) return;
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
 function runMinutes(st){if(!st) return 30; const m=(st.t+" "+st.d).match(/(\d+)\s*min/); if(m) return +m[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
 function kindOf(c){if(!c) return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
-function signals(){const R0=readiness(); const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
+function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
   const td=day(today()); const todayKind=td.session?kindOf(td.session):week[new Date().getDay()].kind;
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
