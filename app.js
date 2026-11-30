@@ -486,6 +486,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="tok-save"){saveTok(); sync(true); return}
   if(b.id==="sync-now") return sync(true);
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
+  if(b.id==="tok-copy"){if(!cfg.token){toast("Save your token first");return} navigator.clipboard.writeText(cfg.token).then(()=>toast("Copied. In the cookbook, open Settings and tap Paste"),()=>toast("Couldn't copy"));return}
   if(b.id==="logout"){clearTimeout(syncT); const go=()=>{LS.set("gym.who",null); me=null; db=null; showLogin()}; if(cfg.token){b.textContent="Saving…"; sync(false).finally(()=>{b.textContent="Switch profile"; go()})} else go(); return}
   if(b.id==="copy"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast("Copied"),()=>toast("Couldn't copy")); return}
   if(b.id==="import-btn"){const ta=$("#import"); if(ta.hidden){ta.hidden=false;ta.focus();return}
@@ -530,6 +531,7 @@ async function pullExtras(){ if(!cfg.token||!me) return;
   MEALS=await getJSON(`meals/${me.id}.json`); LS.set("gym.meals."+me.id,MEALS); pushSignals();
   if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
+function runMinutes(st){if(!st) return 30; const m=(st.t+" "+st.d).match(/(\d+)\s*min/); if(m) return +m[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
 function kindOf(c){if(!c) return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
@@ -541,7 +543,7 @@ function signals(){const R0=readiness(); const h=HEALTH[today()]||HEALTH[daysAgo
   if(bws.length){const last=bws[bws.length-1]; kg=+(weekAvg(last)||db.days[last].bw).toFixed(1);
     const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
-  const st=RUN_PLAN[runStep()]; const runMin=+(((st&&st.d)||"").match(/(\d+)\s*min/)||[0,30])[1];
+  const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
   return {person:me.id,date:today(),week,todayKind,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
