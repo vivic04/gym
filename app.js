@@ -63,7 +63,7 @@ function growth(){
 /* ---------- avatars ---------- */
 let av=null, avFor=null, lastP=null;
 function renderHero(animate){const g=growth();
-  if(!av||avFor!==me.id){av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
+  if(!av||avFor!==me.id){if(av&&av.destroy) av.destroy(); av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
   else if(Math.abs(g.p-lastP)>0.0005){av.set(g.p,!!animate); lastP=g.p}
   $("#lvl").textContent=g.level; $("#lvl-name").textContent=LEVELS[g.level-1]; $("#xpbar").style.width=g.pct+"%";
   $("#xp-note").textContent=g.level>=10?`${g.sessions} sessions · ${g.prs} PRs`:`${fmt(g.toNext)} XP to level ${g.level+1} · ${g.prs} PRs`; return g}
@@ -158,37 +158,53 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   // weigh-in at least weekly
   const bws=all.filter(d=>db.days[d].bw); const lastBw=bws[bws.length-1];
   const since=lastBw?Math.round((T(today())-T(lastBw))/864e5):null;
-  if(since===null||since>=7) out.push({id:"weigh",ic:"kg",title:since===null?"Start with a weigh-in":"Weigh-in due",
+  if(since===null||since>=7) out.push({id:"weigh",k:"weigh",big:since===null?"—":since+"d",title:since===null?"Start with a weigh-in":"Weigh-in due",
     body:since===null?"Weigh yourself tomorrow morning before breakfast. Once a week is the minimum, daily is better.":`Your last weigh-in was ${since} days ago. Step on the scale tomorrow morning before breakfast.`,act:"Log weight",go:"bw"});
   // recent window (last 7 full days the app was in use)
   const win=[1,2,3,4,5,6,7].filter(used).map(daysAgo);
   if(win.length>=4){
     const hits=win.filter(d=>db.days[d]&&db.days[d].protein).length;
-    if(hits/win.length<0.6) out.push({id:"protein",ic:"P",title:"Protein is slipping",
+    if(hits/win.length<0.6) out.push({id:"protein",k:"protein",dots:win.slice().reverse().map(d=>db.days[d]&&db.days[d].protein?1:0),title:"Protein is slipping",
       body:`You hit your protein goal on ${hits} of the last ${win.length} days. Easiest fixes: a shake after the gym and Greek yogurt at breakfast.`});
     const walks=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
-    if(walks/(win.length*2)<0.4) out.push({id:"walks",ic:"W",title:"Walk after meals",
+    if(walks/(win.length*2)<0.4) out.push({id:"walks",k:"walks",dots:win.slice().reverse().map(d=>db.days[d]?((db.days[d].walk1?1:0)+(db.days[d].walk2?1:0))/2:0),title:"Walk after meals",
       body:`${walks} of ${win.length*2} post-meal walks in the last ${win.length} days. Ten minutes after lunch and dinner keeps blood sugar steadier.`});
   }
   // sessions behind this week (Mon start)
   const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
   for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
-  if(planned-done>=2) out.push({id:"behind",ic:"!",title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
+  if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
   // bodyweight trend (Vihaan's lean bulk)
   if(isV){const a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
-    if(rate<0.03) out.push({id:"flat",ic:"↗",title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
-    else if(rate>0.15) out.push({id:"fast",ic:"↘",title:"Gaining a bit fast",body:`About ${fmt(rate,2)} kg a week. Trim about 150 kcal a day to keep the gain lean.`})}}
+    if(rate<0.03) out.push({id:"flat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate*2,1)} kg`,title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
+    else if(rate>0.15) out.push({id:"fast",k:"trend",big:`+${fmt(rate,2)} kg/wk`,title:"Gaining a bit fast",body:`About ${fmt(rate,2)} kg a week. Trim about 150 kcal a day to keep the gain lean.`})}}
   // stalled lift
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(h.length<3) continue; const l=h.slice(-3);
     const tw=l.map(x=>Math.max(...x.sets.map(s=>s.w))), tr=l.map(x=>Math.max(...x.sets.filter(s=>s.w===Math.max(...x.sets.map(z=>z.w))).map(s=>s.r)));
-    if(tw[0]===tw[2]&&tw[1]===tw[2]&&tr[2]<=tr[0]){out.push({id:"stall-"+e[0],ic:"≡",title:`${e[1].replace(" (each arm)","")} has stalled`,
+    if(tw[0]===tw[2]&&tw[1]===tw[2]&&tr[2]<=tr[0]){out.push({id:"stall-"+e[0],k:"stall",big:`${fmt(tw[2])} lb`,title:`${e[1].replace(" (each arm)","")} has stalled`,
       body:`Same weight (${fmt(tw[2])} lb) for 3 sessions with no extra reps. Push your last set to 0–1 reps from failure, or add one rep per set before adding weight.`}); break}
     if(out.some(o=>o.id.startsWith("stall-"))) break}
   const dis=LS.get("gym.dismiss."+me.id,{}); return out.filter(n=>dis[n.id]!==today())}
-function nudgeHTML(n,inSheet){return `<div class="nudge"><span class="ic">${esc(n.ic)}</span><div class="sp"><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${n.act&&!inSheet?`<button class="act" data-go="${n.go}">${esc(n.act)}</button>`:""}</div>${inSheet?"":`<button class="x" data-dismiss="${esc(n.id)}" aria-label="Hide for today">✕</button>`}</div>`}
-function renderCoach(){const ns=nudges(); $("#coach").innerHTML=ns.length?`<div class="card coach"><h3>Coach</h3>${ns.slice(0,2).map(n=>nudgeHTML(n,false)).join("")}${ns.length>2?`<p class="mute small" style="margin:6px 0 0">${ns.length-2} more, clear these to see them.</p>`:""}</div>`:""}
+const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z"/><path d="M9 12.5a3 3 0 0 1 6 0M12 12.5l1.5-1.5"/>',
+ protein:'<path d="M12 3c3.6 0 6.2 5.2 6.2 9.4A6.2 6.2 0 0 1 5.8 12.4C5.8 8.2 8.4 3 12 3z"/><path d="M9.5 13.5a2.6 2.6 0 0 0 2.5 2.4"/>',
+ walks:'<path d="M8.2 13.5c-1.6 0-2.4-2-2.4-4.2S6.8 5 8.4 5s2.6 2.1 2.6 4.3-1.2 4.2-2.8 4.2zM7 16.2l3.2-.4.4 2.2a1.6 1.6 0 0 1-3.2.4zM15.8 10.5c1.6 0 2.4 2 2.4 4.2s-1 4.3-2.6 4.3-2.6-2.1-2.6-4.3 1.2-4.2 2.8-4.2z"/>',
+ behind:'<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M9 3.5v4M15 3.5v4M9.5 15h5"/>',
+ trend:'<path d="M4 17l5-5 3.5 3L20 7.5"/><path d="M15 7.5h5v5"/>',
+ stall:'<path d="M3.5 9.5v5M6.5 7v10M17.5 7v10M20.5 9.5v5M6.5 12h11"/>'};
+const LABEL={weigh:"Weight",protein:"Protein",walks:"Walks",behind:"This week",trend:"Trend",stall:"Lifts"};
+function nudgeHTML(n,inSheet){const dots=n.dots?`<div class="dots" aria-label="Last ${n.dots.length} days">${n.dots.map(v=>`<i style="--v:${v}"></i>`).join("")}<span>last ${n.dots.length} days</span></div>`:"";
+  return `<div class="nudge k-${n.k}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n.k]}</svg></div>
+   <div class="sp"><div class="tag">${LABEL[n.k]}${n.big?`<span class="big">${esc(n.big)}</span>`:""}</div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${dots}
+   ${n.act&&!inSheet?`<button class="act" data-go="${n.go}">${esc(n.act)}</button>`:""}</div>${inSheet?"":`<button class="x" data-dismiss="${esc(n.id)}" aria-label="Hide for today">✕</button>`}</div>`}
+function onTrack(){const st=sortedDays()[0]||today(); const win=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>d>=st);
+  const pro=win.filter(d=>db.days[d]&&db.days[d].protein).length, wk=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
+  const dow=(new Date().getDay()+6)%7; let done=0; for(let i=dow;i>=0;i--){const k=daysAgo(i); if(db.days[k]&&db.days[k].done) done++}
+  return `<div class="card coach ok"><div class="coach-h"><span class="ok-ic">✓</span><div><h3>All on track</h3><p class="mute small" style="margin:0">Nothing to fix right now. Keep stacking days.</p></div></div>
+   <div class="mini"><div><b>${done}</b><span>sessions this week</span></div><div><b>${pro}/${win.length}</b><span>protein days</span></div><div><b>${wk}</b><span>walks this week</span></div></div></div>`}
+function renderCoach(){const ns=nudges(); const has=sortedDays().length>2;
+  $("#coach").innerHTML=ns.length?`<div class="card coach"><div class="coach-h"><h3>Coach</h3><span class="sp"></span><span class="pill">${ns.length} to look at</span></div>${ns.slice(0,2).map(n=>nudgeHTML(n,false)).join("")}${ns.length>2?`<p class="mute small" style="margin:8px 2px 0">${ns.length-2} more after these.</p>`:""}</div>`:(has?onTrack():"")}
 function maybePopup(){const ns=nudges(); const k="gym.popped."+me.id; if(!ns.length||LS.get(k,null)===today()) return;
-  $("#sheet-list").innerHTML=ns.slice(0,3).map(n=>nudgeHTML(n,true)).join(""); $("#sheet").classList.add("on"); $("#sheet").setAttribute("aria-hidden","false"); LS.set(k,today())}
+  $("#sheet-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}); $("#sheet-list").innerHTML=ns.slice(0,3).map(n=>nudgeHTML(n,true)).join(""); $("#sheet").classList.add("on"); $("#sheet").setAttribute("aria-hidden","false"); LS.set(k,today())}
 function closeSheet(){$("#sheet").classList.remove("on"); $("#sheet").setAttribute("aria-hidden","true")}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.id==="sheet-ok") closeSheet()});
 $("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return;
@@ -281,7 +297,7 @@ $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"
 async function pinStep(p){let local=loadUser(p.id);
   if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
   enter(p)}
-function enter(p){av=null; me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
+function enter(p){if(av&&av.destroy) av.destroy(); av=null; me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
   $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(maybePopup,900)}
 

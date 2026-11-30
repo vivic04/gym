@@ -104,12 +104,23 @@ details.sess summary::-webkit-details-marker{display:none}
 .who-pill{display:flex;align-items:center;gap:8px}
 
 /* coach */
-.coach{border-left:4px solid var(--red)}.coach h3{margin-bottom:4px}
-.nudge{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.nudge:first-of-type{border-top:0}
-.nudge .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--red2);color:var(--red);font-weight:700;font-family:"Barlow Condensed";font-size:18px}
-.nudge b{display:block}.nudge p{margin:2px 0 0;font-size:15px;color:var(--mute)}
-.nudge .act{margin-top:8px;min-height:36px;font-size:14px;padding:0 12px}
-.nudge .x{flex:none;min-height:32px;width:32px;border:0;font-size:14px}
+.coach{padding:14px 14px 12px}.coach-h{display:flex;align-items:center;gap:10px}.coach-h h3{margin:0}
+.pill{font-size:13px;font-weight:600;background:var(--red2);color:var(--red);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.nudge{--c:var(--steel);--c2:var(--steel2);display:flex;gap:12px;align-items:flex-start;padding:12px;margin-top:10px;border-radius:14px;background:var(--c2)}
+.k-weigh{--c:var(--steel);--c2:var(--steel2)}.k-protein{--c:var(--ok);--c2:var(--ok2)}
+.k-walks{--c:light-dark(#1d7f74,#6fd0c2);--c2:light-dark(#e0f3f0,#183330)}.k-behind{--c:light-dark(#a8620a,#f0b45c);--c2:light-dark(#fbefdc,#35281a)}
+.k-trend{--c:light-dark(#5b3fb0,#b39cf3);--c2:light-dark(#ece7fb,#28223b)}.k-stall{--c:var(--red);--c2:var(--red2)}
+.nudge .ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card);color:var(--c)}
+.nudge .ic svg{width:24px;height:24px}
+.nudge .tag{font-size:12px;font-weight:600;color:var(--c);display:flex;gap:8px;align-items:baseline}
+.nudge .big{font-family:"Barlow Condensed";font-size:17px;line-height:1}
+.nudge b{display:block;font-size:17px;line-height:1.25;margin-top:1px}.nudge p{margin:3px 0 0;font-size:15px;line-height:1.4;color:var(--ink);opacity:.78}
+.dots{display:flex;gap:5px;align-items:center;margin-top:8px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--c);background:conic-gradient(var(--c) calc(var(--v)*360deg),transparent 0)}
+.dots span{font-size:12px;color:var(--mute);margin-left:4px}
+.nudge .act{margin-top:10px;min-height:36px;font-size:14px;padding:0 14px;background:var(--c);color:#fff}
+.nudge .x{flex:none;min-height:30px;width:30px;padding:0;border:0;font-size:13px;background:transparent;color:var(--mute);margin:-4px -4px 0 0}
+.coach.ok .coach-h{margin-bottom:10px}.ok-ic{width:36px;height:36px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mini div{background:var(--bg);border-radius:12px;padding:8px 10px}.mini b{font-family:"Barlow Condensed";font-size:22px;display:block;line-height:1.1}.mini span{font-size:12px;color:var(--mute)}
 #sheet{position:fixed;inset:0;z-index:15;background:rgba(10,12,14,.45);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
 #sheet.on{opacity:1;pointer-events:auto}
 .sheet-in{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.9,.3,1.05);max-height:85vh;overflow:auto}
@@ -214,8 +225,8 @@ details.sess summary::-webkit-details-marker{display:none}
   <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
 <div class="toast" id="toast"></div>
-<div id="sheet" aria-hidden="true"><div class="sheet-in" role="dialog" aria-labelledby="sheet-h"><div class="grab"></div><h2 id="sheet-h">Quick check-in</h2><div id="sheet-list"></div><button class="primary" id="sheet-ok" style="width:100%;margin-top:6px">Got it</button></div></div>
+<div id="sheet" aria-hidden="true"><div class="sheet-in" role="dialog" aria-labelledby="sheet-h"><div class="grab"></div><div class="mute small" id="sheet-date"></div><h2 id="sheet-h">Your check-in</h2><div id="sheet-list"></div><button class="primary" id="sheet-ok" style="width:100%;margin-top:12px">Let's go</button></div></div>
 
-<script src="avatar.js"></script><script src="app.js"></script>
+<script src="gsap.min.js"></script><script src="avatar.js"></script><script src="app.js"></script>
 </body>
 </html>
