@@ -197,6 +197,51 @@ function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); 
   el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
   if(left<=0){clearInterval(rtH); el.classList.add("go"); el.querySelector("span").textContent="Go! Next set"; try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} setTimeout(()=>{el.hidden=true; el.classList.remove("go"); el.querySelector("span").textContent="Rest"},4000)}}
 
+/* ---------- recovery (Apple Health via Shortcut) ---------- */
+function hAvg(key,n,skip=0){const v=[]; for(let i=skip;i<skip+n;i++){const h=HEALTH[daysAgo(i)]; if(h&&h[key]>0) v.push(+h[key])} return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function factors(){const F=[]; const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
+  if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"Aim for 7–9 hours. Same bedtime every night, screens off 30 minutes before."})}
+  const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"A resting heart rate well above your normal means you're under-recovered or getting sick. Go lighter."})}
+  const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
+  const win=[1,2,3].map(daysAgo).filter(d=>db.days[d]); const pro=win.filter(d=>db.days[d].protein).length;
+  const plan=MEALS&&MEALS.days&&MEALS.days[today()]; const pp=plan?SLOTS.reduce((a,[id])=>a+((plan[id]&&plan[id].p)||0),0):null; const tp=(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
+  if(win.length||pp!=null){const v=Math.round(((win.length?pro/win.length:0.5)*0.6+(pp!=null?Math.min(1,pp/tp):0.5)*0.4)*100);
+    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${win.length?`Protein hit ${pro} of last ${win.length} days`:"No protein logged yet"}${pp!=null?` · ${Math.round(pp)} g planned today`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you eat."})}
+  let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(d&&d.done) streak++; else break}
+  const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:streak<=3?100:streak===4?75:streak===5?55:40,d:streak?`${streak} training day${streak>1?"s":""} in a row`:"Rested yesterday",tip:"Five or more days in a row without rest stacks fatigue. Take your rest day."})}
+  const mob=[0,1,2,3,4,5,6].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
+  if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"One stretch session a week plus walks after meals keeps you loose and fresh."})}
+  return F}
+function readiness(){const F=factors(); const tw=F.reduce((a,f)=>a+f.w,0); if(!tw) return null; const v=Math.round(F.reduce((a,f)=>a+f.v*f.w,0)/tw);
+  return {v,F,label:v>=75?"Good to go":v>=55?"Train, but keep it sensible":"Take it easier today"}}
+const tone=v=>v>=75?["var(--ok2)","var(--ok)"]:v>=55?["var(--steel2)","var(--steel)"]:["var(--red2)","var(--red)"];
+function renderRecoveryTab(){const R0=readiness(); const el=$("#rec-body"); const hasH=Object.keys(HEALTH).length;
+  if(!R0){el.innerHTML=`<div class="card"><p class="mute">Log a few days, and set up the Apple Health shortcut, to see your recovery.</p></div>`+shortcutCard();return}
+  const [bg,fg]=tone(R0.v); const low=R0.F.slice().sort((a,b)=>a.v-b.v)[0];
+  const nights=[6,5,4,3,2,1,0].map(i=>({d:daysAgo(i),h:(HEALTH[daysAgo(i)]||{}).sleep_h||0}));
+  el.innerHTML=`<div class="card" style="text-align:center">
+     <div class="ring" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b><span>readiness</span></div></div>
+     <h2 style="margin:10px 0 2px">${esc(R0.label)}</h2><p class="mute small" style="margin:0">Biggest lever right now: <b style="color:${tone(low.v)[1]}">${esc(low.l.toLowerCase())}</b>. ${esc(low.tip)}</p></div>
+   <div class="card"><h3 style="margin-bottom:6px">What's feeding it</h3>${R0.F.map(f=>{const [b2,f2]=tone(f.v);return `<div class="factor"><div class="row"><b>${esc(f.l)}</b><span class="sp"></span><span class="num" style="color:${f2};font-size:20px">${f.v}</span></div>
+      <div class="bar" style="margin:6px 0 4px"><i style="width:${f.v}%;background:${f2}"></i></div><div class="mute small">${esc(f.d)}</div></div>`}).join("")}</div>
+   ${hasH?`<div class="card"><div class="row"><h3>Sleep, last 7 nights</h3><span class="sp"></span><span class="mute small">target 7–9 h</span></div>
+     <div class="sleepbars">${nights.map(n=>`<div><div class="sb"><i style="height:${Math.min(100,n.h/10*100)}%;background:${n.h>=7?"var(--ok)":n.h>=6?"var(--steel)":n.h?"var(--red)":"var(--line)"}"></i></div><span>${n.h?fmt(n.h,1):"–"}</span><span class="mute">${DAYS[new Date(n.d+"T12:00").getDay()]}</span></div>`).join("")}</div></div>`:""}
+   ${hasH?"":shortcutCard()}`}
+function shortcutCard(){return `<div class="card"><h3>Connect Apple Health</h3><p class="mute small">An iPhone Shortcut sends last night's sleep, your steps, resting heart rate and weight here every morning. The setup steps are in Settings → Apple Health.</p></div>`}
+function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=readiness(); if(!R0){el.innerHTML="";return}
+  const [bg,fg]=tone(R0.v); const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
+  el.innerHTML=`<button class="card recmini" data-v2="recovery"><div class="ring sm" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b></div></div>
+   <div class="sp" style="text-align:left"><div class="mute small">Recovery</div><b>${esc(R0.label)}</b><div class="mute small">${h.sleep_h?`${fmt(h.sleep_h,1)} h sleep · `:""}${R0.F.length} factors</div></div><span class="mute">›</span></button>`}
+const SLOTS=[["breakfast","Breakfast"],["lunch","Lunch"],["pregym","Pre-gym"],["postgym","Post-gym"],["dinner","Dinner"]];
+function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&MEALS.days&&MEALS.days[AD()];
+  if(!day0){el.innerHTML=MEALS?`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><a class="mute small" href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener">Plan in cookbook ›</a></div><p class="mute small" style="margin:6px 0 0">Nothing planned for today.</p></div>`:"";return}
+  let k=0,p=0; const rows=SLOTS.map(([id,l])=>{const it=day0[id]; if(!it) return ""; k+=it.kcal||0; p+=it.p||0;
+    const link=it.recipe?`https://vivic04.github.io/recipes/#/r/${encodeURIComponent(it.recipe)}`:null;
+    return `<tr><td class="mute small" style="width:76px">${l}</td><td>${link?`<a href="${link}" target="_blank" rel="noopener" style="color:inherit">${esc(it.title)}</a>`:esc(it.title)}</td><td class="n">${it.p?Math.round(it.p)+" g":""}</td></tr>`}).join("");
+  const tp=(MEALS.targets&&MEALS.targets.p)||150;
+  el.innerHTML=`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><span class="pill" style="background:${p>=tp*0.95?"var(--ok2)":"var(--steel2)"};color:${p>=tp*0.95?"var(--ok)":"var(--steel)"}">${Math.round(p)} / ${tp} g protein</span></div>
+   <table style="margin-top:6px"><tbody>${rows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal planned · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></div>`}
+
 /* ---------- XP ---------- */
 function growth(){
   let xp=0,sessions=0,prs=0; const bs={};
@@ -235,7 +280,7 @@ function renderToday(animate){
   $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
-  renderHero(animate); renderCoach();
+  renderHero(animate); renderCoach(); renderRecovery(); renderMeals();
   const box=$("#session");
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
@@ -338,6 +383,12 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   if(isV){const a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
     if(rate<0.03) out.push({id:"flat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate*2,1)} kg`,title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
     else if(rate>0.15) out.push({id:"fast",k:"trend",big:`+${fmt(rate,2)} kg/wk`,title:"Gaining a bit fast",body:`About ${fmt(rate,2)} kg a week. Trim about 150 kcal a day to keep the gain lean.`})}}
+  // recovery from Apple Health
+  const hN=HEALTH[today()]||HEALTH[daysAgo(1)];
+  if(hN&&hN.sleep_h>0&&hN.sleep_h<6) out.push({id:"sleep",k:"behind",big:`${fmt(hN.sleep_h,1)} h`,title:"Short night",body:"Under 6 hours of sleep. Train, but stick to your top sets and skip anything extra. Aim for bed 30 minutes earlier tonight."});
+  else {const s3=hAvg("sleep_h",3); if(s3&&s3<6.5) out.push({id:"sleep3",k:"behind",big:`${fmt(s3,1)} h`,title:"Sleep is running low",body:`About ${fmt(s3,1)} hours a night lately. Muscle is built while you sleep, so 7–9 hours matters as much as the gym.`})}
+  const rb=hAvg("rhr",7,1); if(hN&&hN.rhr>0&&rb&&hN.rhr>=rb+6) out.push({id:"rhr",k:"stall",big:`+${Math.round(hN.rhr-rb)} bpm`,title:"Resting heart rate is up",body:"That usually means you're under-recovered or getting sick. Go lighter today, or take it as a rest day."});
+  const st7=hAvg("steps",7); if(st7&&st7<5000&&Object.keys(HEALTH).length>=5) out.push({id:"steps",k:"walks",big:fmt(st7),title:"Low daily steps",body:"Under 5,000 steps a day on average. Your post-meal walks fix most of this."});
   // stalled lift
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(h.length<3) continue; const l=h.slice(-3);
     const tw=l.map(x=>Math.max(...x.sets.map(s=>s.w))), tr=l.map(x=>Math.max(...x.sets.filter(s=>s.w===Math.max(...x.sets.map(z=>z.w))).map(s=>s.r)));
@@ -413,8 +464,9 @@ $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data
 /* ---------- nav + actions ---------- */
 document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id==="run-min"){const D=day(); D.run=D.run||{}; D.run[t.id==="run-km"?"km":"min"]=t.value===""?null:+t.value; if(!D.session) D.session=curSession().c; touch(AD()); persist(); return} if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
+  if(b.dataset.v2){$(`nav button[data-v="${b.dataset.v2}"]`).click(); return}
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
-    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
+    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings") renderHealthGuide(); if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
   if(b.dataset.day){const n=+b.dataset.day; const cur=T(AD())+n*864e5; if(cur>T(today())||cur<T(today())-14*864e5) return; viewDay=iso(new Date(cur)); if(viewDay===today()) viewDay=null; pick=null; renderToday(); return}
   if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
@@ -439,6 +491,19 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="import-btn"){const ta=$("#import"); if(ta.hidden){ta.hidden=false;ta.focus();return}
     try{db=merge(db,JSON.parse(ta.value)); persist(); ta.value=""; ta.hidden=true; toast("Imported"); renderToday()}catch(err){toast("That doesn't look like exported data")} return}
 });
+function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
+  el.innerHTML=`<p class="mute small">A daily iPhone Shortcut reads Apple Health and saves it to your gym-data repo. The app picks it up on the next sync. Sleep and resting heart rate need an Apple Watch (or a sleep app that writes to Health); weight needs a smart scale. Leave out anything you don't have.</p>
+  <ol class="guide">
+   <li>Open <b>Shortcuts → Automation → + → Time of Day</b>. Pick 9:00 AM, Daily, <b>Run Immediately</b>, then <b>New Blank Automation</b>.</li>
+   <li><b>Find Health Samples</b>: Type <i>Sleep Analysis</i>, Start Date <i>is in the last 1 days</i>, Value <i>is not In Bed</i> and <i>is not Awake</i>. Then <b>Get Details of Health Sample → Duration</b>, <b>Calculate Statistics → Sum</b>, <b>Calculate ÷ 3600</b>, <b>Round Number</b> to tenths. Rename the result <i>Sleep</i>.</li>
+   <li><b>Find Health Samples</b>: Type <i>Steps</i>, Start Date <i>is yesterday</i>. Then <b>Calculate Statistics → Sum</b>, <b>Round Number</b>. Rename it <i>Steps</i>.</li>
+   <li><b>Find Health Samples</b>: Type <i>Resting Heart Rate</i>, sort by Start Date, Latest First, Limit 1. <b>Get Details → Value</b>. Rename it <i>RHR</i>.</li>
+   <li>(Optional) Same for <i>Weight</i> in kg. Rename it <i>Weight</i>.</li>
+   <li><b>Format Date</b>: Current Date, Custom format <code>yyyy-MM-dd</code>. Rename it <i>Day</i>.</li>
+   <li><b>Text</b>: <code>{"date":"Day","sleep_h":"Sleep","steps":"Steps","rhr":"RHR","weight_kg":"Weight"}</code>, inserting each variable where its name is.</li>
+   <li><b>Base64 Encode</b> the Text.</li>
+   <li><b>Get Contents of URL</b>: <code>https://api.github.com/repos/vivic04/gym-data/contents/health/${esc(me.id)}/Day.json</code> (insert Day). Method <b>PUT</b>. Headers: <code>Authorization</code> = <code>Bearer</code> + your token, <code>Accept</code> = <code>application/vnd.github+json</code>. Request Body <b>JSON</b>: <code>message</code> = health, <code>content</code> = Base64 Encoded.</li>
+   <li>Tap ▶ to test once, then reopen this app and check the Recovery tab.</li></ol>`}
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
@@ -452,6 +517,18 @@ const HDR=()=>({Authorization:`Bearer ${cfg.token}`,Accept:"application/vnd.gith
 async function getFile(pid){const r=await fetch(api(`logs/${pid}.json`),{headers:HDR(),cache:"no-store"});
   if(r.status===404) return {sha:null,data:null}; if(!r.ok) throw new Error(r.status===401?"Token rejected":r.status===403?"Token can't access that repo":`GitHub error ${r.status}`);
   const j=await r.json(); return {sha:j.sha,data:JSON.parse(b64d(j.content))}}
+let HEALTH={}, MEALS=null;
+async function getJSON(path){try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return null}}
+async function pullExtras(){ if(!cfg.token||!me) return;
+  const ds=[0,1,2,3,4,5,6,7,8,9,10,11,12,13].map(daysAgo);
+  const got=await Promise.all(ds.map(d=>getJSON(`health/${me.id}/${d}.json`)));
+  const num=v=>{const n=parseFloat(String(v??"").replace(/,/g,"")); return isFinite(n)?n:null};
+  HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal"]){const n=num(h[k]); if(n!=null&&n>0) o[k]=n} HEALTH[ds[i]]=o}}); LS.set("gym.health."+me.id,HEALTH);
+  // weight from a smart scale fills in a missing weigh-in
+  let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
+  if(changed) persist();
+  MEALS=await getJSON(`meals/${me.id}.json`); LS.set("gym.meals."+me.id,MEALS);
+  if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 let syncT=null,syncing=false;
 function scheduleSync(){clearTimeout(syncT); syncT=setTimeout(()=>sync(false),4000)}
 function setPill(state,msg){const p=$("#sync-pill"); p.innerHTML=`<span class="dot ${state}"></span>`; p.append(document.createTextNode(state==="ok"?"Synced":state==="bad"?"Not synced":"On phone")); $("#sync-detail").textContent=msg||""}
@@ -462,7 +539,7 @@ async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token
     if(!data||JSON.stringify({...data,updated:0})!==JSON.stringify({...JSON.parse(body),updated:0})){
       const p=await fetch(api(`logs/${me.id}.json`),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: log ${today()}`,content:b64e(body),sha:sha||undefined})});
       if(!p.ok) throw new Error(p.status===409?"Conflict, try again":`Save failed (${p.status})`)}
-    setPill("ok",`Last synced ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`); if(loud) toast("Synced to GitHub");
+    setPill("ok",`Last synced ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`); if(loud) toast("Synced to GitHub"); pullExtras();
     if($("#v-today").classList.contains("on")&&JSON.stringify(data)!==before) renderToday();
   }catch(err){setPill("bad",String(err.message||err)); if(loud) toast(String(err.message||"Sync failed"))} finally{syncing=false}}
 
@@ -480,7 +557,7 @@ $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"
 async function pinStep(p){let local=loadUser(p.id);
   if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
   enter(p)}
-function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
+function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; HEALTH=LS.get("gym.health."+p.id,{})||{}; MEALS=LS.get("gym.meals."+p.id,null); db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
   $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(maybePopup,900)}
 

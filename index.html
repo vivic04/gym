@@ -136,6 +136,15 @@ details.sess summary::-webkit-details-marker{display:none}
 .howbtn{min-height:30px;padding:0 10px;font-size:13px;margin:6px 8px 0 0;background:transparent;border:1px solid var(--line);color:var(--steel)}.howbtn.on{background:var(--steel2)}
 .howto{background:var(--steel2);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.howto[hidden]{display:none}.howto ul{margin:0 0 8px;padding-left:18px}.howto li{margin:2px 0}
 .yt{display:inline-flex;align-items:center;min-height:36px;font-weight:600;color:var(--red);text-decoration:none}
+.ring{--p:0;--c:var(--ok);width:132px;height:132px;border-radius:50%;margin:4px auto 0;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0)}
+.ring>div{width:108px;height:108px;border-radius:50%;background:var(--card);display:grid;place-items:center;align-content:center}.ring b{font-size:44px;line-height:1}.ring span{font-size:12px;color:var(--mute)}
+.ring.sm{width:56px;height:56px;margin:0;flex:none}.ring.sm>div{width:44px;height:44px}.ring.sm b{font-size:20px}
+.recmini{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font-weight:400;color:var(--ink);background:var(--card)}
+.factor{padding:10px 0;border-top:1px solid var(--line)}.factor:first-of-type{border-top:0}
+.sleepbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px;text-align:center;font-size:12px}
+.sleepbars .sb{height:90px;background:var(--bg);border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}.sleepbars .sb i{display:block;width:100%;border-radius:8px}
+.sleepbars span{display:block;font-family:"Barlow Condensed";font-size:15px}
+.guide{padding-left:20px;margin:8px 0 0;font-size:15px}.guide li{margin:8px 0}.guide code{font-size:12.5px;background:var(--bg);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.spark{display:none}}
 </style>
 </head>
@@ -164,6 +173,8 @@ details.sess summary::-webkit-details-marker{display:none}
   </div>
 
   <div id="coach"></div>
+  <div id="recovery"></div>
+  <div id="meals"></div>
   <div class="card" id="basics">
     <div class="row"><h3>Today's basics</h3><span class="sp"></span><span class="mute small" id="bw-avg"></span></div>
     <div class="row" style="margin:10px 0">
@@ -206,6 +217,11 @@ details.sess summary::-webkit-details-marker{display:none}
   </div>
 </section>
 
+<section class="view" id="v-recovery">
+  <h1 style="margin-bottom:14px">Recovery</h1>
+  <div id="rec-body"></div>
+</section>
+
 <section class="view" id="v-settings">
   <div class="row" style="margin-bottom:14px"><h1>Settings</h1><span class="sp"></span><button class="ghost" id="logout">Switch profile</button></div>
   <div class="card">
@@ -224,6 +240,7 @@ details.sess summary::-webkit-details-marker{display:none}
     <div class="row"><button class="primary" id="tok-save">Save and sync</button><button class="ghost" id="sync-now">Sync now</button></div>
     <p class="sync mute" id="sync-detail"></p>
   </div>
+  <details class="card"><summary style="cursor:pointer"><h3 style="display:inline">Apple Health</h3> <span class="mute small">set up the daily shortcut</span></summary><div id="health-guide"></div></details>
   <div class="card">
     <h3>Your data</h3>
     <p class="mute small">Everything is also saved on this phone, so the app works offline in a basement gym.</p>
@@ -239,6 +256,7 @@ details.sess summary::-webkit-details-marker{display:none}
 <nav>
   <button class="on" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Today</button>
   <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l5-5 4 3 6-7"/></svg>Progress</button>
+  <button data-v="recovery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Recovery</button>
   <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
 <div class="toast" id="toast"></div>
