@@ -204,7 +204,7 @@ function factors(){const F=[]; const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
   const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"A resting heart rate well above your normal means you're under-recovered or getting sick. Go lighter."})}
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
   const win=[1,2,3].map(daysAgo).filter(d=>db.days[d]); const pro=win.filter(d=>db.days[d].protein).length;
-  const plan=MEALS&&MEALS.days&&MEALS.days[today()]; const pp=plan?SLOTS.reduce((a,[id])=>a+((plan[id]&&plan[id].p)||0),0):null; const tp=(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
+  const plan=MEALS&&MEALS.days&&MEALS.days[today()]; const pp=plan?SLOTS.reduce((a,[id])=>a+((plan[id]&&plan[id].p)||0),0):null; const tp=(MEALS&&MEALS.byDay&&MEALS.byDay[today()]&&MEALS.byDay[today()].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
   if(win.length||pp!=null){const v=Math.round(((win.length?pro/win.length:0.5)*0.6+(pp!=null?Math.min(1,pp/tp):0.5)*0.4)*100);
     F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${win.length?`Protein hit ${pro} of last ${win.length} days`:"No protein logged yet"}${pp!=null?` · ${Math.round(pp)} g planned today`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you eat."})}
   let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(d&&d.done) streak++; else break}
@@ -238,9 +238,9 @@ function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&M
   let k=0,p=0; const rows=SLOTS.map(([id,l])=>{const it=day0[id]; if(!it) return ""; k+=it.kcal||0; p+=it.p||0;
     const link=it.recipe?`https://vivic04.github.io/recipes/#/r/${encodeURIComponent(it.recipe)}`:null;
     return `<tr><td class="mute small" style="width:76px">${l}</td><td>${link?`<a href="${link}" target="_blank" rel="noopener" style="color:inherit">${esc(it.title)}</a>`:esc(it.title)}</td><td class="n">${it.p?Math.round(it.p)+" g":""}</td></tr>`}).join("");
-  const tp=(MEALS.targets&&MEALS.targets.p)||150;
+  const DT=(MEALS.byDay&&MEALS.byDay[AD()])||null; const tp=(DT&&DT.p)||(MEALS.targets&&MEALS.targets.p)||150;
   el.innerHTML=`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><span class="pill" style="background:${p>=tp*0.95?"var(--ok2)":"var(--steel2)"};color:${p>=tp*0.95?"var(--ok)":"var(--steel)"}">${Math.round(p)} / ${tp} g protein</span></div>
-   <table style="margin-top:6px"><tbody>${rows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal planned · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></div>`}
+   <table style="margin-top:6px"><tbody>${rows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal planned${DT?` of ${fmt(DT.kcal)}`:""}${DT&&DT.why&&DT.why.length?`<br>${DT.why.map(esc).join(" · ")}`:""} · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></div>`}
 
 /* ---------- XP ---------- */
 function growth(){
@@ -527,8 +527,29 @@ async function pullExtras(){ if(!cfg.token||!me) return;
   // weight from a smart scale fills in a missing weigh-in
   let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
   if(changed) persist();
-  MEALS=await getJSON(`meals/${me.id}.json`); LS.set("gym.meals."+me.id,MEALS);
+  MEALS=await getJSON(`meals/${me.id}.json`); LS.set("gym.meals."+me.id,MEALS); pushSignals();
   if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
+/* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
+function kindOf(c){if(!c) return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
+function signals(){const R0=readiness(); const h=HEALTH[today()]||HEALTH[daysAgo(1)]||{};
+  const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
+  const td=day(today()); const todayKind=td.session?kindOf(td.session):week[new Date().getDay()].kind;
+  const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
+  const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};
+  const v7=vol(7), v28=vol(28)/4;
+  const bws=sortedDays().filter(d=>db.days[d].bw); let trend=null, kg=null;
+  if(bws.length){const last=bws[bws.length-1]; kg=+(weekAvg(last)||db.days[last].bw).toFixed(1);
+    const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
+    const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
+  const st=RUN_PLAN[runStep()]; const runMin=+(((st&&st.d)||"").match(/(\d+)\s*min/)||[0,30])[1];
+  return {person:me.id,date:today(),week,todayKind,
+    readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
+    load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
+async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
+  if(LS.get(key,"")===body) return; const path=`signals/${me.id}.json`;
+  const g=await fetch(api(path),{headers:HDR(),cache:"no-store"}); const sha=g.ok?(await g.json()).sha:undefined;
+  const r=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: signals ${today()}`,content:b64e(JSON.stringify({...sig,updated:new Date().toISOString()},null,1)),sha})});
+  if(r.ok) LS.set(key,body)}catch(e){}}
 let syncT=null,syncing=false;
 function scheduleSync(){clearTimeout(syncT); syncT=setTimeout(()=>sync(false),4000)}
 function setPill(state,msg){const p=$("#sync-pill"); p.innerHTML=`<span class="dot ${state}"></span>`; p.append(document.createTextNode(state==="ok"?"Synced":state==="bad"?"Not synced":"On phone")); $("#sync-detail").textContent=msg||""}
