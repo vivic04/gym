@@ -290,5 +290,8 @@ const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
 if(wp) enter(wp); else showLogin();
 window.addEventListener("online",()=>sync(false));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){renderToday(); sync(false); setTimeout(maybePopup,700)}});
-if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update(); document.addEventListener("visibilitychange",()=>{if(!document.hidden) r.update()})}).catch(()=>{});
+  let reloaded=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded) return; reloaded=true; location.reload()});
+}
 }
