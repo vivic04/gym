@@ -190,6 +190,7 @@ function strengthClass(){
     const h=history(id); let est=null;
     if(h.length) est=Math.max(...h.slice(-3).map(x=>best(x.sets)));
     else if(e[2]) est=e1rm(e[2],Math.round((e[4]+e[5])/2));
+    if(est&&/each arm/i.test(e[1])) est*=2; // per-arm machines: compare the total, like the two-arm standard
     if(est&&bwKg) ratios.push(est/(bwKg*2.2046)/BN[id])}
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
   ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
@@ -302,13 +303,13 @@ function renderToday(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
-  $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session&&!P().preDays?"Bro split week":"Rest day";
+  $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session&&!P().preDays?"Pick today's session":"Rest day";
   $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>!!s.bro===pre).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&(!pre||P().preDays)?" · today":""}</button>`;
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
   renderHero(animate); renderCoach(); renderRecovery(); renderMeals();
   const box=$("#session");
-  if(!cur&&pre&&!D.session&&!P().preDays){box.innerHTML=`<div class="card"><h3>What are you training today?</h3><p class="mute small" style="margin:6px 0 0">This week is your old bro split. Tap a session above. Your new plan starts Monday ${new Date(P().start+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} with a rest day.</p></div>`;return}
+  if(!cur&&pre&&!D.session&&!P().preDays){box.innerHTML=`<div class="card"><h3>What are you training today?</h3><p class="mute small" style="margin:6px 0 0">This week you're on your current split. Tap the session you're doing above. Your new plan starts Monday ${new Date(P().start+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} with a rest day.</p></div>`;return}
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
