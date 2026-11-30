@@ -1,0 +1,283 @@
+{
+const PROFILES=[{id:"vihaan",name:"Vihaan",avatar:"m"},{id:"meghala",name:"Meghala",avatar:"f"}];
+const DEFAULT_PLANS={
+ vihaan:{week:[null,"UA","LA",null,"UB","LB","SA"],sessions:{
+  UA:{name:"Upper A",ex:[["smith_press","Smith chest press",145,3,6,10],["mts_row","MTS row",100,3,6,10],["pulldown","MTS pulldown",110,3,6,10],["db_ohp","DB shoulder press",60,2,6,10],["rev_pec","Reverse pec deck",null,2,10,15],["bench_curl","Bicep bench curl",35,2,6,10],["pushdown","Tricep pushdown",120,2,8,12]]},
+  LA:{name:"Lower A",ex:[["leg_press","Leg press",260,3,8,12],["rdl","DB Romanian deadlift",null,3,8,10],["leg_curl","Leg curl",95,3,8,12],["leg_ext","Leg extension",190,2,10,15],["calf","Calf raise",200,3,10,15]]},
+  UB:{name:"Upper B",ex:[["chest_machine","Chest press machine",85,3,8,12],["seated_row","Seated row (upper)",90,3,8,12],["pulldown_b","MTS pulldown",100,3,8,12],["ohp_machine","Shoulder press machine",80,2,6,10],["lateral","Lateral raise machine",75,3,10,15],["pec_fly","Pec fly",140,3,10,12],["preacher","Preacher curl (each arm)",50,2,8,12]]},
+  LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["back_ext","Back extension",140,3,8,12],["leg_curl","Leg curl",95,3,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,10,15],["calf","Calf raise",200,3,10,15]]},
+  SA:{name:"Shoulders + Arms",ex:[["lateral","Lateral raise machine",75,3,12,15],["rev_pec","Reverse pec deck",null,2,12,15],["curl_machine","Bicep curl machine",100,2,8,12],["conc_curl","Concentration curl (each arm)",35,2,8,12],["pushdown_back","Tricep pushdown (behind back)",50,2,10,15],["dips","Tricep dips machine",195,2,8,12]]}}},
+ meghala:{week:[null,"LA","UA",null,"LB","UB",null],sessions:{
+  LA:{name:"Lower A",ex:[["hip_thrust","Smith hip thrust",null,3,8,12],["leg_press","Leg press",null,3,10,12],["rdl","DB Romanian deadlift",null,3,8,10],["abductor","Abductor",null,3,12,15],["leg_curl","Leg curl",null,2,10,12]]},
+  UA:{name:"Upper A",ex:[["chest_machine","Chest press machine",null,3,8,12],["pulldown","Lat pulldown",null,3,8,12],["seated_row","Seated row",null,3,10,12],["ohp_machine","Shoulder press machine",null,2,8,12],["lateral","Lateral raise",null,2,12,15]]},
+  LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["hip_thrust","Smith hip thrust",null,3,10,12],["leg_ext","Leg extension",null,2,10,15],["back_ext","Back extension",null,2,10,15],["calf","Calf raise",null,2,12,15]]},
+  UB:{name:"Upper B",ex:[["assist_pullup","Assisted pull-up",null,3,6,10],["db_ohp","DB shoulder press",null,2,8,12],["cable_row","Cable row",null,3,10,12],["pushdown","Tricep pushdown",null,2,10,12],["curl_machine","Bicep curl machine",null,2,10,12]]}}}
+};
+const DAYS=["Su","Mo","Tu","We","Th","Fr","Sa"];
+const LEVELS=["Fresh","Warming up","Getting after it","Regular","Committed","Dialled in","Strong","Seriously strong","Built","Beast"];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const today=()=>iso(new Date());
+const e1rm=(w,r)=>w*(1+r/30);
+const fmt=(n,d=0)=>Number(n).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
+const fmtD=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
+const LS={get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let cfg=LS.get("gym.cfg",{}); let me=null; let db=null; let pick=null; let liftSel=null;
+// migrate single-user data from the first version
+(()=>{const old=LS.get("gym.v1",null); if(old&&!LS.get("gym.v2.vihaan",null)){LS.set("gym.v2.vihaan",old)}})();
+function blank(pid){return {days:{},plan:{...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0},names:{},profile:{id:pid}}}
+function loadUser(pid){const d=LS.get("gym.v2."+pid,null)||blank(pid); if(!d.plan||!d.plan.sessions) d.plan={...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0}; d.names=d.names||{}; d.profile=d.profile||{id:pid}; d.days=d.days||{}; return d}
+function persist(){LS.set("gym.v2."+me.id,db); scheduleSync()}
+const P=()=>db.plan;
+function day(d=today()){return db.days[d]||(db.days[d]={sets:{}})}
+function touch(d){day(d).t=Date.now()}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
+function nameOf(id){for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return db.names[id]||id}
+
+/* ---------- history ---------- */
+const sortedDays=()=>Object.keys(db.days).sort();
+function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&s.r>0)})).filter(h=>h.sets.length)}
+const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
+function suggestion(ex,date){const [id,,start,nsets,,hi]=ex; const h=history(id,date); const last=h[h.length-1];
+  if(!last) return {w:start,kind:start?"start":"new"};
+  const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
+  return {w:lw,kind:(top.length>=nsets&&top.every(s=>s.r>=hi))?"up":"same",last}}
+
+/* ---------- XP ---------- */
+function growth(){
+  let xp=0,sessions=0,prs=0; const bs={};
+  for(const d of sortedDays()){const D=db.days[d];
+    if(D.done){xp+=40;sessions++} if(D.bw) xp+=5; if(D.protein) xp+=5; if(D.walk1) xp+=3; if(D.walk2) xp+=3;
+    for(const [id,sets] of Object.entries(D.sets||{})){const ok=(sets||[]).filter(s=>s&&s.done&&s.w>0&&s.r>0); if(!ok.length) continue;
+      const b=best(ok); if(bs[id]!=null&&b>bs[id]+0.01){xp+=15;prs++} bs[id]=Math.max(bs[id]||0,b)}}
+  const gains=[]; for(const id of Object.keys(bs)){const h=history(id); if(h.length>=2) gains.push(best(h[h.length-1].sets)/best(h[0].sets)-1)}
+  const gain=gains.length?gains.reduce((a,b)=>a+b,0)/gains.length:0;
+  const need=n=>200*(n-1)**2; let level=1; while(level<10&&xp>=need(level+1)) level++;
+  const lo=need(level),hi=need(level+1);
+  return {xp,sessions,prs,gain,level,pct:level>=10?100:(xp-lo)/(hi-lo)*100,toNext:hi-xp};
+}
+
+/* ---------- avatars ---------- */
+function drawLifter(gain,level,av){
+  const f=av==="f"; const m=1+Math.max(0,Math.min(gain,0.4))*(f?0.8:1.1)+(level-1)*(f?0.018:0.025);
+  const cx=55, sh=(f?21:26)*m, ch=(f?17:21)*m, waist=f?12:14, arm=(f?6:7.2)*m, delt=(f?7.5:9.5)*m, thigh=(f?10.5:9)*Math.min(m,1.35), hip=f?3:0;
+  const skin=f?"#b97a5c":"#c9876a", skinD=f?"#96604a":"#a86a50", shorts=f?"#2b2d31":"var(--steel)", top=f?"#7b5cc4":"#e0442b", hair="#2b2d31";
+  const hairBack=f?`<path d="M${cx+8} 14 Q${cx+22} 18 ${cx+19} 40 Q${cx+15} 30 ${cx+9} 26 Z" fill="${hair}"/><circle cx="${cx+11}" cy="12" r="4" fill="${top}"/>`:"";
+  return `${hairBack}
+  <ellipse cx="${cx}" cy="135" rx="${30*Math.min(m,1.3)}" ry="4" fill="rgba(0,0,0,.12)"/>
+  <path d="M${cx-waist-hip+1} 84 L${cx-waist-thigh*0.35} 128 L${cx-4} 128 L${cx-1} 92 L${cx+1} 92 L${cx+4} 128 L${cx+waist+thigh*0.35} 128 L${cx+waist+hip-1} 84 Z" fill="${skin}"/>
+  <path d="M${cx-waist-2-hip} 78 L${cx-waist-thigh*0.5-hip} ${f?98:104} L${cx-2} ${f?98:104} L${cx} 94 L${cx+2} ${f?98:104} L${cx+waist+thigh*0.5+hip} ${f?98:104} L${cx+waist+2+hip} 78 Z" fill="${shorts}"/>
+  <rect x="${cx-waist-thigh*0.55}" y="126" width="14" height="6" rx="3" fill="#2b2d31"/><rect x="${cx+waist+thigh*0.55-14}" y="126" width="14" height="6" rx="3" fill="#2b2d31"/>
+  <path d="M${cx-sh+3} 44 Q${cx-ch} 64 ${cx-waist-2} ${f?70:82} L${cx+waist+2} ${f?70:82} Q${cx+ch} 64 ${cx+sh-3} 44 Q${cx} 38 ${cx-sh+3} 44 Z" fill="${top}"/>
+  ${f?`<path d="M${cx-waist-1} 70 L${cx-waist-2-hip} 79 L${cx+waist+2+hip} 79 L${cx+waist+1} 70 Z" fill="${skin}"/>`:`<path d="M${cx-ch*0.7} 52 Q${cx} ${58+m*2} ${cx+ch*0.7} 52" stroke="rgba(0,0,0,.18)" stroke-width="1.6" fill="none"/>`}
+  <g fill="${skin}">
+    <ellipse cx="${cx-sh}" cy="48" rx="${delt}" ry="${delt*0.9}"/><ellipse cx="${cx+sh}" cy="48" rx="${delt}" ry="${delt*0.9}"/>
+    <path d="M${cx-sh-arm} 50 Q${cx-sh-arm*1.9} 60 ${cx-sh-arm*0.6} 72 L${cx-sh+arm*0.6} 70 Q${cx-sh+arm*0.4} 58 ${cx-sh+arm*0.3} 50 Z"/>
+    <path d="M${cx+sh+arm} 50 Q${cx+sh+arm*1.9} 60 ${cx+sh+arm*0.6} 72 L${cx+sh-arm*0.6} 70 Q${cx+sh-arm*0.4} 58 ${cx+sh-arm*0.3} 50 Z"/>
+    <path d="M${cx-sh-arm*0.6} 70 L${cx-sh-arm*0.2} 88 L${cx-sh+arm*0.7} 88 L${cx-sh+arm*0.6} 70 Z"/>
+    <path d="M${cx+sh+arm*0.6} 70 L${cx+sh+arm*0.2} 88 L${cx+sh-arm*0.7} 88 L${cx+sh-arm*0.6} 70 Z"/>
+    <rect x="${cx-5}" y="30" width="10" height="10" rx="3"/><circle cx="${cx}" cy="22" r="11"/>
+  </g>
+  ${f?`<path d="M${cx-12} 24 Q${cx-13} 8 ${cx} 9 Q${cx+13} 9 ${cx+12} 22 Q${cx+4} 13 ${cx-7} 16 Q${cx-10} 19 ${cx-12} 24 Z" fill="${hair}"/>`
+     :`<path d="M${cx-11} 20 Q${cx-10} 9 ${cx} 9 Q${cx+11} 9 ${cx+11} 19 Q${cx+5} 14 ${cx-11} 20 Z" fill="${hair}"/>`}
+  <circle cx="${cx-4}" cy="23" r="1.3" fill="#2b2d31"/><circle cx="${cx+4}" cy="23" r="1.3" fill="#2b2d31"/>
+  <path d="M${cx-3.5} 27.5 Q${cx} 30 ${cx+3.5} 27.5" stroke="#2b2d31" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  <ellipse cx="${cx-sh-1}" cy="62" rx="${arm*0.55}" ry="${arm*0.8}" fill="${skinD}" opacity=".35"/><ellipse cx="${cx+sh+1}" cy="62" rx="${arm*0.55}" ry="${arm*0.8}" fill="${skinD}" opacity=".35"/>`;
+}
+function renderHero(){const g=growth(); $("#lifter").innerHTML=drawLifter(g.gain,g.level,me.avatar);
+  $("#lvl").textContent=g.level; $("#lvl-name").textContent=LEVELS[g.level-1]; $("#xpbar").style.width=g.pct+"%";
+  $("#xp-note").textContent=g.level>=10?`${g.sessions} sessions · ${g.prs} PRs`:`${fmt(g.toNext)} XP to level ${g.level+1} · ${g.prs} PRs`; return g}
+function celebrate(){const w=$("#figwrap"); w.classList.remove("flex"); void w.offsetWidth; w.classList.add("flex");
+  for(let i=0;i<10;i++){const s=document.createElement("span"); s.className="spark"; s.textContent=["✦","★","•"][i%3];
+    s.style.left=(50+Math.random()*20-10)+"%"; s.style.top="45%"; s.style.color=i%2?"var(--red)":"var(--steel)";
+    s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
+
+/* ---------- today ---------- */
+function curSession(){const D=day(); const sched=P().week[new Date().getDay()]; let c=pick||D.session||sched; if(c&&!P().sessions[c]) c=null; return {c,sched}}
+function renderToday(){
+  const D=day(); const {c:cur,sched}=curSession();
+  $("#today-date").textContent=`${me.name} · `+new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+  $("#today-title").textContent=cur?P().sessions[cur].name:"Rest day";
+  $("#session-chips").innerHTML=Object.entries(P().sessions).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("");
+  $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
+  $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
+  const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
+  renderHero();
+  const box=$("#session");
+  if(!cur){box.innerHTML=`<h2>Rest day</h2><p class="mute">Recovery is when you grow. Eat to plan, walk after meals and sleep 7–9 hours. If you're training anyway, pick a session above.</p>`;return}
+  const S=P().sessions[cur];
+  box.innerHTML=S.ex.map(ex=>{const [id,name,,nsets,lo,hi]=ex; const sg=suggestion(ex,today()); const logged=D.sets[id]||[];
+    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
+    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}</span>`;
+    else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
+    const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w??(sg.w??""); return `<span class="setn">${i+1}</span>
+      <input type="number" inputmode="decimal" step="2.5" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
+      <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
+      <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${tip}
+      <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
+   +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work.</div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
+}
+function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
+  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(today()); persist()}
+function finish(){const D=day(); const cur=curSession().c; const before=growth();
+  if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
+  D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true; touch(today()); persist();
+  const after=growth(); renderToday(); celebrate(); const n=after.prs-before.prs;
+  toast(after.level>before.level?`Level up! You're level ${after.level}`:n>0?`${n} new PR${n>1?"s":""}`:"Session logged")}
+
+/* ---------- progress ---------- */
+function weekAvg(d){const end=new Date(d+"T12:00"); const v=[]; for(let i=0;i<7;i++){const k=iso(new Date(end-i*864e5)); if(db.days[k]&&db.days[k].bw) v.push(db.days[k].bw)} return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.days[d].bw); const first=bw[0],last=bw[bw.length-1];
+  const change=first&&last&&first!==last?weekAvg(last)-db.days[first].bw:null;
+  const weeks=Math.max(1,(Date.now()-new Date((sortedDays()[0]||today())+"T12:00"))/6048e5);
+  $("#stats").innerHTML=[[g.sessions,"sessions"],[(g.gain>=0?"+":"")+fmt(g.gain*100,0)+"%","strength"],[change==null?"—":(change>=0?"+":"")+fmt(change,1)+" kg","bodyweight"]]
+    .map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
+  drawBW(); renderLiftChips(); drawLift();
+  const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
+  $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
+    const nm=D.sessionName||(P().sessions[D.session]||{}).name||""; return `<tr><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${n} sets</td></tr>`}).join("")
+    :`<tr><td class="mute">No sessions yet. Your first one shows up here.</td></tr>`;
+  $("#bw-note").textContent=bw.length<2?"Weigh in each morning to see your trend.":(me.id==="vihaan"?"Target: +0.25–0.5 kg a month (shaded). ":"")+`Averaging ${fmt(g.sessions/weeks,1)} sessions a week.`}
+function axes(W,H,pad,lo,hi,t){let s=""; for(const v of t){const y=pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
+  s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fmt(v,t.dec||0)}</text>`} return s}
+function ticks(a,b,n=4,dec=0){const st=(b-a)/n; const t=[]; for(let i=0;i<=n;i++) t.push(+(a+st*i).toFixed(dec)); t.dec=dec; return t}
+const T=d=>new Date(d+"T12:00").getTime();
+function drawBW(){const svg=$("#bw-fig svg"); const W=svg.clientWidth||320,H=svg.clientHeight||220,pad={l:38,r:10,t:10,b:22};
+  const pts=sortedDays().filter(d=>db.days[d].bw).map(d=>({d,v:db.days[d].bw,a:weekAvg(d)}));
+  if(pts.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">${pts.length?"One weigh-in so far. Keep going.":"No weigh-ins yet"}</text>`;return}
+  const t0=T(pts[0].d),t1=Math.max(T(pts[pts.length-1].d),t0+14*864e5); const base=pts[0].v, mo=(t1-t0)/(30.4*864e5); const tgt=me.id==="vihaan";
+  const lo=Math.min(...pts.map(p=>p.v),base)-0.5, hi=Math.max(...pts.map(p=>p.v),tgt?base+0.5*mo:base)+0.5;
+  const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
+  const band=tgt?`<path d="M${X(t0)},${Y(base)} L${X(t1)},${Y(base+0.5*mo)} L${X(t1)},${Y(base+0.25*mo)} Z" fill="var(--ok)" opacity=".14"/>`:"";
+  svg.innerHTML=axes(W,H,pad,lo,hi,ticks(lo,hi,4,1))+band+pts.map(p=>`<circle cx="${X(T(p.d))}" cy="${Y(p.v)}" r="2.5" fill="var(--mute)" opacity=".55"/>`).join("")
+   +`<path d="${pts.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.a)}`).join(" ")}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`
+   +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(pts[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(pts[pts.length-1].d)}</text>`}
+function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id of Object.keys(db.days[d].sets||{})) if(history(id).length) s.add(id); return [...s]}
+function renderLiftChips(){const ids=liftIds(); if(!liftSel||!ids.includes(liftSel)) liftSel=ids[0]||null;
+  $("#lift-chips").innerHTML=ids.map(id=>`<button class="chip${id===liftSel?" on":""}" data-lift="${esc(id)}">${esc(nameOf(id))}</button>`).join("")}
+function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H=svg.clientHeight||220,pad={l:38,r:10,t:10,b:22};
+  if(!liftSel){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your lifts</text>`;$("#lift-note").textContent="";return}
+  const h=history(liftSel).map(x=>({d:x.date,v:best(x.sets)}));
+  const lo=Math.floor(Math.min(...h.map(p=>p.v))*0.92), hi=Math.ceil(Math.max(...h.map(p=>p.v))*1.05);
+  const t0=T(h[0].d),t1=Math.max(T(h[h.length-1].d),t0+14*864e5);
+  const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b);
+  svg.innerHTML=axes(W,H,pad,lo,hi,ticks(lo,hi,4,0))+`<path d="${h.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.v)}`).join(" ")}" fill="none" stroke="var(--steel)" stroke-width="2.5"/>`
+   +h.map(p=>`<circle cx="${X(T(p.d))}" cy="${Y(p.v)}" r="3.5" fill="var(--steel)"/>`).join("")
+   +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(h[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(h[h.length-1].d)}</text>`;
+  const ch=h.length>1?(h[h.length-1].v/h[0].v-1)*100:0;
+  $("#lift-note").textContent=h.length>1?`${ch>=0?"+":""}${fmt(ch,0)}% since ${fmtD(h[0].d)} across ${h.length} sessions.`:"One session so far."}
+$("#lift-chips").addEventListener("click",e=>{const b=e.target.closest("[data-lift]"); if(!b) return; liftSel=b.dataset.lift; renderLiftChips(); drawLift()});
+new ResizeObserver(()=>{if(me&&$("#v-progress").classList.contains("on")){drawBW();drawLift()}}).observe($("#bw-fig"));
+
+/* ---------- plan editor ---------- */
+function planChanged(){P().t=Date.now(); persist()}
+function renderEditor(){const pl=P();
+  $("#editor").innerHTML=Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?DAYS[i]:"").filter(Boolean).join(" ")||"no day"}</span></summary>
+    <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
+    <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${d}</button>`).join("")}</div>
+    ${s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
+      <div class="nums"><div><label>Start lb</label><input data-e="start" type="number" inputmode="decimal" value="${e[2]??""}" placeholder="—"></div>
+      <div><label>Sets</label><input data-e="sets" type="number" inputmode="numeric" value="${e[3]}"></div>
+      <div><label>Min reps</label><input data-e="lo" type="number" inputmode="numeric" value="${e[4]}"></div>
+      <div><label>Max reps</label><input data-e="hi" type="number" inputmode="numeric" value="${e[5]}"></div>
+      <button class="x" data-e="del" aria-label="Remove exercise">✕</button></div></div>`).join("")}
+    <div class="row" style="margin-top:8px"><button data-e="addex">Add exercise</button><span class="sp"></span><button class="ghost" data-e="delsess">Remove session</button></div></details>`).join("")}
+$("#editor").addEventListener("input",e=>{const t=e.target; const sd=t.closest(".sess"); if(!sd) return; const S=P().sessions[sd.dataset.k]; const f=t.dataset.e;
+  if(f==="sname"){S.name=t.value; sd.querySelector("summary").firstChild.textContent=t.value}
+  else {const row=t.closest(".exrow"); const ex=S.ex[+row.dataset.j]; if(!ex) return;
+    if(f==="name"){ex[1]=t.value} else if(f==="start"){ex[2]=t.value===""?null:+t.value} else if(f==="sets"){ex[3]=Math.max(1,Math.min(8,+t.value||1))} else if(f==="lo"){ex[4]=+t.value||1} else if(f==="hi"){ex[5]=+t.value||1}}
+  planChanged()});
+$("#editor").addEventListener("click",e=>{const b=e.target.closest("button[data-e]"); if(!b) return; const sd=b.closest(".sess"); const k=sd.dataset.k; const pl=P(); const S=pl.sessions[k]; const f=b.dataset.e;
+  if(f==="day"){const i=+b.dataset.d; pl.week[i]=pl.week[i]===k?null:k}
+  else if(f==="del"){S.ex.splice(+b.closest(".exrow").dataset.j,1)}
+  else if(f==="addex"){S.ex.push(["ex_"+Date.now().toString(36),"New exercise",null,3,8,12])}
+  else if(f==="delsess"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to remove";return} delete pl.sessions[k]; pl.week=pl.week.map(w=>w===k?null:w)}
+  planChanged(); const open=[...$$("#editor details[open]")].map(d=>d.dataset.k); renderEditor(); open.forEach(o=>{const d=$(`#editor details[data-k="${CSS.escape(o)}"]`); if(d) d.open=true})});
+
+/* ---------- nav + actions ---------- */
+document.addEventListener("input",e=>{const t=e.target; if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
+document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
+  if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
+    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="today"){pick=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
+  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done) D.session=pick; renderToday(); return}
+  if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
+    const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
+    if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(today()); persist(); b.classList.toggle("on",S.done); return}
+  if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); return}
+  if(b.id==="finish") return finish();
+  if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(today()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
+  if(b.id==="tok-save"){saveTok(); sync(true); return}
+  if(b.id==="sync-now") return sync(true);
+  if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
+  if(b.id==="logout"){LS.set("gym.who",null); me=null; db=null; showLogin(); return}
+  if(b.id==="copy"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast("Copied"),()=>toast("Couldn't copy")); return}
+  if(b.id==="import-btn"){const ta=$("#import"); if(ta.hidden){ta.hidden=false;ta.focus();return}
+    try{db=merge(db,JSON.parse(ta.value)); persist(); ta.value=""; ta.hidden=true; toast("Imported"); renderToday()}catch(err){toast("That doesn't look like exported data")} return}
+});
+function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
+
+/* ---------- GitHub sync ---------- */
+function merge(a,b){if(!b) return a; const out={...a,days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
+  for(const [d,v] of Object.entries(b.days||{})) if(!out.days[d]||(v.t||0)>(out.days[d].t||0)) out.days[d]=v;
+  if(b.plan&&b.plan.sessions&&(b.plan.t||0)>((a.plan&&a.plan.t)||0)) out.plan=b.plan;
+  if(b.profile&&((b.profile.t||0)>((a.profile&&a.profile.t)||0))) out.profile=b.profile; return out}
+const b64e=s=>btoa(unescape(encodeURIComponent(s))), b64d=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+const api=p=>`https://api.github.com/repos/${cfg.repo||"vivic04/gym-data"}/contents/${p}`;
+const HDR=()=>({Authorization:`Bearer ${cfg.token}`,Accept:"application/vnd.github+json"});
+async function getFile(pid){const r=await fetch(api(`logs/${pid}.json`),{headers:HDR(),cache:"no-store"});
+  if(r.status===404) return {sha:null,data:null}; if(!r.ok) throw new Error(r.status===401?"Token rejected":r.status===403?"Token can't access that repo":`GitHub error ${r.status}`);
+  const j=await r.json(); return {sha:j.sha,data:JSON.parse(b64d(j.content))}}
+let syncT=null,syncing=false;
+function scheduleSync(){clearTimeout(syncT); syncT=setTimeout(()=>sync(false),4000)}
+function setPill(state,msg){const p=$("#sync-pill"); p.innerHTML=`<span class="dot ${state}"></span>`; p.append(document.createTextNode(state==="ok"?"Synced":state==="bad"?"Not synced":"On phone")); $("#sync-detail").textContent=msg||""}
+async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token to back up your log and share it with Claude."); return} if(syncing) return; syncing=true;
+  try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(data);
+    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); LS.set("gym.v2."+me.id,db);
+    const body=JSON.stringify({...db,units:{bodyweight:"kg",lifts:"lb"},updated:new Date().toISOString()},null,1);
+    if(!data||JSON.stringify({...data,updated:0})!==JSON.stringify({...JSON.parse(body),updated:0})){
+      const p=await fetch(api(`logs/${me.id}.json`),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: log ${today()}`,content:b64e(body),sha:sha||undefined})});
+      if(!p.ok) throw new Error(p.status===409?"Conflict, try again":`Save failed (${p.status})`)}
+    setPill("ok",`Last synced ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`); if(loud) toast("Synced to GitHub");
+    if($("#v-today").classList.contains("on")&&JSON.stringify(data)!==before) renderToday();
+  }catch(err){setPill("bad",String(err.message||err)); if(loud) toast(String(err.message||"Sync failed"))} finally{syncing=false}}
+
+/* ---------- login ---------- */
+async function hash(pid,pin){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(`gym:${pid}:${pin}`)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function showLogin(){$("#login").classList.add("on"); $("#login-sub").textContent="Pick your profile. You'll stay logged in on this phone.";
+  $("#login-step").innerHTML=`<div class="who">${PROFILES.map(p=>`<button data-pid="${p.id}"><svg viewBox="0 0 110 140">${drawLifter(0,1,p.avatar)}</svg>${p.name}</button>`).join("")}</div>
+   <details class="card"><summary style="cursor:pointer;font-weight:600">Sync settings for this phone</summary>
+   <p class="mute small">Paste the same GitHub token on each phone so both profiles sync.</p>
+   <input id="ltok" type="password" placeholder="github_pat_…" value="${esc(cfg.token||"")}" style="margin:6px 0"><button id="ltok-save" style="width:100%">Save token</button></details>`}
+$("#login").addEventListener("click",async e=>{const b=e.target.closest("button"); if(!b) return;
+  if(b.id==="ltok-save"){cfg.token=$("#ltok").value.trim(); cfg.repo=cfg.repo||"vivic04/gym-data"; LS.set("gym.cfg",cfg); toast("Token saved"); return}
+  if(b.dataset.pid) return pinStep(PROFILES.find(p=>p.id===b.dataset.pid));
+  if(b.dataset.k!=null) return pinKey(b.dataset.k);
+  if(b.id==="pin-back") return showLogin()});
+let pinState=null;
+async function pinStep(p){let local=loadUser(p.id); let ph=local.profile&&local.profile.pinHash;
+  if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local); ph=local.profile&&local.profile.pinHash}}catch(e){}}
+  pinState={p,ph,entry:"",first:null};
+  $("#login-sub").textContent=ph?`Hi ${p.name}. Enter your PIN.`:`Hi ${p.name}. Choose a 4-digit PIN.`;
+  drawPad()}
+function drawPad(){$("#login-step").innerHTML=`<div class="pin-dots" id="dots">${[0,1,2,3].map(i=>`<i class="${pinState.entry.length>i?"f":""}"></i>`).join("")}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button id="pin-back" style="font-size:16px;font-family:Barlow">Back</button><button data-k="0">0</button><button data-k="x" style="font-size:16px;font-family:Barlow">Delete</button></div>`}
+async function pinKey(k){const s=pinState; if(k==="x"){s.entry=s.entry.slice(0,-1); drawPad(); return} if(s.entry.length>=4) return; s.entry+=k; drawPad(); if(s.entry.length<4) return;
+  const h=await hash(s.p.id,s.entry);
+  if(s.ph){ if(h===s.ph) return enter(s.p); $("#dots").classList.add("shake"); s.entry=""; setTimeout(drawPad,380); toast("Wrong PIN"); return }
+  if(!s.first){s.first=s.entry; s.entry=""; $("#login-sub").textContent="Type it once more to confirm."; drawPad(); return}
+  if(s.first!==s.entry){s.first=null; s.entry=""; $("#login-sub").textContent="Those didn't match. Choose a 4-digit PIN."; drawPad(); return}
+  const u=loadUser(s.p.id); u.profile={id:s.p.id,name:s.p.name,avatar:s.p.avatar,pinHash:h,t:Date.now()}; LS.set("gym.v2."+s.p.id,u); enter(s.p)}
+function enter(p){me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
+  $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
+  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false)}
+
+/* ---------- boot ---------- */
+const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
+if(wp) enter(wp); else showLogin();
+window.addEventListener("online",()=>sync(false));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){renderToday(); sync(false)}});
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
