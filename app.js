@@ -251,8 +251,8 @@ function mealTot(ds){const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return nu
   for(const [id] of SLOTS){const it=d[id]; if(it){k+=it.kcal||0;p+=it.p||0;n++}} for(const x of d._x||[]){k+=x.kcal||0;p+=x.p||0;n++}
   return n?{kcal:k,p,custom:(d._x||[]).some(x=>x.s==="custom")}:null}
 const protT=ds=>(MEALS&&MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
-// protein counts as hit if you ticked it, or if what you logged in the cookbook reaches ~90% of the target
-const proteinHit=ds=>!!((db.days[ds]&&db.days[ds].protein)||((t=>t&&t.p>=protT(ds)*0.9)(mealTot(ds))));
+// protein comes from the food in the cookbook for that day (meals + anything logged); ~90% of the target counts as hit
+const proteinHit=ds=>{const t=mealTot(ds); return t&&t.p>0?t.p>=protT(ds)*0.9:!!(db.days[ds]&&db.days[ds].protein)}; // logged food decides; old manual ticks count only for days with nothing logged
 let MEALS_OPEN=false;
 document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="meals-dd"){MEALS_OPEN=e.target.open; const m=e.target.querySelector("summary .mute"); if(m) m.textContent=MEALS_OPEN?"▾":"▸"}},true);
 function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&MEALS.days&&MEALS.days[AD()];
@@ -271,7 +271,7 @@ function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&M
 function growth(){
   let xp=0,sessions=0,prs=0; const bs={};
   for(const d of sortedDays()){const D=db.days[d];
-    if(D.done){xp+=40;sessions++} if(D.bw) xp+=5; if(D.stretch) xp+=10; if(D.protein) xp+=5; if(D.walk1) xp+=3; if(D.walk2) xp+=3;
+    if(D.done){xp+=40;sessions++} if(D.bw) xp+=5; if(D.stretch) xp+=10; if(proteinHit(d)) xp+=5; if(D.walk1) xp+=3; if(D.walk2) xp+=3;
     for(const [id,sets] of Object.entries(D.sets||{})){const ok=(sets||[]).filter(s=>s&&s.done&&s.w>0&&s.r>0); if(!ok.length) continue;
       const b=best(ok); if(bs[id]!=null&&b>bs[id]+0.01){xp+=15;prs++} bs[id]=Math.max(bs[id]||0,b)}}
   const gains=[]; for(const id of Object.keys(bs)){const h=history(id); if(h.length>=2) gains.push(best(h[h.length-1].sets)/best(h[0].sets)-1)}
@@ -304,7 +304,6 @@ function renderToday(animate){
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
   $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session&&!P().preDays?"Bro split week":"Rest day";
   $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>!!s.bro===pre).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&(!pre||P().preDays)?" · today":""}</button>`;
-  $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
   renderHero(animate); renderCoach(); renderRecovery(); renderMeals();
