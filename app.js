@@ -16,6 +16,42 @@ const DEFAULT_PLANS={
   RUN:{name:"Run",kind:"run",ex:[]}}}
 };
 const DAYS=["Su","Mo","Tu","We","Th","Fr","Sa"];
+// How-to cues per exercise: [YouTube search phrase, cue, cue, cue]
+const HOWTO={
+ smith_press:["smith machine bench press form","Set the bench so the bar lowers to mid-chest.","Shoulder blades squeezed back, feet planted.","Lower under control to touch your chest, then press up."],
+ chest_machine:["machine chest press form","Set the seat so the handles line up with mid-chest.","Keep your shoulder blades back against the pad.","Press out, then let the handles return slowly."],
+ mts_row:["hammer strength MTS row form","Chest on the pad, pull your elbows back past your torso.","Squeeze your shoulder blades together for a second.","Don't jerk with your lower back."],
+ seated_row:["seated cable row form","Sit tall and pull the handle to your belly button.","Lead with your elbows and squeeze your back.","Let your shoulders stretch forward on the way back."],
+ cable_row:["seated cable row form","Sit tall and pull the handle to your belly button.","Lead with your elbows and squeeze your back.","Let your shoulders stretch forward on the way back."],
+ pulldown:["lat pulldown form","Lock your thighs under the pad and lean back slightly.","Pull to your upper chest, driving elbows down and in.","Control it back up to a full stretch."],
+ pulldown_b:["lat pulldown form","Lock your thighs under the pad and lean back slightly.","Pull to your upper chest, driving elbows down and in.","Control it back up to a full stretch."],
+ db_ohp:["seated dumbbell shoulder press form","Back supported, dumbbells at ear height.","Press up until your arms are nearly straight.","Keep your ribs down, don't arch your back."],
+ ohp_machine:["machine shoulder press form","Set the seat so the handles start at shoulder height.","Press up without shrugging.","Lower slowly back to shoulder height."],
+ rev_pec:["reverse pec deck form","Face the pad with handles at shoulder height.","Sweep your arms back with a slight bend in the elbows.","Feel it in the back of your shoulders, not your neck."],
+ bench_curl:["incline dumbbell curl form","Keep your elbows still and arms hanging straight.","Curl without swinging, squeeze at the top.","Lower slowly all the way down."],
+ pushdown:["tricep pushdown form","Pin your elbows to your sides.","Push down to a full lockout and squeeze.","Let it come up to about 90 degrees, under control."],
+ pushdown_back:["cable tricep extension form","Keep your upper arms still.","Straighten your arms fully and squeeze.","Control the weight back."],
+ leg_press:["leg press form","Feet shoulder-width, in the middle of the platform.","Lower until your knees reach about 90° without your lower back lifting off the pad.","Press through your whole foot and don't lock your knees hard."],
+ rdl:["dumbbell romanian deadlift form","Soft knees, push your hips back.","Slide the dumbbells down your thighs with a flat back until your hamstrings stretch.","Squeeze your glutes to stand up."],
+ leg_curl:["leg curl machine form","Pad just above your heels, knees lined up with the pivot.","Curl all the way and pause.","Lower slowly."],
+ leg_ext:["leg extension form","Line your knees up with the pivot, pad on your lower shin.","Straighten fully and squeeze your quads.","Lower slowly."],
+ calf:["calf raise machine form","Get a full stretch at the bottom and pause for a second.","Rise as high as you can.","No bouncing."],
+ smith_squat:["smith machine squat form","Feet slightly in front of the bar, shoulder-width.","Sit down and back to at least thighs parallel.","Brace your core and drive up."],
+ back_ext:["back extension form","Hips on the edge of the pad.","Hinge down with a flat back.","Rise until your body is straight, without over-arching."],
+ abductor:["hip abductor machine form","Sit tall against the pad.","Push your knees out under control and pause.","Return slowly."],
+ adductor:["hip adductor machine form","Sit tall against the pad.","Squeeze your legs together and pause.","Return slowly."],
+ lateral:["lateral raise machine form","Lead with your elbows.","Raise to shoulder height, no higher.","Lower slowly, no swinging."],
+ pec_fly:["pec deck fly form","Keep a slight bend in your elbows.","Bring the handles together in an arc and squeeze your chest.","Open back up slowly to a stretch."],
+ preacher:["single arm preacher curl machine form","Armpit snug against the pad.","Curl up and squeeze.","Lower to a full stretch without locking out hard."],
+ curl_machine:["bicep curl machine form","Line your elbows up with the pivot.","Curl and squeeze at the top.","Lower slowly."],
+ conc_curl:["concentration curl form","Sit with your elbow braced on your inner thigh.","Curl to your shoulder and squeeze.","Lower all the way down."],
+ dips:["seated dip machine form","Keep your elbows tucked back, not flared.","Press down to a full lockout.","Come back up under control."],
+ hip_thrust:["smith machine hip thrust form","Upper back on the bench edge, bar across your hips with a pad.","Drive through your heels until your hips are level with your shoulders.","Tuck your chin and squeeze your glutes for a second at the top."],
+ face_pull:["cable face pull form","Set the rope at upper-chest to face height.","Pull towards your forehead with elbows high and hands apart.","Squeeze the back of your shoulders."],
+ assist_pullup:["assisted pull up machine form","More assistance weight makes it easier.","Pull your chest towards the bar, elbows down.","Lower all the way to a full hang."]};
+function howtoHTML(id,name){const h=HOWTO[id]; const q=encodeURIComponent(h?h[0]:name+" form");
+  return `<div class="howto" data-howto="${esc(id)}" hidden>${h?`<ul>${h.slice(1).map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:`<p class="mute small" style="margin:0 0 6px">No cues saved for this one yet.</p>`}
+   <a class="yt" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">▶ Watch form videos on YouTube</a></div>`}
 // Rest-day mobility: about 16 minutes of light stretching and yoga. [name, seconds, cue]
 const STRETCH=[["Cat–cow",60,"On hands and knees, arch and round your back slowly with your breath."],
  ["Child's pose",60,"Knees wide, sit back on your heels, arms long. Breathe into your back."],
@@ -212,7 +248,8 @@ function renderToday(animate){
       <input type="number" inputmode="decimal" step="2.5" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
-    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${tip}
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>
+      <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
@@ -384,6 +421,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
     if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay) startRest(id); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(AD()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
+  if(b.dataset.how){const el=document.querySelector(`.howto[data-howto="${CSS.escape(b.dataset.how)}"]`); if(el){el.hidden=!el.hidden; b.classList.toggle("on",!el.hidden)} return}
   if(b.id==="rt-skip"){clearInterval(rtH); $("#resttimer").hidden=true; return}
   if(b.id==="rt-add"){rtEnd+=30000; tickRest(); return}
   if(b.id==="reopen"){const D=day(); D.done=false; touch(AD()); persist(); renderToday(); toast("Session reopened"); return}
