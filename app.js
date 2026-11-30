@@ -16,6 +16,21 @@ const DEFAULT_PLANS={
   RUN:{name:"Run",kind:"run",ex:[]}}}
 };
 const DAYS=["Su","Mo","Tu","We","Th","Fr","Sa"];
+// Rest-day mobility: about 16 minutes of light stretching and yoga. [name, seconds, cue]
+const STRETCH=[["Cat–cow",60,"On hands and knees, arch and round your back slowly with your breath."],
+ ["Child's pose",60,"Knees wide, sit back on your heels, arms long. Breathe into your back."],
+ ["Downward dog",60,"Hips up and back. Bend your knees as much as you need."],
+ ["Low lunge, left",45,"Back knee down, hips forward until the front of your hip stretches."],
+ ["Low lunge, right",45,"Same on the other side."],
+ ["Pigeon, left",60,"Or lie on your back and cross your ankle over the other knee (figure-4)."],
+ ["Pigeon, right",60,"Same on the other side."],
+ ["Seated forward fold",60,"Legs long, hinge from the hips. Soft knees are fine."],
+ ["Thread the needle, left",45,"From hands and knees, slide one arm under and rest your shoulder down."],
+ ["Thread the needle, right",45,"Same on the other side."],
+ ["Doorway chest stretch",60,"Forearms on a door frame, step through gently. Great after pressing days."],
+ ["Calf stretch",60,"Hands on a wall, one leg back with the heel down, 30 seconds each side."],
+ ["Lying twist",60,"On your back, drop both knees to one side, 30 seconds each side."],
+ ["Legs up the wall",120,"Lie back with your legs resting up a wall. Slow breaths."]];
 // Saturday run progression: 5K in ~10 runs, then build to 10K. It only moves on when a run didn't feel "hard".
 const RUN_PLAN=[
  {t:"8 × (1 min run, 2 min walk)",d:"About 24 min. Run slowly enough to talk.",goal:"5K"},
@@ -94,11 +109,27 @@ function finishRun(){const D=day(); const km=parseFloat($("#run-km").value), min
   D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(today())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(today()); persist();
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
 
+/* ---------- rest-day stretching ---------- */
+let stT=null, stI=-1, stLeft=0;
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+function renderStretch(box,D){const tot=STRETCH.reduce((a,x)=>a+x[1],0); const done=D.stretch;
+  box.innerHTML=`<h2 style="margin-bottom:2px">Rest day: stretch &amp; yoga</h2><p class="mute" style="margin:0 0 12px">About ${Math.round(tot/60)} minutes, nice and easy. Breathe slowly and never push into pain.</p>
+   <div id="st-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${stI>=0?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
+   <div class="st-list">${STRETCH.map((x,i)=>`<div class="st-row${i===stI?" on":""}${i<stI||done?" past":""}" data-i="${i}"><span class="st-n">${i+1}</span><div class="sp"><b>${esc(x[0])}</b><span class="mute small">${esc(x[2])}</span></div><span class="st-t">${mmss(x[1])}</span></div>`).join("")}</div>
+   ${done?`<div class="done-banner">Stretch logged. Your body thanks you.</div>`:`<div class="row" style="margin-top:12px"><button class="primary sp" id="st-go">${stI>=0?"Pause":"Start guided"}</button><button class="ghost" id="st-done">Mark done</button></div>`}`;
+  if(stI>=0) updStretch()}
+function updStretch(){const el=$("#st-now"); if(!el) return; const x=STRETCH[stI]; el.style.display="block";
+  el.innerHTML=`<div class="small">Now · ${stI+1} of ${STRETCH.length}</div><div style="font-size:22px;font-family:'Barlow Condensed';font-weight:700">${esc(x[0])} · ${mmss(stLeft)}</div>`;
+  $$(".st-row").forEach(r=>{const i=+r.dataset.i; r.classList.toggle("on",i===stI); r.classList.toggle("past",i<stI)})}
+function stretchTick(){stLeft--; if(stLeft<=0){stI++; if(stI>=STRETCH.length){clearInterval(stT);stT=null;stI=-1;stretchDone();return}
+    stLeft=STRETCH[stI][1]; try{navigator.vibrate&&navigator.vibrate(120)}catch(e){} toast(`Next: ${STRETCH[stI][0]}`)} updStretch()}
+function stretchDone(){const D=day(); D.stretch=true; touch(today()); persist(); renderToday(); celebrate(); toast("Stretch logged")}
+
 /* ---------- XP ---------- */
 function growth(){
   let xp=0,sessions=0,prs=0; const bs={};
   for(const d of sortedDays()){const D=db.days[d];
-    if(D.done){xp+=40;sessions++} if(D.bw) xp+=5; if(D.protein) xp+=5; if(D.walk1) xp+=3; if(D.walk2) xp+=3;
+    if(D.done){xp+=40;sessions++} if(D.bw) xp+=5; if(D.stretch) xp+=10; if(D.protein) xp+=5; if(D.walk1) xp+=3; if(D.walk2) xp+=3;
     for(const [id,sets] of Object.entries(D.sets||{})){const ok=(sets||[]).filter(s=>s&&s.done&&s.w>0&&s.r>0); if(!ok.length) continue;
       const b=best(ok); if(bs[id]!=null&&b>bs[id]+0.01){xp+=15;prs++} bs[id]=Math.max(bs[id]||0,b)}}
   const gains=[]; for(const id of Object.keys(bs)){const h=history(id); if(h.length>=2) gains.push(best(h[h.length-1].sets)/best(h[0].sets)-1)}
@@ -133,7 +164,7 @@ function renderToday(animate){
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
   renderHero(animate); renderCoach();
   const box=$("#session");
-  if(!cur){box.innerHTML=`<h2>Rest day</h2><p class="mute">Recovery is when you grow. Eat to plan, walk after meals and sleep 7–9 hours. If you're training anyway, pick a session above.</p>`;return}
+  if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
   box.innerHTML=S.ex.map(ex=>{const [id,name,,nsets,lo,hi]=ex; const sg=suggestion(ex,today()); const logged=D.sets[id]||[];
@@ -302,6 +333,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.id==="finish") return finish();
   if(b.id==="finish-run") return finishRun();
+  if(b.id==="st-go"){ if(stT){clearInterval(stT);stT=null;b.textContent="Resume";return} if(stI<0){stI=0;stLeft=STRETCH[0][1]} stT=setInterval(stretchTick,1000); b.textContent="Pause"; updStretch(); return}
+  if(b.id==="st-done"){ if(stT){clearInterval(stT);stT=null} stI=-1; return stretchDone()}
   if(b.dataset.feel){const D=day(); D.run=D.run||{}; D.run.feel=b.dataset.feel; if(!D.session) D.session=curSession().c; touch(today()); persist(); $$("[data-feel]").forEach(x=>x.classList.toggle("on",x===b)); return}
   if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(today()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
   if(b.id==="tok-save"){saveTok(); sync(true); return}
