@@ -290,7 +290,7 @@ function renderToday(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
-  $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session?"Bro split week":"Rest day";
+  $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session&&!P().preDays?"Bro split week":"Rest day";
   $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>!!s.bro===pre).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&(!pre||P().preDays)?" · today":""}</button>`;
   $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
