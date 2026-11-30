@@ -549,7 +549,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
-  return {person:me.id,date:today(),week,todayKind,
+  return {person:me.id,date:today(),week,todayKind,todaySession:td.session?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
