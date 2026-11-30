@@ -91,7 +91,15 @@ const RUN_PLAN=[
  {t:"9 km easy",d:"Easy pace.",goal:"10K",km:9},
  {t:"9.5 km easy",d:"Easy pace.",goal:"10K",km:9.5},
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
+const BRO={
+  B_CB:{name:"Chest & Bi",bro:1,ex:[["smith_press","Smith chest press",145,3,6,10],["chest_machine","Chest press machine",85,3,6,10],["ohp_machine","Shoulder press machine",80,2,6,10],["curl_machine","Bicep curl machine",100,3,6,10],["conc_curl","Concentration curl (each arm)",52.5,2,6,10],["pec_fly","Pec fly",140,3,8,12]]},
+  B_BT:{name:"Back & Tri",bro:1,ex:[["mts_row","MTS row",100,3,6,10],["pulldown","MTS pulldown",110,3,6,10],["seated_row","Seated row (upper)",90,3,8,12],["back_ext","Back extension",140,3,8,12],["pushdown_back","Tricep pushdown (behind back)",50,3,8,12]]},
+  B_LEG:{name:"Legs",bro:1,ex:[["leg_ext","Leg extension",190,3,8,12],["leg_curl","Leg curl",95,3,6,10],["leg_press","Leg press",220,3,8,12],["abductor","Abductor",130,3,10,15],["adductor","Adductor",90,3,8,12],["calf","Calf raise",200,3,10,15]]},
+  B_SA:{name:"Shoulders & Arms",bro:1,ex:[["db_ohp","DB shoulder press",60,3,6,10],["bench_curl","Bicep bench curl",35,3,6,10],["conc_curl","Concentration curl (each arm)",35,2,6,10],["pushdown","Tricep pushdown",120,3,6,10],["lateral","Lateral raise machine",75,3,8,12],["preacher","Preacher curl (each arm)",50,2,6,10],["dips","Tricep dips machine",195,2,8,12]]}};
+const preStart=(d=AD())=>!!(P().start&&d<P().start);
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
+  // Vihaan keeps his bro split this week; the new plan starts Monday Dec 7 (a rest day)
+  if(d.profile&&d.profile.id==="vihaan"&&!pl.broV){ Object.assign(pl.sessions,JSON.parse(JSON.stringify(BRO))); if(!pl.start) pl.start="2026-12-07"; pl.broV=1 }
   if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
     const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
     pl.runV=1 }
@@ -274,18 +282,21 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
     s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
 
 /* ---------- today ---------- */
-function curSession(){const D=day(); const sched=P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched; if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched}}
+function curSession(){const D=day(), pre=preStart(); const sched=pre?null:P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
+  if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!!P().sessions[c].bro!==pre) c=null; // a session from the other plan, picked by mistake
+  if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
 function renderToday(animate){
-  const D=day(); const {c:cur,sched}=curSession();
+  const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
-  $("#today-title").textContent=cur?P().sessions[cur].name:"Rest day";
-  $("#session-chips").innerHTML=Object.entries(P().sessions).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched?" · today":""}</button>`;
+  $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session?"Bro split week":"Rest day";
+  $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>!!s.bro===pre).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&!pre?" · today":""}</button>`;
   $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
   renderHero(animate); renderCoach(); renderRecovery(); renderMeals();
   const box=$("#session");
+  if(!cur&&pre&&!D.session){box.innerHTML=`<div class="card"><h3>What are you training today?</h3><p class="mute small" style="margin:6px 0 0">This week is your old bro split. Tap a session above. Your new plan starts Monday ${new Date(P().start+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} with a rest day.</p></div>`;return}
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
@@ -381,7 +392,7 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   }
   // sessions behind this week (Mon start)
   const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
-  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
+  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
   if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
   // bodyweight trend (Vihaan's lean bulk)
   if(isV){const a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
@@ -537,10 +548,10 @@ async function pullExtras(){ if(!cfg.token||!me) return;
   if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
 function runMinutes(st){if(!st) return 30; const m=(st.t+" "+st.d).match(/(\d+)\s*min/); if(m) return +m[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
-function kindOf(c){if(!c) return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
+function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
-  const td=day(today()); const todayKind=td.session?kindOf(td.session):week[new Date().getDay()].kind;
+  const td=day(today()); const pre=preStart(today()); const ok=td.session&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const todayKind=ok?kindOf(td.session):pre?null:week[new Date().getDay()].kind;
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
   const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};
   const v7=vol(7), v28=vol(28)/4;
@@ -549,7 +560,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
-  return {person:me.id,date:today(),week,todayKind,todaySession:td.session?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
+  return {person:me.id,date:today(),start:P().start||null,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
