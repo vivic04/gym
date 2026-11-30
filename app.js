@@ -617,6 +617,7 @@ if(wp) enter(wp); else showLogin();
 window.addEventListener("online",()=>sync(false));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){viewDay=null; pick=null; renderToday(); sync(false); setTimeout(maybePopup,700)}});
 if("serviceWorker" in navigator){
+  {const had=!!navigator.serviceWorker.controller; let rl=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!rl){rl=true; location.reload()}})}
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update(); document.addEventListener("visibilitychange",()=>{if(!document.hidden) r.update()})}).catch(()=>{});
   let reloaded=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded) return; reloaded=true; location.reload()});
 }
