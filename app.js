@@ -10,7 +10,7 @@ const DEFAULT_PLANS={
   RUN:{name:"Run",kind:"run",ex:[]}}},
  meghala:{week:["LA",null,"UA",null,"LB","UB","RUN"],sessions:{
   LA:{name:"Lower A",ex:[["hip_thrust","Smith hip thrust",null,3,8,12],["leg_press","Leg press",null,3,10,12],["rdl","DB Romanian deadlift",null,3,8,10],["abductor","Abductor",null,3,12,15],["leg_curl","Leg curl",null,2,10,12]]},
-  UA:{name:"Upper A",ex:[["chest_machine","Chest press machine",null,3,8,12],["pulldown","Lat pulldown",null,3,8,12],["seated_row","Seated row",null,3,10,12],["ohp_machine","Shoulder press machine",null,2,8,12],["lateral","Lateral raise",null,2,12,15]]},
+  UA:{name:"Upper A",ex:[["pulldown","Lat pulldown",null,3,8,12],["seated_row","Seated row",null,3,10,12],["ohp_machine","Shoulder press machine",null,2,8,12],["lateral","Lateral raise",null,2,12,15],["face_pull","Face pull",null,2,12,15]]},
   LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["hip_thrust","Smith hip thrust",null,3,10,12],["leg_ext","Leg extension",null,2,10,15],["back_ext","Back extension",null,2,10,15],["calf","Calf raise",null,2,12,15]]},
   UB:{name:"Upper B",ex:[["assist_pullup","Assisted pull-up",null,3,6,10],["db_ohp","DB shoulder press",null,2,8,12],["cable_row","Cable row",null,3,10,12],["pushdown","Tricep pushdown",null,2,10,12],["curl_machine","Bicep curl machine",null,2,10,12]]},
   RUN:{name:"Run",kind:"run",ex:[]}}}
@@ -58,7 +58,10 @@ const RUN_PLAN=[
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
   if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
     const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
-    pl.runV=1 } return d}
+    pl.runV=1 }
+  // Meghala doesn't train chest: swap chest press for face pulls on plans she hasn't edited
+  if(d.profile&&d.profile.id==="meghala"&&!pl.noChestV){ for(const S of Object.values(pl.sessions)){const i=S.ex.findIndex(e=>e[0]==="chest_machine"); if(i>=0){S.ex.splice(i,1); if(!S.ex.some(e=>e[0]==="face_pull")) S.ex.push(["face_pull","Face pull",null,2,12,15])}} pl.noChestV=1 }
+  return d}
 const LEVELS=["Fresh","Warming up","Getting after it","Regular","Committed","Dialled in","Strong","Seriously strong","Built","Beast"];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -76,7 +79,8 @@ function blank(pid){return {days:{},plan:{...JSON.parse(JSON.stringify(DEFAULT_P
 function loadUser(pid){const d=LS.get("gym.v2."+pid,null)||blank(pid); if(!d.plan||!d.plan.sessions) d.plan={...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0}; d.names=d.names||{}; d.profile=d.profile||{id:pid}; d.days=d.days||{}; return migrate(d)}
 function persist(){LS.set("gym.v2."+me.id,db); scheduleSync()}
 const P=()=>db.plan;
-function day(d=today()){return db.days[d]||(db.days[d]={sets:{}})}
+let viewDay=null; const AD=()=>viewDay||today();
+function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
 function nameOf(id){for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return db.names[id]||id}
@@ -94,7 +98,7 @@ function suggestion(ex,date){const [id,,start,nsets,,hi]=ex; const h=history(id,
 const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
 function runStep(before){return Math.min(RUN_PLAN.length-1,sortedDays().filter(d=>(!before||d<before)&&db.days[d].run&&db.days[d].done&&db.days[d].run.feel!=="hard").length)}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
-function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(today()); const R0=RUN_PLAN[step]; const r=D.run||{};
+function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
    <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 14px">${esc(R0.d)} Warm up with 5 minutes of brisk walking.</p>
    <div class="sets" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><span class="lab">Distance (km)</span><span class="lab">Time (min)</span>
@@ -103,15 +107,15 @@ function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(today()); 
    <div class="lab" style="margin-top:12px;font-size:12px;color:var(--mute)">How did it feel?</div>
    <div class="chips" style="margin-top:6px">${["easy","good","hard"].map(f=>`<button class="chip${r.feel===f?" on":""}" data-feel="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
    <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next Saturday instead of moving on.</p>
-   ${D.done&&D.run?`<div class="done-banner">Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
+   ${D.done&&D.run?`<div class="done-banner"><button class="ghost" id="reopen" style="min-height:32px;float:right;font-size:13px">Edit</button>Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
 function finishRun(){const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
   if(!feel){toast("Pick how it felt first");return} const before=growth();
-  D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(today())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(today()); persist();
+  D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(AD())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(AD()); persist();
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
 
 /* ---------- rest-day stretching ---------- */
 const SL=()=>(P().stretch&&P().stretch.length?P().stretch:STRETCH);
-let stT=null, stI=-1, stLeft=0;
+let stT=null, stI=-1, stLeft=0, stEnd=0;
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
 function renderStretch(box,D){const tot=SL().reduce((a,x)=>a+x[1],0); const done=D.stretch;
   box.innerHTML=`<h2 style="margin-bottom:2px">Rest day: stretch &amp; yoga</h2><p class="mute" style="margin:0 0 12px">About ${Math.round(tot/60)} minutes, nice and easy. Breathe slowly and never push into pain.</p>
@@ -122,9 +126,9 @@ function renderStretch(box,D){const tot=SL().reduce((a,x)=>a+x[1],0); const done
 function updStretch(){const el=$("#st-now"); if(!el) return; const x=SL()[stI]; el.style.display="block";
   el.innerHTML=`<div class="small">Now · ${stI+1} of ${SL().length}</div><div style="font-size:22px;font-family:'Barlow Condensed';font-weight:700">${esc(x[0])} · ${mmss(stLeft)}</div>`;
   $$(".st-row").forEach(r=>{const i=+r.dataset.i; r.classList.toggle("on",i===stI); r.classList.toggle("past",i<stI)})}
-function stretchTick(){stLeft--; if(stLeft<=0){stI++; if(stI>=SL().length){clearInterval(stT);stT=null;stI=-1;stretchDone();return}
-    stLeft=SL()[stI][1]; try{navigator.vibrate&&navigator.vibrate(120)}catch(e){} toast(`Next: ${SL()[stI][0]}`)} updStretch()}
-function stretchDone(){const D=day(); D.stretch=true; touch(today()); persist(); renderToday(); celebrate(); toast("Stretch logged")}
+function stretchTick(){stLeft=Math.max(0,Math.round((stEnd-Date.now())/1000)); if(stLeft<=0){stI++; if(stI>=SL().length){clearInterval(stT);stT=null;stI=-1;stretchDone();return}
+    stLeft=SL()[stI][1]; stEnd=Date.now()+stLeft*1000; try{navigator.vibrate&&navigator.vibrate(120)}catch(e){} toast(`Next: ${SL()[stI][0]}`)} updStretch()}
+function stretchDone(){const D=day(); D.stretch=true; touch(AD()); persist(); renderToday(); celebrate(); toast("Stretch logged")}
 
 /* ---------- strength class ---------- */
 // Intermediate 1RM-to-bodyweight ratios. Sourced from Strength Level community standards (strengthlevel.com) where it publishes them;
@@ -148,6 +152,14 @@ function strengthClass(){
   const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.4;
   return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.6)/1.2)),i};
 }
+
+/* ---------- rest timer between sets ---------- */
+const BIG=new Set(["smith_press","chest_machine","mts_row","seated_row","pulldown","pulldown_b","leg_press","smith_squat","rdl","hip_thrust","db_ohp","ohp_machine","cable_row","assist_pullup"]);
+let rtEnd=0, rtH=null;
+function startRest(id){const secs=BIG.has(id)?120:75; rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
+function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); const el=$("#resttimer"); if(!el) return;
+  el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+  if(left<=0){clearInterval(rtH); el.classList.add("go"); el.querySelector("span").textContent="Go! Next set"; try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} setTimeout(()=>{el.hidden=true; el.classList.remove("go"); el.querySelector("span").textContent="Rest"},4000)}}
 
 /* ---------- XP ---------- */
 function growth(){
@@ -177,10 +189,11 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
     s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
 
 /* ---------- today ---------- */
-function curSession(){const D=day(); const sched=P().week[new Date().getDay()]; let c=pick||D.session||sched; if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched}}
+function curSession(){const D=day(); const sched=P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched; if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched}}
 function renderToday(animate){
   const D=day(); const {c:cur,sched}=curSession();
-  $("#today-date").textContent=`${me.name} · `+new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+  const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
+  $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
   $("#today-title").textContent=cur?P().sessions[cur].name:"Rest day";
   $("#session-chips").innerHTML=Object.entries(P().sessions).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched?" · today":""}</button>`;
   $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
@@ -191,7 +204,7 @@ function renderToday(animate){
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
-  box.innerHTML=S.ex.map(ex=>{const [id,name,,nsets,lo,hi]=ex; const sg=suggestion(ex,today()); const logged=D.sets[id]||[];
+  box.innerHTML=S.ex.map(ex=>{const [id,name,,nsets,lo,hi]=ex; const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
@@ -201,13 +214,13 @@ function renderToday(animate){
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${tip}
       <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
-   +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work.</div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
+   +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
-  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(today()); persist()}
+  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist()}
 function finish(){const D=day(); const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
-  D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true; touch(today()); persist();
+  D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true; touch(AD()); persist();
   const c0=strengthClass(); const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs; const c1=strengthClass();
   if(c1.i!=null&&c0.i!=null&&c1.i>c0.i){setTimeout(()=>toast(`Class up! You're now ${c1.name}`),300);return}
   toast(after.level>before.level?`Level up! You're level ${after.level}`:n>0?`${n} new PR${n>1?"s":""}`:"Session logged")}
@@ -294,6 +307,8 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
     if(tw[0]===tw[2]&&tw[1]===tw[2]&&tr[2]<=tr[0]){out.push({id:"stall-"+e[0],k:"stall",big:`${fmt(tw[2])} lb`,title:`${e[1].replace(" (each arm)","")} has stalled`,
       body:`Same weight (${fmt(tw[2])} lb) for 3 sessions with no extra reps. Push your last set to 0–1 reps from failure, or add one rep per set before adding weight.`}); break}
     if(out.some(o=>o.id.startsWith("stall-"))) break}
+  const dd=new Date().getDate(); if(dd<=3&&all.length>=14) out.unshift({id:"monthly-"+today().slice(0,7),k:"trend",big:new Date().toLocaleDateString(undefined,{month:"short"}),title:"Monthly check-in",
+    body:"New month. Message Claude \"monthly check-in\" and it will review your logs and adjust your plan."});
   const dis=LS.get("gym.dismiss."+me.id,{}); return out.filter(n=>dis[n.id]!==today())}
 const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z"/><path d="M9 12.5a3 3 0 0 1 6 0M12 12.5l1.5-1.5"/>',
  protein:'<path d="M12 3c3.6 0 6.2 5.2 6.2 9.4A6.2 6.2 0 0 1 5.8 12.4C5.8 8.2 8.4 3 12 3z"/><path d="M9.5 13.5a2.6 2.6 0 0 0 2.5 2.4"/>',
@@ -359,25 +374,29 @@ $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data
   planChanged(); const open=[...$$("#editor details[open]")].map(d=>d.dataset.k); renderEditor(); open.forEach(o=>{const d=$(`#editor details[data-k="${CSS.escape(o)}"]`); if(d) d.open=true})});
 
 /* ---------- nav + actions ---------- */
-document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id==="run-min"){const D=day(); D.run=D.run||{}; D.run[t.id==="run-km"?"km":"min"]=t.value===""?null:+t.value; if(!D.session) D.session=curSession().c; touch(today()); persist(); return} if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
+document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id==="run-min"){const D=day(); D.run=D.run||{}; D.run[t.id==="run-km"?"km":"min"]=t.value===""?null:+t.value; if(!D.session) D.session=curSession().c; touch(AD()); persist(); return} if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
-    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="today"){pick=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
-  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(today()); persist()} renderToday(); return}
+    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
+  if(b.dataset.day){const n=+b.dataset.day; const cur=T(AD())+n*864e5; if(cur>T(today())||cur<T(today())-14*864e5) return; viewDay=iso(new Date(cur)); if(viewDay===today()) viewDay=null; pick=null; renderToday(); return}
+  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
-    if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(today()); persist(); b.classList.toggle("on",S.done); return}
-  if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
+    if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay) startRest(id); return}
+  if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(AD()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
+  if(b.id==="rt-skip"){clearInterval(rtH); $("#resttimer").hidden=true; return}
+  if(b.id==="rt-add"){rtEnd+=30000; tickRest(); return}
+  if(b.id==="reopen"){const D=day(); D.done=false; touch(AD()); persist(); renderToday(); toast("Session reopened"); return}
   if(b.id==="finish") return finish();
   if(b.id==="finish-run") return finishRun();
-  if(b.id==="st-go"){ if(stT){clearInterval(stT);stT=null;b.textContent="Resume";return} if(stI<0){stI=0;stLeft=SL()[0][1]} stT=setInterval(stretchTick,1000); b.textContent="Pause"; updStretch(); return}
+  if(b.id==="st-go"){ if(stT){clearInterval(stT);stT=null;b.textContent="Resume";return} if(stI<0){stI=0;stLeft=SL()[0][1]} stEnd=Date.now()+stLeft*1000; stT=setInterval(stretchTick,500); b.textContent="Pause"; updStretch(); return}
   if(b.id==="st-done"){ if(stT){clearInterval(stT);stT=null} stI=-1; return stretchDone()}
-  if(b.dataset.feel){const D=day(); D.run=D.run||{}; D.run.feel=b.dataset.feel; if(!D.session) D.session=curSession().c; touch(today()); persist(); $$("[data-feel]").forEach(x=>x.classList.toggle("on",x===b)); return}
-  if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(today()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
+  if(b.dataset.feel){const D=day(); D.run=D.run||{}; D.run.feel=b.dataset.feel; if(!D.session) D.session=curSession().c; touch(AD()); persist(); $$("[data-feel]").forEach(x=>x.classList.toggle("on",x===b)); return}
+  if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(AD()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
   if(b.id==="tok-save"){saveTok(); sync(true); return}
   if(b.id==="sync-now") return sync(true);
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
-  if(b.id==="logout"){LS.set("gym.who",null); me=null; db=null; showLogin(); return}
+  if(b.id==="logout"){clearTimeout(syncT); const go=()=>{LS.set("gym.who",null); me=null; db=null; showLogin()}; if(cfg.token){b.textContent="Saving…"; sync(false).finally(()=>{b.textContent="Switch profile"; go()})} else go(); return}
   if(b.id==="copy"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast("Copied"),()=>toast("Couldn't copy")); return}
   if(b.id==="import-btn"){const ta=$("#import"); if(ta.hidden){ta.hidden=false;ta.focus();return}
     try{db=merge(db,JSON.parse(ta.value)); persist(); ta.value=""; ta.hidden=true; toast("Imported"); renderToday()}catch(err){toast("That doesn't look like exported data")} return}
@@ -423,7 +442,7 @@ $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"
 async function pinStep(p){let local=loadUser(p.id);
   if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
   enter(p)}
-function enter(p){if(av&&av.destroy) av.destroy(); av=null; me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
+function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
   $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(maybePopup,900)}
 
@@ -431,7 +450,7 @@ function enter(p){if(av&&av.destroy) av.destroy(); av=null; me=p; db=loadUser(p.
 const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
 if(wp) enter(wp); else showLogin();
 window.addEventListener("online",()=>sync(false));
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){renderToday(); sync(false); setTimeout(maybePopup,700)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){viewDay=null; pick=null; renderToday(); sync(false); setTimeout(maybePopup,700)}});
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update(); document.addEventListener("visibilitychange",()=>{if(!document.hidden) r.update()})}).catch(()=>{});
   let reloaded=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded) return; reloaded=true; location.reload()});

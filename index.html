@@ -129,6 +129,10 @@ details.sess summary::-webkit-details-marker{display:none}
 .st-row b{display:block}.st-row .mute{display:block;line-height:1.35}.st-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-family:"Barlow Condensed";font-weight:700;font-size:15px;color:var(--mute)}
 .st-t{flex:none;font-family:"Barlow Condensed";font-size:18px;color:var(--mute)}.st-row.on .st-n{background:var(--steel);color:#fff}.st-row.on b{color:var(--steel)}
 .st-row.past{opacity:.45}.st-row.past .st-n{background:var(--ok);color:#fff}
+.daynav{min-height:28px;width:28px;padding:0;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1;vertical-align:middle}.daynav:disabled{opacity:.3}
+#resttimer{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:8;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 10px 8px 16px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#resttimer b{font-family:"Barlow Condensed";font-size:26px;min-width:56px}#resttimer button{min-height:36px;padding:0 12px;background:rgba(255,255,255,.14);color:inherit;font-size:14px}
+#resttimer.go{background:var(--ok);color:#fff}#resttimer[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.spark{display:none}}
 </style>
 </head>
@@ -235,6 +239,7 @@ details.sess summary::-webkit-details-marker{display:none}
   <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
 <div class="toast" id="toast"></div>
+<div id="resttimer" hidden><span>Rest</span><b>2:00</b><button id="rt-add">+30s</button><button id="rt-skip">Skip</button></div>
 <div id="sheet" aria-hidden="true"><div class="sheet-in" role="dialog" aria-labelledby="sheet-h"><div class="grab"></div><div class="mute small" id="sheet-date"></div><h2 id="sheet-h">Your check-in</h2><div id="sheet-list"></div><button class="primary" id="sheet-ok" style="width:100%;margin-top:12px">Let's go</button></div></div>
 
 <script src="gsap.min.js"></script><script src="avatar.js"></script><script src="app.js"></script>
