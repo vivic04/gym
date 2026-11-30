@@ -493,18 +493,18 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     try{db=merge(db,JSON.parse(ta.value)); persist(); ta.value=""; ta.hidden=true; toast("Imported"); renderToday()}catch(err){toast("That doesn't look like exported data")} return}
 });
 function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
-  el.innerHTML=`<p class="mute small">A daily iPhone Shortcut reads Apple Health and saves it to your gym-data repo. The app picks it up on the next sync. Sleep and resting heart rate need an Apple Watch (or a sleep app that writes to Health); weight needs a smart scale. Leave out anything you don't have.</p>
+  el.innerHTML=`<p class="mute small">One iPhone Shortcut runs every morning and sends last night's sleep, your steps and resting heart rate here. The app and the daily planner do all the maths. Sleep and heart rate need an Apple Watch. Leave out anything you don't have.</p>
   <ol class="guide">
-   <li>Open <b>Shortcuts → Automation → + → Time of Day</b>. Pick 9:00 AM, Daily, <b>Run Immediately</b>, then <b>New Blank Automation</b>.</li>
-   <li><b>Find Health Samples</b>: Type <i>Sleep Analysis</i>, Start Date <i>is in the last 1 days</i>, Value <i>is not In Bed</i> and <i>is not Awake</i>. Then <b>Get Details of Health Sample → Duration</b>, <b>Calculate Statistics → Sum</b>, <b>Calculate ÷ 3600</b>, <b>Round Number</b> to tenths. Rename the result <i>Sleep</i>.</li>
-   <li><b>Find Health Samples</b>: Type <i>Steps</i>, Start Date <i>is yesterday</i>. Then <b>Calculate Statistics → Sum</b>, <b>Round Number</b>. Rename it <i>Steps</i>.</li>
-   <li><b>Find Health Samples</b>: Type <i>Resting Heart Rate</i>, sort by Start Date, Latest First, Limit 1. <b>Get Details → Value</b>. Rename it <i>RHR</i>.</li>
-   <li>(Optional) Same for <i>Weight</i> in kg. Rename it <i>Weight</i>.</li>
-   <li><b>Format Date</b>: Current Date, Custom format <code>yyyy-MM-dd</code>. Rename it <i>Day</i>.</li>
-   <li><b>Text</b>: <code>{"date":"Day","sleep_h":"Sleep","steps":"Steps","rhr":"RHR","weight_kg":"Weight"}</code>, inserting each variable where its name is.</li>
+   <li><b>Shortcuts → Automation → + → Time of Day</b>: 9:00 AM, Daily, <b>Run Immediately</b> → New Blank Automation.</li>
+   <li><b>Find Health Samples</b>: Type <i>Steps</i>, Start Date <i>is in the last 1 days</i>. Add <b>Calculate Statistics</b> → <i>Sum</i>.</li>
+   <li><b>Find Health Samples</b>: Type <i>Sleep Analysis</i>, Start Date <i>is in the last 1 days</i>, plus filters Value <i>is not In Bed</i> and <i>is not Awake</i>. Add <b>Get Details of Health Samples → Duration</b>, then <b>Calculate Statistics → Sum</b>.</li>
+   <li><b>Find Health Samples</b>: Type <i>Resting Heart Rate</i>, Sort by <i>Start Date</i>, Order <i>Latest First</i>, Limit <i>1</i>.</li>
+   <li><b>Format Date</b>: Current Date, Date Format <i>Custom</i>, <code>yyyy-MM-dd</code>.</li>
+   <li><b>Text</b>: <code>{"date":"<u>Formatted Date</u>","steps":"<u>Statistics</u>","sleep_h":"<u>Statistics</u>","rhr":"<u>Health Samples</u>"}</code>. Tap each underlined spot and insert the matching result: the first Statistics (steps), the second Statistics (sleep), and the heart-rate samples.</li>
    <li><b>Base64 Encode</b> the Text.</li>
-   <li><b>Get Contents of URL</b>: <code>https://api.github.com/repos/vivic04/gym-data/contents/health/${esc(me.id)}/Day.json</code> (insert Day). Method <b>PUT</b>. Headers: <code>Authorization</code> = <code>Bearer</code> + your token, <code>Accept</code> = <code>application/vnd.github+json</code>. Request Body <b>JSON</b>: <code>message</code> = health, <code>content</code> = Base64 Encoded.</li>
-   <li>Tap ▶ to test once, then reopen this app and check the Recovery tab.</li></ol>`}
+   <li><b>Get Contents of URL</b>: <code>https://api.github.com/repos/vivic04/gym-data/contents/health/${esc(me.id)}/<u>Formatted Date</u>.json</code>. Method <b>PUT</b>. Headers <code>Authorization</code> = <code>Bearer YOUR_TOKEN</code> and <code>Accept</code> = <code>application/vnd.github+json</code>. Request Body <b>JSON</b>: <code>message</code> = <i>health</i>, <code>content</code> = <u>Base64 Encoded</u>.</li>
+   <li>Tap ▶ once. Then open this app; the Recovery tab should fill in.</li></ol>
+  <p class="mute small">Runs once a day, so each file is new and needs nothing else. If you tap ▶ twice on the same day, the second run fails harmlessly.</p>`}
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
@@ -523,8 +523,8 @@ async function getJSON(path){try{const r=await fetch(api(path),{headers:HDR(),ca
 async function pullExtras(){ if(!cfg.token||!me) return;
   const ds=[0,1,2,3,4,5,6,7,8,9,10,11,12,13].map(daysAgo);
   const got=await Promise.all(ds.map(d=>getJSON(`health/${me.id}/${d}.json`)));
-  const num=v=>{const n=parseFloat(String(v??"").replace(/,/g,"")); return isFinite(n)?n:null};
-  HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal"]){const n=num(h[k]); if(n!=null&&n>0) o[k]=n} HEALTH[ds[i]]=o}}); LS.set("gym.health."+me.id,HEALTH);
+  const num=v=>{const n=parseFloat(String(Array.isArray(v)?v[0]:v??"").replace(/,/g,"")); return isFinite(n)?n:null};
+  HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal"]){let n=num(h[k]); if(k==="sleep_h"&&n>24) n=n>1440?n/3600:n/60; if(n!=null&&n>0) o[k]=k==="sleep_h"?Math.round(n*10)/10:Math.round(n*10)/10} HEALTH[ds[i]]=o}}); LS.set("gym.health."+me.id,HEALTH);
   // weight from a smart scale fills in a missing weigh-in
   let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
   if(changed) persist();
