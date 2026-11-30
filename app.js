@@ -1,19 +1,49 @@
 {
 const PROFILES=[{id:"vihaan",name:"Vihaan",avatar:"m"},{id:"meghala",name:"Meghala",avatar:"f"}];
 const DEFAULT_PLANS={
- vihaan:{week:[null,"UA","LA",null,"UB","LB","SA"],sessions:{
+ vihaan:{week:["UA",null,"LA","UB","LB","SA","RUN"],sessions:{
   UA:{name:"Upper A",ex:[["smith_press","Smith chest press",145,3,6,10],["mts_row","MTS row",100,3,6,10],["pulldown","MTS pulldown",110,3,6,10],["db_ohp","DB shoulder press",60,2,6,10],["rev_pec","Reverse pec deck",null,2,10,15],["bench_curl","Bicep bench curl",35,2,6,10],["pushdown","Tricep pushdown",120,2,8,12]]},
   LA:{name:"Lower A",ex:[["leg_press","Leg press",260,3,8,12],["rdl","DB Romanian deadlift",null,3,8,10],["leg_curl","Leg curl",95,3,8,12],["leg_ext","Leg extension",190,2,10,15],["calf","Calf raise",200,3,10,15]]},
   UB:{name:"Upper B",ex:[["chest_machine","Chest press machine",85,3,8,12],["seated_row","Seated row (upper)",90,3,8,12],["pulldown_b","MTS pulldown",100,3,8,12],["ohp_machine","Shoulder press machine",80,2,6,10],["lateral","Lateral raise machine",75,3,10,15],["pec_fly","Pec fly",140,3,10,12],["preacher","Preacher curl (each arm)",50,2,8,12]]},
   LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["back_ext","Back extension",140,3,8,12],["leg_curl","Leg curl",95,3,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,10,15],["calf","Calf raise",200,3,10,15]]},
-  SA:{name:"Shoulders + Arms",ex:[["lateral","Lateral raise machine",75,3,12,15],["rev_pec","Reverse pec deck",null,2,12,15],["curl_machine","Bicep curl machine",100,2,8,12],["conc_curl","Concentration curl (each arm)",35,2,8,12],["pushdown_back","Tricep pushdown (behind back)",50,2,10,15],["dips","Tricep dips machine",195,2,8,12]]}}},
- meghala:{week:[null,"LA","UA",null,"LB","UB",null],sessions:{
+  SA:{name:"Shoulders + Arms",ex:[["lateral","Lateral raise machine",75,3,12,15],["rev_pec","Reverse pec deck",null,2,12,15],["curl_machine","Bicep curl machine",100,2,8,12],["conc_curl","Concentration curl (each arm)",35,2,8,12],["pushdown_back","Tricep pushdown (behind back)",50,2,10,15],["dips","Tricep dips machine",195,2,8,12]]},
+  RUN:{name:"Run",kind:"run",ex:[]}}},
+ meghala:{week:["LA",null,"UA",null,"LB","UB","RUN"],sessions:{
   LA:{name:"Lower A",ex:[["hip_thrust","Smith hip thrust",null,3,8,12],["leg_press","Leg press",null,3,10,12],["rdl","DB Romanian deadlift",null,3,8,10],["abductor","Abductor",null,3,12,15],["leg_curl","Leg curl",null,2,10,12]]},
   UA:{name:"Upper A",ex:[["chest_machine","Chest press machine",null,3,8,12],["pulldown","Lat pulldown",null,3,8,12],["seated_row","Seated row",null,3,10,12],["ohp_machine","Shoulder press machine",null,2,8,12],["lateral","Lateral raise",null,2,12,15]]},
   LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["hip_thrust","Smith hip thrust",null,3,10,12],["leg_ext","Leg extension",null,2,10,15],["back_ext","Back extension",null,2,10,15],["calf","Calf raise",null,2,12,15]]},
-  UB:{name:"Upper B",ex:[["assist_pullup","Assisted pull-up",null,3,6,10],["db_ohp","DB shoulder press",null,2,8,12],["cable_row","Cable row",null,3,10,12],["pushdown","Tricep pushdown",null,2,10,12],["curl_machine","Bicep curl machine",null,2,10,12]]}}}
+  UB:{name:"Upper B",ex:[["assist_pullup","Assisted pull-up",null,3,6,10],["db_ohp","DB shoulder press",null,2,8,12],["cable_row","Cable row",null,3,10,12],["pushdown","Tricep pushdown",null,2,10,12],["curl_machine","Bicep curl machine",null,2,10,12]]},
+  RUN:{name:"Run",kind:"run",ex:[]}}}
 };
 const DAYS=["Su","Mo","Tu","We","Th","Fr","Sa"];
+// Saturday run progression: 5K in ~10 runs, then build to 10K. It only moves on when a run didn't feel "hard".
+const RUN_PLAN=[
+ {t:"8 × (1 min run, 2 min walk)",d:"About 24 min. Run slowly enough to talk.",goal:"5K"},
+ {t:"6 × (2 min run, 2 min walk)",d:"About 24 min.",goal:"5K"},
+ {t:"5 × (3 min run, 2 min walk)",d:"About 25 min.",goal:"5K"},
+ {t:"4 × (5 min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
+ {t:"3 × (8 min run, 2 min walk)",d:"About 30 min.",goal:"5K"},
+ {t:"2 × (12 min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
+ {t:"20 min easy run",d:"No walking breaks. Slow is fine.",goal:"5K"},
+ {t:"25 min easy run",d:"Roughly 3.5–4 km.",goal:"5K"},
+ {t:"30 min easy run",d:"Roughly 4–5 km.",goal:"5K"},
+ {t:"5K run",d:"Your first 5K. Steady pace, finish strong.",goal:"5K",km:5},
+ {t:"5.5 km easy",d:"Building toward 10K. Easy, conversational pace.",goal:"10K",km:5.5},
+ {t:"6 km easy",d:"Easy pace.",goal:"10K",km:6},
+ {t:"6.5 km easy",d:"Easy pace.",goal:"10K",km:6.5},
+ {t:"5 km easy (lighter week)",d:"A lighter week to recover.",goal:"10K",km:5},
+ {t:"7 km easy",d:"Easy pace.",goal:"10K",km:7},
+ {t:"7.5 km easy",d:"Easy pace.",goal:"10K",km:7.5},
+ {t:"8 km easy",d:"Easy pace.",goal:"10K",km:8},
+ {t:"6 km easy (lighter week)",d:"A lighter week to recover.",goal:"10K",km:6},
+ {t:"8.5 km easy",d:"Easy pace.",goal:"10K",km:8.5},
+ {t:"9 km easy",d:"Easy pace.",goal:"10K",km:9},
+ {t:"9.5 km easy",d:"Easy pace.",goal:"10K",km:9.5},
+ {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
+function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
+  if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
+    const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
+    pl.runV=1 } return d}
 const LEVELS=["Fresh","Warming up","Getting after it","Regular","Committed","Dialled in","Strong","Seriously strong","Built","Beast"];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -28,7 +58,7 @@ let cfg=LS.get("gym.cfg",{}); let me=null; let db=null; let pick=null; let liftS
 // migrate single-user data from the first version
 (()=>{const old=LS.get("gym.v1",null); if(old&&!LS.get("gym.v2.vihaan",null)){LS.set("gym.v2.vihaan",old)}})();
 function blank(pid){return {days:{},plan:{...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0},names:{},profile:{id:pid}}}
-function loadUser(pid){const d=LS.get("gym.v2."+pid,null)||blank(pid); if(!d.plan||!d.plan.sessions) d.plan={...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0}; d.names=d.names||{}; d.profile=d.profile||{id:pid}; d.days=d.days||{}; return d}
+function loadUser(pid){const d=LS.get("gym.v2."+pid,null)||blank(pid); if(!d.plan||!d.plan.sessions) d.plan={...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0}; d.names=d.names||{}; d.profile=d.profile||{id:pid}; d.days=d.days||{}; return migrate(d)}
 function persist(){LS.set("gym.v2."+me.id,db); scheduleSync()}
 const P=()=>db.plan;
 function day(d=today()){return db.days[d]||(db.days[d]={sets:{}})}
@@ -44,6 +74,25 @@ function suggestion(ex,date){const [id,,start,nsets,,hi]=ex; const h=history(id,
   if(!last) return {w:start,kind:start?"start":"new"};
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
   return {w:lw,kind:(top.length>=nsets&&top.every(s=>s.r>=hi))?"up":"same",last}}
+
+/* ---------- runs ---------- */
+const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
+function runStep(before){return Math.min(RUN_PLAN.length-1,sortedDays().filter(d=>(!before||d<before)&&db.days[d].run&&db.days[d].done&&db.days[d].run.feel!=="hard").length)}
+const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
+function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(today()); const R0=RUN_PLAN[step]; const r=D.run||{};
+  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
+   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 14px">${esc(R0.d)} Warm up with 5 minutes of brisk walking.</p>
+   <div class="sets" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><span class="lab">Distance (km)</span><span class="lab">Time (min)</span>
+    <input id="run-km" type="number" inputmode="decimal" step="0.1" value="${r.km??(R0.km??"")}" aria-label="Distance in km">
+    <input id="run-min" type="number" inputmode="decimal" step="0.5" value="${r.min??""}" aria-label="Time in minutes"></div>
+   <div class="lab" style="margin-top:12px;font-size:12px;color:var(--mute)">How did it feel?</div>
+   <div class="chips" style="margin-top:6px">${["easy","good","hard"].map(f=>`<button class="chip${r.feel===f?" on":""}" data-feel="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
+   <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next Saturday instead of moving on.</p>
+   ${D.done&&D.run?`<div class="done-banner">Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
+function finishRun(){const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
+  if(!feel){toast("Pick how it felt first");return} const before=growth();
+  D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(today())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(today()); persist();
+  const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
 
 /* ---------- XP ---------- */
 function growth(){
@@ -86,6 +135,7 @@ function renderToday(animate){
   const box=$("#session");
   if(!cur){box.innerHTML=`<h2>Rest day</h2><p class="mute">Recovery is when you grow. Eat to plan, walk after meals and sleep 7–9 hours. If you're training anyway, pick a session above.</p>`;return}
   const S=P().sessions[cur];
+  if(S.kind==="run") return renderRun(box,D);
   box.innerHTML=S.ex.map(ex=>{const [id,name,,nsets,lo,hi]=ex; const sg=suggestion(ex,today()); const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}</span>`;
@@ -114,6 +164,10 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   $("#stats").innerHTML=[[g.sessions,"sessions"],[(g.gain>=0?"+":"")+fmt(g.gain*100,0)+"%","strength"],[change==null?"—":(change>=0?"+":"")+fmt(change,1)+" kg","bodyweight"]]
     .map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
   drawBW(); renderLiftChips(); drawLift();
+  const runs=runDays().reverse(); const rc=$("#run-card"); rc.hidden=!runs.length;
+  if(runs.length){const longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0)); const step=runStep();
+    $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RUN_PLAN.length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
+    $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?fmt(r.km,1)+" km":"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
   const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
   $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
     const nm=D.sessionName||(P().sessions[D.session]||{}).name||""; return `<tr><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${n} sets</td></tr>`}).join("")
@@ -217,13 +271,13 @@ function renderEditor(){const pl=P();
   $("#editor").innerHTML=Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?DAYS[i]:"").filter(Boolean).join(" ")||"no day"}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
     <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${d}</button>`).join("")}</div>
-    ${s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
+    ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
       <div class="nums"><div><label>Start lb</label><input data-e="start" type="number" inputmode="decimal" value="${e[2]??""}" placeholder="—"></div>
       <div><label>Sets</label><input data-e="sets" type="number" inputmode="numeric" value="${e[3]}"></div>
       <div><label>Min reps</label><input data-e="lo" type="number" inputmode="numeric" value="${e[4]}"></div>
       <div><label>Max reps</label><input data-e="hi" type="number" inputmode="numeric" value="${e[5]}"></div>
       <button class="x" data-e="del" aria-label="Remove exercise">✕</button></div></div>`).join("")}
-    <div class="row" style="margin-top:8px"><button data-e="addex">Add exercise</button><span class="sp"></span><button class="ghost" data-e="delsess">Remove session</button></div></details>`).join("")}
+    <div class="row" style="margin-top:8px">${s.kind==="run"?"":`<button data-e="addex">Add exercise</button>`}<span class="sp"></span><button class="ghost" data-e="delsess">Remove session</button></div></details>`).join("")}
 $("#editor").addEventListener("input",e=>{const t=e.target; const sd=t.closest(".sess"); if(!sd) return; const S=P().sessions[sd.dataset.k]; const f=t.dataset.e;
   if(f==="sname"){S.name=t.value; sd.querySelector("summary").firstChild.textContent=t.value}
   else {const row=t.closest(".exrow"); const ex=S.ex[+row.dataset.j]; if(!ex) return;
@@ -237,7 +291,7 @@ $("#editor").addEventListener("click",e=>{const b=e.target.closest("button[data-
   planChanged(); const open=[...$$("#editor details[open]")].map(d=>d.dataset.k); renderEditor(); open.forEach(o=>{const d=$(`#editor details[data-k="${CSS.escape(o)}"]`); if(d) d.open=true})});
 
 /* ---------- nav + actions ---------- */
-document.addEventListener("input",e=>{const t=e.target; if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
+document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id==="run-min"){const D=day(); D.run=D.run||{}; D.run[t.id==="run-km"?"km":"min"]=t.value===""?null:+t.value; if(!D.session) D.session=curSession().c; touch(today()); persist(); return} if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
     if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="today"){pick=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
@@ -247,6 +301,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(today()); persist(); b.classList.toggle("on",S.done); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.id==="finish") return finish();
+  if(b.id==="finish-run") return finishRun();
+  if(b.dataset.feel){const D=day(); D.run=D.run||{}; D.run.feel=b.dataset.feel; if(!D.session) D.session=curSession().c; touch(today()); persist(); $$("[data-feel]").forEach(x=>x.classList.toggle("on",x===b)); return}
   if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(today()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
   if(b.id==="tok-save"){saveTok(); sync(true); return}
   if(b.id==="sync-now") return sync(true);
@@ -274,7 +330,7 @@ function scheduleSync(){clearTimeout(syncT); syncT=setTimeout(()=>sync(false),40
 function setPill(state,msg){const p=$("#sync-pill"); p.innerHTML=`<span class="dot ${state}"></span>`; p.append(document.createTextNode(state==="ok"?"Synced":state==="bad"?"Not synced":"On phone")); $("#sync-detail").textContent=msg||""}
 async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token to back up your log and share it with Claude."); return} if(syncing) return; syncing=true;
   try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(data);
-    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); LS.set("gym.v2."+me.id,db);
+    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); LS.set("gym.v2."+me.id,db);
     const body=JSON.stringify({...db,units:{bodyweight:"kg",lifts:"lb"},updated:new Date().toISOString()},null,1);
     if(!data||JSON.stringify({...data,updated:0})!==JSON.stringify({...JSON.parse(body),updated:0})){
       const p=await fetch(api(`logs/${me.id}.json`),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: log ${today()}`,content:b64e(body),sha:sha||undefined})});
