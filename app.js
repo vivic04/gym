@@ -56,47 +56,25 @@ function growth(){
   const gain=gains.length?gains.reduce((a,b)=>a+b,0)/gains.length:0;
   const need=n=>200*(n-1)**2; let level=1; while(level<10&&xp>=need(level+1)) level++;
   const lo=need(level),hi=need(level+1);
-  return {xp,sessions,prs,gain,level,pct:level>=10?100:(xp-lo)/(hi-lo)*100,toNext:hi-xp};
+  const p=Math.min(1,0.65*Math.min(1,sessions/450)+0.35*Math.min(Math.max(gain,0),0.5)/0.5); // ~2 years of steady training to max out
+  return {xp,sessions,prs,gain,level,p,pct:level>=10?100:(xp-lo)/(hi-lo)*100,toNext:hi-xp};
 }
 
 /* ---------- avatars ---------- */
-function drawLifter(gain,level,av){
-  const f=av==="f"; const m=1+Math.max(0,Math.min(gain,0.4))*(f?0.8:1.1)+(level-1)*(f?0.018:0.025);
-  const cx=55, sh=(f?21:26)*m, ch=(f?17:21)*m, waist=f?12:14, arm=(f?6:7.2)*m, delt=(f?7.5:9.5)*m, thigh=(f?10.5:9)*Math.min(m,1.35), hip=f?3:0;
-  const skin=f?"#b97a5c":"#c9876a", skinD=f?"#96604a":"#a86a50", shorts=f?"#2b2d31":"var(--steel)", top=f?"#7b5cc4":"#e0442b", hair="#2b2d31";
-  const hairBack=f?`<path d="M${cx+8} 14 Q${cx+22} 18 ${cx+19} 40 Q${cx+15} 30 ${cx+9} 26 Z" fill="${hair}"/><circle cx="${cx+11}" cy="12" r="4" fill="${top}"/>`:"";
-  return `${hairBack}
-  <ellipse cx="${cx}" cy="135" rx="${30*Math.min(m,1.3)}" ry="4" fill="rgba(0,0,0,.12)"/>
-  <path d="M${cx-waist-hip+1} 84 L${cx-waist-thigh*0.35} 128 L${cx-4} 128 L${cx-1} 92 L${cx+1} 92 L${cx+4} 128 L${cx+waist+thigh*0.35} 128 L${cx+waist+hip-1} 84 Z" fill="${skin}"/>
-  <path d="M${cx-waist-2-hip} 78 L${cx-waist-thigh*0.5-hip} ${f?98:104} L${cx-2} ${f?98:104} L${cx} 94 L${cx+2} ${f?98:104} L${cx+waist+thigh*0.5+hip} ${f?98:104} L${cx+waist+2+hip} 78 Z" fill="${shorts}"/>
-  <rect x="${cx-waist-thigh*0.55}" y="126" width="14" height="6" rx="3" fill="#2b2d31"/><rect x="${cx+waist+thigh*0.55-14}" y="126" width="14" height="6" rx="3" fill="#2b2d31"/>
-  <path d="M${cx-sh+3} 44 Q${cx-ch} 64 ${cx-waist-2} ${f?70:82} L${cx+waist+2} ${f?70:82} Q${cx+ch} 64 ${cx+sh-3} 44 Q${cx} 38 ${cx-sh+3} 44 Z" fill="${top}"/>
-  ${f?`<path d="M${cx-waist-1} 70 L${cx-waist-2-hip} 79 L${cx+waist+2+hip} 79 L${cx+waist+1} 70 Z" fill="${skin}"/>`:`<path d="M${cx-ch*0.7} 52 Q${cx} ${58+m*2} ${cx+ch*0.7} 52" stroke="rgba(0,0,0,.18)" stroke-width="1.6" fill="none"/>`}
-  <g fill="${skin}">
-    <ellipse cx="${cx-sh}" cy="48" rx="${delt}" ry="${delt*0.9}"/><ellipse cx="${cx+sh}" cy="48" rx="${delt}" ry="${delt*0.9}"/>
-    <path d="M${cx-sh-arm} 50 Q${cx-sh-arm*1.9} 60 ${cx-sh-arm*0.6} 72 L${cx-sh+arm*0.6} 70 Q${cx-sh+arm*0.4} 58 ${cx-sh+arm*0.3} 50 Z"/>
-    <path d="M${cx+sh+arm} 50 Q${cx+sh+arm*1.9} 60 ${cx+sh+arm*0.6} 72 L${cx+sh-arm*0.6} 70 Q${cx+sh-arm*0.4} 58 ${cx+sh-arm*0.3} 50 Z"/>
-    <path d="M${cx-sh-arm*0.6} 70 L${cx-sh-arm*0.2} 88 L${cx-sh+arm*0.7} 88 L${cx-sh+arm*0.6} 70 Z"/>
-    <path d="M${cx+sh+arm*0.6} 70 L${cx+sh+arm*0.2} 88 L${cx+sh-arm*0.7} 88 L${cx+sh-arm*0.6} 70 Z"/>
-    <rect x="${cx-5}" y="30" width="10" height="10" rx="3"/><circle cx="${cx}" cy="22" r="11"/>
-  </g>
-  ${f?`<path d="M${cx-12} 24 Q${cx-13} 8 ${cx} 9 Q${cx+13} 9 ${cx+12} 22 Q${cx+4} 13 ${cx-7} 16 Q${cx-10} 19 ${cx-12} 24 Z" fill="${hair}"/>`
-     :`<path d="M${cx-11} 20 Q${cx-10} 9 ${cx} 9 Q${cx+11} 9 ${cx+11} 19 Q${cx+5} 14 ${cx-11} 20 Z" fill="${hair}"/>`}
-  <circle cx="${cx-4}" cy="23" r="1.3" fill="#2b2d31"/><circle cx="${cx+4}" cy="23" r="1.3" fill="#2b2d31"/>
-  <path d="M${cx-3.5} 27.5 Q${cx} 30 ${cx+3.5} 27.5" stroke="#2b2d31" stroke-width="1.3" fill="none" stroke-linecap="round"/>
-  <ellipse cx="${cx-sh-1}" cy="62" rx="${arm*0.55}" ry="${arm*0.8}" fill="${skinD}" opacity=".35"/><ellipse cx="${cx+sh+1}" cy="62" rx="${arm*0.55}" ry="${arm*0.8}" fill="${skinD}" opacity=".35"/>`;
-}
-function renderHero(){const g=growth(); $("#lifter").innerHTML=drawLifter(g.gain,g.level,me.avatar);
+let av=null, avFor=null, lastP=null;
+function renderHero(animate){const g=growth();
+  if(!av||avFor!==me.id){av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
+  else if(Math.abs(g.p-lastP)>0.0005){av.set(g.p,!!animate); lastP=g.p}
   $("#lvl").textContent=g.level; $("#lvl-name").textContent=LEVELS[g.level-1]; $("#xpbar").style.width=g.pct+"%";
   $("#xp-note").textContent=g.level>=10?`${g.sessions} sessions · ${g.prs} PRs`:`${fmt(g.toNext)} XP to level ${g.level+1} · ${g.prs} PRs`; return g}
-function celebrate(){const w=$("#figwrap"); w.classList.remove("flex"); void w.offsetWidth; w.classList.add("flex");
+function celebrate(){const w=$("#figwrap"); if(av) av.flex();
   for(let i=0;i<10;i++){const s=document.createElement("span"); s.className="spark"; s.textContent=["✦","★","•"][i%3];
     s.style.left=(50+Math.random()*20-10)+"%"; s.style.top="45%"; s.style.color=i%2?"var(--red)":"var(--steel)";
     s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
 
 /* ---------- today ---------- */
 function curSession(){const D=day(); const sched=P().week[new Date().getDay()]; let c=pick||D.session||sched; if(c&&!P().sessions[c]) c=null; return {c,sched}}
-function renderToday(){
+function renderToday(animate){
   const D=day(); const {c:cur,sched}=curSession();
   $("#today-date").textContent=`${me.name} · `+new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
   $("#today-title").textContent=cur?P().sessions[cur].name:"Rest day";
@@ -104,7 +82,7 @@ function renderToday(){
   $(".habit[data-h=protein] b").textContent=me.id==="vihaan"?"150 g":"Protein"; $(".habit[data-h=protein]").lastChild.textContent=me.id==="vihaan"?"protein":"goal hit";
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
-  renderHero();
+  renderHero(animate); renderCoach();
   const box=$("#session");
   if(!cur){box.innerHTML=`<h2>Rest day</h2><p class="mute">Recovery is when you grow. Eat to plan, walk after meals and sleep 7–9 hours. If you're training anyway, pick a session above.</p>`;return}
   const S=P().sessions[cur];
@@ -125,7 +103,7 @@ function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); 
 function finish(){const D=day(); const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true; touch(today()); persist();
-  const after=growth(); renderToday(); celebrate(); const n=after.prs-before.prs;
+  const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs;
   toast(after.level>before.level?`Level up! You're level ${after.level}`:n>0?`${n} new PR${n>1?"s":""}`:"Session logged")}
 
 /* ---------- progress ---------- */
@@ -172,6 +150,51 @@ function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H
 $("#lift-chips").addEventListener("click",e=>{const b=e.target.closest("[data-lift]"); if(!b) return; liftSel=b.dataset.lift; renderLiftChips(); drawLift()});
 new ResizeObserver(()=>{if(me&&$("#v-progress").classList.contains("on")){drawBW();drawLift()}}).observe($("#bw-fig"));
 
+
+/* ---------- coach ---------- */
+const daysAgo=n=>iso(new Date(Date.now()-n*864e5));
+function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.started){db.started=today()} const start=all[0]||today();
+  const used=n=>daysAgo(n)>=start; const isV=me.id==="vihaan";
+  // weigh-in at least weekly
+  const bws=all.filter(d=>db.days[d].bw); const lastBw=bws[bws.length-1];
+  const since=lastBw?Math.round((T(today())-T(lastBw))/864e5):null;
+  if(since===null||since>=7) out.push({id:"weigh",ic:"kg",title:since===null?"Start with a weigh-in":"Weigh-in due",
+    body:since===null?"Weigh yourself tomorrow morning before breakfast. Once a week is the minimum, daily is better.":`Your last weigh-in was ${since} days ago. Step on the scale tomorrow morning before breakfast.`,act:"Log weight",go:"bw"});
+  // recent window (last 7 full days the app was in use)
+  const win=[1,2,3,4,5,6,7].filter(used).map(daysAgo);
+  if(win.length>=4){
+    const hits=win.filter(d=>db.days[d]&&db.days[d].protein).length;
+    if(hits/win.length<0.6) out.push({id:"protein",ic:"P",title:"Protein is slipping",
+      body:`You hit your protein goal on ${hits} of the last ${win.length} days. Easiest fixes: a shake after the gym and Greek yogurt at breakfast.`});
+    const walks=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
+    if(walks/(win.length*2)<0.4) out.push({id:"walks",ic:"W",title:"Walk after meals",
+      body:`${walks} of ${win.length*2} post-meal walks in the last ${win.length} days. Ten minutes after lunch and dinner keeps blood sugar steadier.`});
+  }
+  // sessions behind this week (Mon start)
+  const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
+  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
+  if(planned-done>=2) out.push({id:"behind",ic:"!",title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
+  // bodyweight trend (Vihaan's lean bulk)
+  if(isV){const a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
+    if(rate<0.03) out.push({id:"flat",ic:"↗",title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
+    else if(rate>0.15) out.push({id:"fast",ic:"↘",title:"Gaining a bit fast",body:`About ${fmt(rate,2)} kg a week. Trim about 150 kcal a day to keep the gain lean.`})}}
+  // stalled lift
+  for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(h.length<3) continue; const l=h.slice(-3);
+    const tw=l.map(x=>Math.max(...x.sets.map(s=>s.w))), tr=l.map(x=>Math.max(...x.sets.filter(s=>s.w===Math.max(...x.sets.map(z=>z.w))).map(s=>s.r)));
+    if(tw[0]===tw[2]&&tw[1]===tw[2]&&tr[2]<=tr[0]){out.push({id:"stall-"+e[0],ic:"≡",title:`${e[1].replace(" (each arm)","")} has stalled`,
+      body:`Same weight (${fmt(tw[2])} lb) for 3 sessions with no extra reps. Push your last set to 0–1 reps from failure, or add one rep per set before adding weight.`}); break}
+    if(out.some(o=>o.id.startsWith("stall-"))) break}
+  const dis=LS.get("gym.dismiss."+me.id,{}); return out.filter(n=>dis[n.id]!==today())}
+function nudgeHTML(n,inSheet){return `<div class="nudge"><span class="ic">${esc(n.ic)}</span><div class="sp"><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${n.act&&!inSheet?`<button class="act" data-go="${n.go}">${esc(n.act)}</button>`:""}</div>${inSheet?"":`<button class="x" data-dismiss="${esc(n.id)}" aria-label="Hide for today">✕</button>`}</div>`}
+function renderCoach(){const ns=nudges(); $("#coach").innerHTML=ns.length?`<div class="card coach"><h3>Coach</h3>${ns.slice(0,2).map(n=>nudgeHTML(n,false)).join("")}${ns.length>2?`<p class="mute small" style="margin:6px 0 0">${ns.length-2} more, clear these to see them.</p>`:""}</div>`:""}
+function maybePopup(){const ns=nudges(); const k="gym.popped."+me.id; if(!ns.length||LS.get(k,null)===today()) return;
+  $("#sheet-list").innerHTML=ns.slice(0,3).map(n=>nudgeHTML(n,true)).join(""); $("#sheet").classList.add("on"); $("#sheet").setAttribute("aria-hidden","false"); LS.set(k,today())}
+function closeSheet(){$("#sheet").classList.remove("on"); $("#sheet").setAttribute("aria-hidden","true")}
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.id==="sheet-ok") closeSheet()});
+$("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.dismiss){const d=LS.get("gym.dismiss."+me.id,{}); d[b.dataset.dismiss]=today(); LS.set("gym.dismiss."+me.id,d); renderCoach(); return}
+  if(b.dataset.go==="bw"){$("#bw").scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>$("#bw").focus(),350)}});
+
 /* ---------- plan editor ---------- */
 function planChanged(){P().t=Date.now(); persist()}
 function renderEditor(){const pl=P();
@@ -206,7 +229,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
     if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(today()); persist(); b.classList.toggle("on",S.done); return}
-  if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); return}
+  if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(today()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.id==="finish") return finish();
   if(b.id==="bw-save"){const v=parseFloat($("#bw").value); if(!(v>30&&v<200)){toast("Enter your weight in kg");return} day().bw=v; touch(today()); persist(); renderToday(); toast(`Saved ${fmt(v,1)} kg`); return}
   if(b.id==="tok-save"){saveTok(); sync(true); return}
@@ -247,7 +270,7 @@ async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token
 /* ---------- login ---------- */
 async function hash(pid,pin){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(`gym:${pid}:${pin}`)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function showLogin(){$("#login").classList.add("on"); $("#login-sub").textContent="Pick your profile. You'll stay logged in on this phone.";
-  $("#login-step").innerHTML=`<div class="who">${PROFILES.map(p=>`<button data-pid="${p.id}"><svg viewBox="0 0 110 140">${drawLifter(0,1,p.avatar)}</svg>${p.name}</button>`).join("")}</div>
+  $("#login-step").innerHTML=`<div class="who">${PROFILES.map(p=>`<button data-pid="${p.id}"><svg viewBox="0 0 110 140">${Avatar.svg(0.12,p.avatar)}</svg>${p.name}</button>`).join("")}</div>
    <details class="card"><summary style="cursor:pointer;font-weight:600">Sync settings for this phone</summary>
    <p class="mute small">Paste the same GitHub token on each phone so both profiles sync.</p>
    <input id="ltok" type="password" placeholder="github_pat_…" value="${esc(cfg.token||"")}" style="margin:6px 0"><button id="ltok-save" style="width:100%">Save token</button></details>`}
@@ -258,14 +281,14 @@ $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"
 async function pinStep(p){let local=loadUser(p.id);
   if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
   enter(p)}
-function enter(p){me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
+function enter(p){av=null; me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
-  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false)}
+  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(maybePopup,900)}
 
 /* ---------- boot ---------- */
 const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
 if(wp) enter(wp); else showLogin();
 window.addEventListener("online",()=>sync(false));
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){renderToday(); sync(false)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){renderToday(); sync(false); setTimeout(maybePopup,700)}});
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
