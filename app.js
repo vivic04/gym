@@ -284,7 +284,7 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
 
 /* ---------- today ---------- */
 function curSession(){const D=day(), pre=preStart(); const sched=pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
-  if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!!P().sessions[c].bro!==pre) c=null; // a session from the other plan, picked by mistake
+  if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
 function renderToday(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
