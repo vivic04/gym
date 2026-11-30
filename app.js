@@ -253,16 +253,19 @@ function mealTot(ds){const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return nu
 const protT=ds=>(MEALS&&MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
 // protein counts as hit if you ticked it, or if what you logged in the cookbook reaches ~90% of the target
 const proteinHit=ds=>!!((db.days[ds]&&db.days[ds].protein)||((t=>t&&t.p>=protT(ds)*0.9)(mealTot(ds))));
+let MEALS_OPEN=false;
+document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="meals-dd"){MEALS_OPEN=e.target.open; const m=e.target.querySelector("summary .mute"); if(m) m.textContent=MEALS_OPEN?"▾":"▸"}},true);
 function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&MEALS.days&&MEALS.days[AD()];
-  if(!day0){el.innerHTML=MEALS?`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><a class="mute small" href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener">Plan in cookbook ›</a></div><p class="mute small" style="margin:6px 0 0">Nothing planned for today.</p></div>`:"";return}
+  if(!day0){el.innerHTML=MEALS?`<div class="card"><div class="row"><h3>Nutrition</h3><span class="sp"></span><a class="mute small" href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener">Nothing planned · cookbook ›</a></div></div>`:"";return}
   let k=0,p=0; const rows=SLOTS.map(([id,l])=>{const it=day0[id]; if(!it) return ""; k+=it.kcal||0; p+=it.p||0;
     const link=it.recipe?`https://vivic04.github.io/recipes/#/r/${encodeURIComponent(it.recipe)}`:null;
     return `<tr><td class="mute small" style="width:76px">${l}</td><td>${link?`<a href="${link}" target="_blank" rel="noopener" style="color:inherit">${esc(it.title)}</a>`:esc(it.title)}</td><td class="n">${it.p?Math.round(it.p)+" g":""}</td></tr>`}).join("");
   const xs=day0._x||[]; for(const x of xs){k+=x.kcal||0;p+=x.p||0}
   const xrows=xs.map(x=>`<tr><td class="mute small" style="width:76px">${x.s==="custom"?"Other":"Add-on"}</td><td>${esc(x.t)}</td><td class="n">${x.p?Math.round(x.p)+" g":""}</td></tr>`).join(""), logged=xs.some(x=>x.s==="custom");
   const DT=(MEALS.byDay&&MEALS.byDay[AD()])||null; const tp=(DT&&DT.p)||(MEALS.targets&&MEALS.targets.p)||150;
-  el.innerHTML=`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><span class="pill" style="background:${p>=tp*0.95?"var(--ok2)":"var(--steel2)"};color:${p>=tp*0.95?"var(--ok)":"var(--steel)"}">${Math.round(p)} / ${tp} g protein</span></div>
-   <table style="margin-top:6px"><tbody>${rows}${xrows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal ${logged?"logged":"planned"}${DT?` of ${fmt(DT.kcal)}`:""}${DT&&DT.why&&DT.why.length?`<br>${DT.why.map(esc).join(" · ")}`:""} · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></div>`}
+  // collapsed by default: one line with protein, tap to see the meals
+  el.innerHTML=`<details class="card" id="meals-dd"${MEALS_OPEN?" open":""}><summary class="row" style="cursor:pointer;list-style:none"><h3>Nutrition</h3><span class="sp"></span><span class="pill" style="background:${p>=tp*0.95?"var(--ok2)":"var(--steel2)"};color:${p>=tp*0.95?"var(--ok)":"var(--steel)"}">${Math.round(p)} / ${tp} g protein</span><span class="mute" style="margin-left:6px">${MEALS_OPEN?"▾":"▸"}</span></summary>
+   <table style="margin-top:6px"><tbody>${rows}${xrows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal ${logged?"logged":"planned"}${DT?` of ${fmt(DT.kcal)}`:""}${DT&&DT.why&&DT.why.length?`<br>${DT.why.map(esc).join(" · ")}`:""} · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></details>`}
 
 /* ---------- XP ---------- */
 function growth(){
@@ -512,6 +515,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="sync-now") return sync(true);
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
   if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
+  if(b.id==="app-update"){b.textContent="Updating…"; (async()=>{try{await sync(false)}catch(e){} try{for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for(const k of await caches.keys()) await caches.delete(k)}catch(e){} location.replace(location.pathname+"?v="+Date.now())})(); return}
   if(b.id==="tok-copy"){if(!cfg.token){toast("Save your token first");return} navigator.clipboard.writeText(cfg.token).then(()=>toast("Copied. In the cookbook, open Settings and tap Paste"),()=>toast("Couldn't copy"));return}
   if(b.id==="logout"){clearTimeout(syncT); const go=()=>{LS.set("gym.who",null); me=null; db=null; showLogin()}; if(cfg.token){b.textContent="Saving…"; sync(false).finally(()=>{b.textContent="Switch profile"; go()})} else go(); return}
   if(b.id==="copy"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast("Copied"),()=>toast("Couldn't copy")); return}
@@ -561,7 +565,7 @@ function runMinutes(st){if(!st) return 30; const m=(st.t+" "+st.d).match(/(\d+)\
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
-  const td=day(today()); const pre=preStart(today()); const ok=td.session&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=pre&&P().preDays?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
+  const td=day(today()); const pre=preStart(today()); const ok=td.session&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
   const todayKind=ok?kindOf(td.session):pre?(preDays?(preDays[today()]||{kind:"rest"}).kind:null):week[new Date().getDay()].kind;
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
   const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};

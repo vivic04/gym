@@ -95,7 +95,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;backgr
 /* editor */
 details.sess{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}
 details.sess summary{font-family:"Barlow Condensed";font-size:20px;font-weight:700;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;min-height:40px}
-details.sess summary::-webkit-details-marker{display:none}
+details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-marker{display:none}
 .days7{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.days7 button{min-height:36px;min-width:40px;padding:0 8px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px}
 .days7 button.on{background:var(--ink);color:var(--bg)}
 .exrow{border-top:1px solid var(--line);padding:10px 0}.exrow .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 44px;gap:6px;margin-top:6px;align-items:end}
@@ -239,6 +239,7 @@ details.sess summary::-webkit-details-marker{display:none}
     <input id="repo" value="vivic04/gym-data" style="margin:4px 0 12px">
     <div class="row"><button class="primary" id="tok-save">Save and sync</button><button class="ghost" id="sync-now">Sync now</button></div>
     <button class="ghost" id="tok-copy" style="width:100%;margin-top:8px">Copy token for cookbook</button>
+    <button class="ghost" id="app-update" style="width:100%;margin-top:8px">Update app</button>
     <p class="sync mute" id="sync-detail"></p>
   </div>
   <details class="card"><summary style="cursor:pointer"><h3 style="display:inline">Apple Health</h3> <span class="mute small">optional, for steps and heart rate</span></summary><div id="health-guide"></div></details>
