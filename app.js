@@ -213,10 +213,10 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"Aim for 7–9 hours. Same bedtime every night, screens off 30 minutes before."})}
   const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"A resting heart rate well above your normal means you're under-recovered or getting sick. Go lighter."})}
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
-  const win=[1,2,3].map(daysAgo).filter(d=>db.days[d]); const pro=win.filter(d=>db.days[d].protein).length;
-  const plan=MEALS&&MEALS.days&&MEALS.days[today()]; const pp=plan?SLOTS.reduce((a,[id])=>a+((plan[id]&&plan[id].p)||0),0):null; const tp=(MEALS&&MEALS.byDay&&MEALS.byDay[today()]&&MEALS.byDay[today()].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
+  const win=[1,2,3].map(daysAgo).filter(d=>db.days[d]||mealTot(d)); const pro=win.filter(proteinHit).length;
+  const mt=mealTot(today()), pp=mt?mt.p:null, tp=protT(today()), eaten=mt&&mt.custom;
   if(win.length||pp!=null){const v=Math.round(((win.length?pro/win.length:0.5)*0.6+(pp!=null?Math.min(1,pp/tp):0.5)*0.4)*100);
-    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${win.length?`Protein hit ${pro} of last ${win.length} days`:"No protein logged yet"}${pp!=null?` · ${Math.round(pp)} g planned today`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you eat."})}
+    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${win.length?`Protein hit ${pro} of last ${win.length} days`:"No protein logged yet"}${pp!=null?` · ${Math.round(pp)} g ${eaten?"logged":"planned"} today`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you eat."})}
   let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(d&&d.done) streak++; else break}
   const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:streak<=3?100:streak===4?75:streak===5?55:40,d:streak?`${streak} training day${streak>1?"s":""} in a row`:"Rested yesterday",tip:"Five or more days in a row without rest stacks fatigue. Take your rest day."})}
   const mob=[0,1,2,3,4,5,6].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
@@ -246,14 +246,23 @@ function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=read
   el.innerHTML=ask+`<button class="card recmini" data-v2="recovery"><div class="ring sm" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b></div></div>
    <div class="sp" style="text-align:left"><div class="mute small">Recovery</div><b>${esc(R0.label)}</b><div class="mute small">${h.sleep_h?`${fmt(h.sleep_h,1)} h sleep · `:""}${R0.F.length} factors</div></div><span class="mute">›</span></button>`}
 const SLOTS=[["breakfast","Breakfast"],["lunch","Lunch"],["pregym","Pre-gym"],["postgym","Post-gym"],["dinner","Dinner"]];
+/* meals from the cookbook, including food logged under "Other food" (day._x) */
+function mealTot(ds){const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; let k=0,p=0,n=0;
+  for(const [id] of SLOTS){const it=d[id]; if(it){k+=it.kcal||0;p+=it.p||0;n++}} for(const x of d._x||[]){k+=x.kcal||0;p+=x.p||0;n++}
+  return n?{kcal:k,p,custom:(d._x||[]).some(x=>x.s==="custom")}:null}
+const protT=ds=>(MEALS&&MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
+// protein counts as hit if you ticked it, or if what you logged in the cookbook reaches ~90% of the target
+const proteinHit=ds=>!!((db.days[ds]&&db.days[ds].protein)||((t=>t&&t.p>=protT(ds)*0.9)(mealTot(ds))));
 function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&MEALS.days&&MEALS.days[AD()];
   if(!day0){el.innerHTML=MEALS?`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><a class="mute small" href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener">Plan in cookbook ›</a></div><p class="mute small" style="margin:6px 0 0">Nothing planned for today.</p></div>`:"";return}
   let k=0,p=0; const rows=SLOTS.map(([id,l])=>{const it=day0[id]; if(!it) return ""; k+=it.kcal||0; p+=it.p||0;
     const link=it.recipe?`https://vivic04.github.io/recipes/#/r/${encodeURIComponent(it.recipe)}`:null;
     return `<tr><td class="mute small" style="width:76px">${l}</td><td>${link?`<a href="${link}" target="_blank" rel="noopener" style="color:inherit">${esc(it.title)}</a>`:esc(it.title)}</td><td class="n">${it.p?Math.round(it.p)+" g":""}</td></tr>`}).join("");
+  const xs=day0._x||[]; for(const x of xs){k+=x.kcal||0;p+=x.p||0}
+  const xrows=xs.map(x=>`<tr><td class="mute small" style="width:76px">${x.s==="custom"?"Other":"Add-on"}</td><td>${esc(x.t)}</td><td class="n">${x.p?Math.round(x.p)+" g":""}</td></tr>`).join(""), logged=xs.some(x=>x.s==="custom");
   const DT=(MEALS.byDay&&MEALS.byDay[AD()])||null; const tp=(DT&&DT.p)||(MEALS.targets&&MEALS.targets.p)||150;
   el.innerHTML=`<div class="card"><div class="row"><h3>Today's meals</h3><span class="sp"></span><span class="pill" style="background:${p>=tp*0.95?"var(--ok2)":"var(--steel2)"};color:${p>=tp*0.95?"var(--ok)":"var(--steel)"}">${Math.round(p)} / ${tp} g protein</span></div>
-   <table style="margin-top:6px"><tbody>${rows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal planned${DT?` of ${fmt(DT.kcal)}`:""}${DT&&DT.why&&DT.why.length?`<br>${DT.why.map(esc).join(" · ")}`:""} · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></div>`}
+   <table style="margin-top:6px"><tbody>${rows}${xrows}</tbody></table><p class="mute small" style="margin:6px 0 0">${fmt(k)} kcal ${logged?"logged":"planned"}${DT?` of ${fmt(DT.kcal)}`:""}${DT&&DT.why&&DT.why.length?`<br>${DT.why.map(esc).join(" · ")}`:""} · <a href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener" style="color:var(--steel)">Edit in cookbook ›</a></p></div>`}
 
 /* ---------- XP ---------- */
 function growth(){
@@ -384,8 +393,8 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   // recent window (last 7 full days the app was in use)
   const win=[1,2,3,4,5,6,7].filter(used).map(daysAgo);
   if(win.length>=4){
-    const hits=win.filter(d=>db.days[d]&&db.days[d].protein).length;
-    if(hits/win.length<0.6) out.push({id:"protein",k:"protein",dots:win.slice().reverse().map(d=>db.days[d]&&db.days[d].protein?1:0),title:"Protein is slipping",
+    const hits=win.filter(proteinHit).length;
+    if(hits/win.length<0.6) out.push({id:"protein",k:"protein",dots:win.slice().reverse().map(d=>proteinHit(d)?1:0),title:"Protein is slipping",
       body:`You hit your protein goal on ${hits} of the last ${win.length} days. Easiest fixes: a shake after the gym and Greek yogurt at breakfast.`});
     const walks=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
     if(walks/(win.length*2)<0.4) out.push({id:"walks",k:"walks",dots:win.slice().reverse().map(d=>db.days[d]?((db.days[d].walk1?1:0)+(db.days[d].walk2?1:0))/2:0),title:"Walk after meals",
@@ -426,7 +435,7 @@ function nudgeHTML(n,inSheet){const dots=n.dots?`<div class="dots" aria-label="L
    <div class="sp"><div class="tag">${LABEL[n.k]}${n.big?`<span class="big">${esc(n.big)}</span>`:""}</div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${dots}
    ${n.act&&!inSheet?`<button class="act" data-go="${n.go}">${esc(n.act)}</button>`:""}</div>${inSheet?"":`<button class="x" data-dismiss="${esc(n.id)}" aria-label="Hide for today">✕</button>`}</div>`}
 function onTrack(){const st=sortedDays()[0]||today(); const win=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>d>=st);
-  const pro=win.filter(d=>db.days[d]&&db.days[d].protein).length, wk=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
+  const pro=win.filter(proteinHit).length, wk=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
   const dow=(new Date().getDay()+6)%7; let done=0; for(let i=dow;i>=0;i--){const k=daysAgo(i); if(db.days[k]&&db.days[k].done) done++}
   return `<div class="card coach ok"><div class="coach-h"><span class="ok-ic">✓</span><div><h3>All on track</h3><p class="mute small" style="margin:0">Nothing to fix right now. Keep stacking days.</p></div></div>
    <div class="mini"><div><b>${done}</b><span>sessions this week</span></div><div><b>${pro}/${win.length}</b><span>protein days</span></div><div><b>${wk}</b><span>walks this week</span></div></div></div>`}
