@@ -215,7 +215,7 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
   const win=[1,2,3].map(daysAgo).filter(d=>db.days[d]||mealTot(d)); const pro=win.filter(proteinHit).length;
   const mt=mealTot(today()), pp=mt?mt.p:null, tp=protT(today()), eaten=mt&&mt.custom;
-  if(win.length||pp!=null){const v=Math.round(((win.length?pro/win.length:0.5)*0.6+(pp!=null?Math.min(1,pp/tp):0.5)*0.4)*100);
+  if(win.length||pp!=null){const v=Math.round((win.length&&pp!=null?(pro/win.length)*0.6+Math.min(1,pp/tp)*0.4:win.length?pro/win.length:Math.min(1,pp/tp))*100); // days with nothing logged don't count against you
     F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${win.length?`Protein hit ${pro} of last ${win.length} days`:"No protein logged yet"}${pp!=null?` · ${Math.round(pp)} g ${eaten?"logged":"planned"} today`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you eat."})}
   let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(d&&d.done) streak++; else break}
   const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:streak<=3?100:streak===4?75:streak===5?55:40,d:streak?`${streak} training day${streak>1?"s":""} in a row`:"Rested yesterday",tip:"Five or more days in a row without rest stacks fatigue. Take your rest day."})}
