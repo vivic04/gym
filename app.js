@@ -254,22 +254,10 @@ function showLogin(){$("#login").classList.add("on"); $("#login-sub").textConten
 $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"); if(!b) return;
   if(b.id==="ltok-save"){cfg.token=$("#ltok").value.trim(); cfg.repo=cfg.repo||"vivic04/gym-data"; LS.set("gym.cfg",cfg); toast("Token saved"); return}
   if(b.dataset.pid) return pinStep(PROFILES.find(p=>p.id===b.dataset.pid));
-  if(b.dataset.k!=null) return pinKey(b.dataset.k);
-  if(b.id==="pin-back") return showLogin()});
-let pinState=null;
-async function pinStep(p){let local=loadUser(p.id); let ph=local.profile&&local.profile.pinHash;
-  if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local); ph=local.profile&&local.profile.pinHash}}catch(e){}}
-  pinState={p,ph,entry:"",first:null};
-  $("#login-sub").textContent=ph?`Hi ${p.name}. Enter your PIN.`:`Hi ${p.name}. Choose a 4-digit PIN.`;
-  drawPad()}
-function drawPad(){$("#login-step").innerHTML=`<div class="pin-dots" id="dots">${[0,1,2,3].map(i=>`<i class="${pinState.entry.length>i?"f":""}"></i>`).join("")}</div>
-  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button id="pin-back" style="font-size:16px;font-family:Barlow">Back</button><button data-k="0">0</button><button data-k="x" style="font-size:16px;font-family:Barlow">Delete</button></div>`}
-async function pinKey(k){const s=pinState; if(k==="x"){s.entry=s.entry.slice(0,-1); drawPad(); return} if(s.entry.length>=4) return; s.entry+=k; drawPad(); if(s.entry.length<4) return;
-  const h=await hash(s.p.id,s.entry);
-  if(s.ph){ if(h===s.ph) return enter(s.p); $("#dots").classList.add("shake"); s.entry=""; setTimeout(drawPad,380); toast("Wrong PIN"); return }
-  if(!s.first){s.first=s.entry; s.entry=""; $("#login-sub").textContent="Type it once more to confirm."; drawPad(); return}
-  if(s.first!==s.entry){s.first=null; s.entry=""; $("#login-sub").textContent="Those didn't match. Choose a 4-digit PIN."; drawPad(); return}
-  const u=loadUser(s.p.id); u.profile={id:s.p.id,name:s.p.name,avatar:s.p.avatar,pinHash:h,t:Date.now()}; LS.set("gym.v2."+s.p.id,u); enter(s.p)}
+});
+async function pinStep(p){let local=loadUser(p.id);
+  if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
+  enter(p)}
 function enter(p){me=p; db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
   $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false)}
