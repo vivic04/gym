@@ -127,19 +127,21 @@ function stretchTick(){stLeft--; if(stLeft<=0){stI++; if(stI>=SL().length){clear
 function stretchDone(){const D=day(); D.stretch=true; touch(today()); persist(); renderToday(); celebrate(); toast("Stretch logged")}
 
 /* ---------- strength class ---------- */
-// Rough "intermediate" estimated-1RM-to-bodyweight ratios for these machines and lifts. Score 1.0 = solid intermediate.
-const BENCH={smith_press:1.0,chest_machine:.8,mts_row:.85,seated_row:.8,cable_row:.8,pulldown:.85,pulldown_b:.85,db_ohp:.4,ohp_machine:.65,
-  leg_press:2.2,smith_squat:1.0,leg_curl:.75,leg_ext:1.5,hip_thrust:1.5,rdl:.5};
-const LOWER=new Set(["leg_press","smith_squat","leg_curl","leg_ext","hip_thrust","rdl"]);
+// Intermediate 1RM-to-bodyweight ratios. Sourced from Strength Level community standards (strengthlevel.com) where it publishes them;
+// "est" = derived from Strength Level absolute numbers or a rough estimate where no standard exists.
+const BENCH_M={smith_press:1.0,chest_machine:1.0,mts_row:1.0,seated_row:1.0,cable_row:1.0,pulldown:1.0,pulldown_b:1.0,leg_press:2.5,
+  ohp_machine:.9/*est*/,smith_squat:1.5/*est*/,db_ohp:.4/*est*/,leg_curl:.75/*est*/,leg_ext:1.5/*est*/,hip_thrust:1.5/*est*/,rdl:.5/*est*/};
+const BENCH_F={chest_machine:.55,pulldown:.75,pulldown_b:.75,seated_row:.75,cable_row:.75,mts_row:.75,leg_press:1.75,
+  smith_press:.7/*est*/,ohp_machine:.45/*est*/,smith_squat:1.0/*est*/,db_ohp:.25/*est*/,leg_curl:.5/*est*/,leg_ext:1.0/*est*/,hip_thrust:1.25/*est*/,rdl:.4/*est*/};
 const CLASSES=[[0,"Rookie"],[.6,"Novice"],[.85,"Intermediate"],[1.15,"Advanced"],[1.45,"Elite"],[1.8,"Legend"]];
 function strengthClass(){
   const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(me.id==="vihaan"?65:null);
   const ratios=[]; const seen=new Set();
-  for(const S of Object.values(P().sessions)) for(const e of S.ex){const id=e[0]; if(seen.has(id)||!BENCH[id]) continue; seen.add(id);
+  for(const S of Object.values(P().sessions)) for(const e of S.ex){const BN=me.avatar==="f"?BENCH_F:BENCH_M; const id=e[0]; if(seen.has(id)||!BN[id]) continue; seen.add(id);
     const h=history(id); let est=null;
     if(h.length) est=Math.max(...h.slice(-3).map(x=>best(x.sets)));
     else if(e[2]) est=e1rm(e[2],Math.round((e[4]+e[5])/2));
-    if(est&&bwKg){const f=me.avatar==="f"?(LOWER.has(id)?.75:.62):1; ratios.push(est/(bwKg*2.2046)/(BENCH[id]*f))}}
+    if(est&&bwKg) ratios.push(est/(bwKg*2.2046)/BN[id])}
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
   ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
   let i=0; while(i<CLASSES.length-1&&score>=CLASSES[i+1][0]) i++;
