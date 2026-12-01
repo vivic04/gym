@@ -122,7 +122,13 @@ let viewDay=null; const AD=()=>viewDay||today();
 function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
-function nameOf(id){for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return db.names[id]||id}
+// Exercise variants: same movement on different equipment. Each variant logs under its own id, so weights and progress stay separate.
+const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]]};
+const VAR_OF={}; for(const [base,vs] of Object.entries(VARIANTS)) for(const v of vs) VAR_OF[v[0]]=[base,v];
+const varPick=base=>{const D=day(); const chosen=(D.var&&D.var[base])||((db.varPref||{})[base]); return VARIANTS[base].find(v=>v[0]===chosen)||VARIANTS[base][0]};
+function asVariant(ex){const vs=VARIANTS[ex[0]]; if(!vs) return ex; const v=varPick(ex[0]); if(v[0]===ex[0]) return ex;
+  const e=ex.slice(); e[0]=v[0]; e[1]=ex[1].replace(/\s*\(each arm\)/,"")+` (${v[1].toLowerCase()})`; e[2]=v[2]??null; return e}
+function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return nameOf(VAR_OF[id][0])+` (${VAR_OF[id][1][1].toLowerCase()})`;for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return db.names[id]||id}
 
 /* ---------- history ---------- */
 const sortedDays=()=>Object.keys(db.days).sort();
@@ -334,7 +340,7 @@ function renderToday(animate){
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
-  box.innerHTML=(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex=>{let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
+  box.innerHTML=(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=asVariant(ex0), base=ex0[0]; let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.light?` · light dumbbell: hit ${sg.need} reps before going up`:""}</span>`;
@@ -343,7 +349,8 @@ function renderToday(animate){
       <input type="number" inputmode="decimal" step="2.5" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
-    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${ex[6]?`<div class="mute small" style="margin:-2px 0 6px">Busy? Use ${esc(ex[6])}</div>`:""}
+    const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${vt}${ex[6]?`<div class="mute small" style="margin:-2px 0 6px">Busy? Use ${esc(ex[6])}</div>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
@@ -355,7 +362,8 @@ function finish(){const D=day(); const cur=curSession().c; const before=growth()
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true;
   { let ch=false; for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
-    if(ch) P().t=Date.now(); }
+    if(ch) P().t=Date.now();
+    for(const [vid,[base,v]] of Object.entries(VAR_OF)){ if(vid===base) continue; const xs=(D.sets[vid]||[]).filter(x=>x&&x.done&&x.w>0); if(xs.length) v[2]=Math.max(...xs.map(x=>x.w)); } }
   touch(AD()); persist();
   const c0=strengthClass(); const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs; const c1=strengthClass();
   if(c1.i!=null&&c0.i!=null&&c1.i>c0.i){setTimeout(()=>toast(`Class up! You're now ${c1.name}`),300);return}
@@ -542,6 +550,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
   if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
   if(b.id==="app-update"){b.textContent="Updating…"; (async()=>{try{await sync(false)}catch(e){} try{for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for(const k of await caches.keys()) await caches.delete(k)}catch(e){} location.replace(location.pathname+"?v="+Date.now())})(); return}
+  if(b.dataset&&b.dataset.var){const D=day(); const has=Object.values(D.sets||{}).length; (D.var=D.var||{})[b.dataset.var]=b.dataset.varid; (db.varPref=db.varPref||{})[b.dataset.var]=b.dataset.varid; touch(AD()); persist(); renderToday(); return}
   if(b.id==="act-add"){actForm={type:"Basketball",min:60,int:"moderate"}; renderExtra(); return}
   if(b.id==="act-cancel"){actForm=null; renderExtra(); return}
   if(b.dataset&&b.dataset.actType){actForm.type=b.dataset.actType; renderExtra(); return}
@@ -572,7 +581,7 @@ function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
-function merge(a,b){if(!b) return a; const out={...a,days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
+function merge(a,b){if(!b) return a; const out={...a,varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
   for(const [d,v] of Object.entries(b.days||{})) if(!out.days[d]||(v.t||0)>(out.days[d].t||0)) out.days[d]=v;
   if(b.plan&&b.plan.sessions&&(b.plan.t||0)>((a.plan&&a.plan.t)||0)) out.plan=b.plan;
   if(b.profile&&((b.profile.t||0)>((a.profile&&a.profile.t)||0))) out.profile=b.profile; return out}
