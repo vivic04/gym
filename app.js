@@ -1,20 +1,6 @@
 {
 const PROFILES=[{id:"vihaan",name:"Vihaan",avatar:"m"},{id:"meghala",name:"Meghala",avatar:"f"}];
-const DEFAULT_PLANS={
- vihaan:{week:["UA",null,"LA","UB","LB","SA","RUN"],sessions:{
-  UA:{name:"Upper A",ex:[["smith_press","Smith chest press",145,3,6,10],["mts_row","MTS row",100,3,6,10],["pulldown","MTS pulldown",110,3,6,10],["db_ohp","DB shoulder press",60,2,6,10],["rev_pec","Reverse pec deck",null,2,10,15],["bench_curl","Bicep bench curl",35,2,6,10],["pushdown","Tricep pushdown",120,2,8,12]]},
-  LA:{name:"Lower A",ex:[["leg_press","Leg press",260,3,8,12],["rdl","DB Romanian deadlift",null,3,8,10],["leg_curl","Leg curl",95,3,8,12],["leg_ext","Leg extension",190,2,10,15],["calf","Calf raise",200,3,10,15]]},
-  UB:{name:"Upper B",ex:[["chest_machine","Chest press machine",85,3,8,12],["seated_row","Seated row (upper)",90,3,8,12],["pulldown_b","MTS pulldown",100,3,8,12],["ohp_machine","Shoulder press machine",80,2,6,10],["lateral","Lateral raise machine",75,3,10,15],["pec_fly","Pec fly",140,3,10,12],["preacher","Preacher curl (each arm)",50,2,8,12]]},
-  LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["back_ext","Back extension",140,3,8,12],["leg_curl","Leg curl",95,3,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,10,15],["calf","Calf raise",200,3,10,15]]},
-  SA:{name:"Shoulders + Arms",ex:[["lateral","Lateral raise machine",75,3,12,15],["rev_pec","Reverse pec deck",null,2,12,15],["curl_machine","Bicep curl machine",100,2,8,12],["conc_curl","Concentration curl (each arm)",35,2,8,12],["pushdown_back","Tricep pushdown (behind back)",50,2,10,15],["dips","Tricep dips machine",195,2,8,12]]},
-  RUN:{name:"Run",kind:"run",ex:[]}}},
- meghala:{week:["LA",null,"UA",null,"LB","UB","RUN"],sessions:{
-  LA:{name:"Lower A",ex:[["hip_thrust","Smith hip thrust",null,3,8,12],["leg_press","Leg press",null,3,10,12],["rdl","DB Romanian deadlift",null,3,8,10],["abductor","Abductor",null,3,12,15],["leg_curl","Leg curl",null,2,10,12]]},
-  UA:{name:"Upper A",ex:[["pulldown","Lat pulldown",null,3,8,12],["seated_row","Seated row",null,3,10,12],["ohp_machine","Shoulder press machine",null,2,8,12],["lateral","Lateral raise",null,2,12,15],["face_pull","Face pull",null,2,12,15]]},
-  LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["hip_thrust","Smith hip thrust",null,3,10,12],["leg_ext","Leg extension",null,2,10,15],["back_ext","Back extension",null,2,10,15],["calf","Calf raise",null,2,12,15]]},
-  UB:{name:"Upper B",ex:[["assist_pullup","Assisted pull-up",null,3,6,10],["db_ohp","DB shoulder press",null,2,8,12],["cable_row","Cable row",null,3,10,12],["pushdown","Tricep pushdown",null,2,10,12],["curl_machine","Bicep curl machine",null,2,10,12]]},
-  RUN:{name:"Run",kind:"run",ex:[]}}}
-};
+const DEFAULT_PLANS={vihaan:{week:["UA","LA","UB",null,"LB","SA","RUN"],sessions:{UA:{name:"Upper A",ex:[["smith_press","Smith chest press",145,3,6,10,"chest press machine"],["mts_row","MTS row",100,3,6,10,"seated row"],["db_ohp","DB shoulder press",60,2,6,10],["pulldown","MTS pulldown",110,3,6,10,"lat pulldown"],["bench_curl","Bicep bench curl",35,2,6,10],["pushdown","Tricep pushdown",120,2,8,12],["rev_pec","Reverse pec deck",null,2,10,15]]},LA:{name:"Lower A",ex:[["leg_press","Leg press",260,3,8,12],["rdl","DB Romanian deadlift",null,3,8,10],["leg_ext","Leg extension",190,2,10,15],["leg_curl","Leg curl",95,3,8,12],["calf","Calf raise",200,3,10,15],["cable_crunch","Cable crunch",null,2,10,15]]},UB:{name:"Upper B",ex:[["chest_machine","Chest press machine",85,3,8,12],["seated_row","Seated row (upper)",90,3,8,12],["ohp_machine","Shoulder press machine",80,2,6,10],["pulldown_b","MTS pulldown",100,3,8,12,"lat pulldown"],["pec_fly","Pec fly",140,2,10,12],["lateral","Lateral raise machine",75,3,10,15],["preacher","Preacher curl (each arm)",50,2,8,12]]},LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12,"leg press"],["leg_curl","Leg curl",95,3,8,12],["back_ext","Back extension",140,3,8,12],["abductor","Abductor",130,2,10,15],["calf","Calf raise",200,3,10,15],["adductor","Adductor",90,2,10,15],["cable_crunch","Cable crunch",null,2,10,15]]},SA:{name:"Shoulders + Arms",ex:[["lateral","Lateral raise machine",75,3,12,15],["curl_machine","Bicep curl machine",100,2,8,12],["overhead_ext","Overhead cable tricep extension",40,2,10,15],["rev_pec","Reverse pec deck",null,2,12,15],["conc_curl","Concentration curl (each arm)",35,2,8,12],["dips","Tricep dips machine",195,2,8,12]]},RUN:{name:"Run",kind:"run",ex:[]}}},meghala:{week:["LA",null,"UA",null,"LB","UB","RUN"],sessions:{LA:{name:"Lower A",ex:[["rdl","DB Romanian deadlift",null,3,8,10],["abductor","Abductor",null,3,12,15],["leg_press","Leg press",null,3,10,12],["leg_curl","Leg curl",null,2,10,12],["hip_thrust","Smith hip thrust",null,3,8,12]]},UA:{name:"Upper A",ex:[["ohp_machine","Shoulder press machine",null,2,8,12],["lateral","Lateral raise",null,2,12,15],["pulldown","Lat pulldown",null,3,8,12],["face_pull","Face pull",null,2,12,15],["seated_row","Seated row",null,3,10,12]]},LB:{name:"Lower B",ex:[["smith_squat","Smith squat",null,3,8,12],["leg_ext","Leg extension",null,2,10,15],["back_ext","Back extension",null,2,10,15],["hip_thrust","Smith hip thrust",null,3,10,12],["calf","Calf raise",null,2,12,15]]},UB:{name:"Upper B",ex:[["assist_pullup","Assisted pull-up",null,3,6,10],["cable_row","Cable row",null,3,10,12],["db_ohp","DB shoulder press",null,2,8,12],["pushdown","Tricep pushdown",null,2,10,12],["curl_machine","Bicep curl machine",null,2,10,12]]},RUN:{name:"Run",kind:"run",ex:[]}}}};
 const DAYS=["Su","Mo","Tu","We","Th","Fr","Sa"];
 // How-to cues per exercise: [YouTube search phrase, cue, cue, cue]
 const HOWTO={
@@ -68,15 +54,22 @@ const STRETCH=[["Cat–cow",60,"On hands and knees, arch and round your back slo
  ["Lying twist",60,"On your back, drop both knees to one side, 30 seconds each side."],
  ["Legs up the wall",120,"Lie back with your legs resting up a wall. Slow breaths."]];
 // Saturday run progression: 5K in ~10 runs, then build to 10K. It only moves on when a run didn't feel "hard".
+// One run a week (Saturday), so each step is small: about 16 weeks to a 5K from scratch, then on to 10K
 const RUN_PLAN=[
  {t:"8 × (1 min run, 2 min walk)",d:"About 24 min. Run slowly enough to talk.",goal:"5K"},
+ {t:"8 × (1½ min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
  {t:"6 × (2 min run, 2 min walk)",d:"About 24 min.",goal:"5K"},
  {t:"5 × (3 min run, 2 min walk)",d:"About 25 min.",goal:"5K"},
+ {t:"5 × (3 min run, 1½ min walk)",d:"About 23 min.",goal:"5K"},
+ {t:"4 × (4 min run, 2 min walk)",d:"About 24 min.",goal:"5K"},
  {t:"4 × (5 min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
+ {t:"3 × (7 min run, 2 min walk)",d:"About 27 min.",goal:"5K"},
  {t:"3 × (8 min run, 2 min walk)",d:"About 30 min.",goal:"5K"},
  {t:"2 × (12 min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
+ {t:"15 min run, 2 min walk, 8 min run",d:"About 25 min.",goal:"5K"},
  {t:"20 min easy run",d:"No walking breaks. Slow is fine.",goal:"5K"},
  {t:"25 min easy run",d:"Roughly 3.5–4 km.",goal:"5K"},
+ {t:"28 min easy run",d:"Roughly 4–4.5 km.",goal:"5K"},
  {t:"30 min easy run",d:"Roughly 4–5 km.",goal:"5K"},
  {t:"5K run",d:"Your first 5K. Steady pace, finish strong.",goal:"5K",km:5},
  {t:"5.5 km easy",d:"Building toward 10K. Easy, conversational pace.",goal:"10K",km:5.5},
@@ -91,11 +84,7 @@ const RUN_PLAN=[
  {t:"9 km easy",d:"Easy pace.",goal:"10K",km:9},
  {t:"9.5 km easy",d:"Easy pace.",goal:"10K",km:9.5},
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
-const BRO={
-  B_CB:{name:"Chest & Bi",bro:1,ex:[["smith_press","Smith chest press",145,2,6,10],["chest_machine","Chest press machine",85,2,6,10],["ohp_machine","Shoulder press machine",80,2,6,10],["curl_machine","Bicep curl machine",100,2,6,10],["conc_curl","Concentration curl (each arm)",52.5,2,6,10],["pec_fly","Pec fly",140,2,8,12]]},
-  B_BT:{name:"Back & Tri",bro:1,ex:[["mts_row","MTS row",100,2,6,10],["pulldown","MTS pulldown",110,2,6,10],["seated_row","Seated row (upper)",90,2,8,12],["back_ext","Back extension",140,2,8,12],["pushdown_back","Tricep pushdown (behind back)",50,2,8,12]]},
-  B_LEG:{name:"Legs",bro:1,ex:[["leg_ext","Leg extension",190,2,8,12],["leg_curl","Leg curl",95,2,6,10],["leg_press","Leg press",220,2,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,8,12],["calf","Calf raise",200,2,10,15]]},
-  B_SA:{name:"Shoulders & Arms",bro:1,ex:[["db_ohp","DB shoulder press",60,2,6,10],["bench_curl","Bicep bench curl",35,2,6,10],["conc_curl","Concentration curl (each arm)",35,2,6,10],["pushdown","Tricep pushdown",120,2,6,10],["lateral","Lateral raise machine",75,2,8,12],["preacher","Preacher curl (each arm)",50,2,6,10],["dips","Tricep dips machine",195,2,8,12]]}};
+const BRO={B_CB:{name:"Chest & Bi",bro:1,ex:[["smith_press","Smith chest press",145,2,6,10],["curl_machine","Bicep curl machine",100,2,6,10],["chest_machine","Chest press machine",85,2,6,10],["conc_curl","Concentration curl (each arm)",52.5,2,6,10],["ohp_machine","Shoulder press machine",80,2,6,10],["pec_fly","Pec fly",140,2,8,12]]},B_BT:{name:"Back & Tri",bro:1,ex:[["mts_row","MTS row",100,2,6,10],["pushdown_back","Tricep pushdown (behind back)",50,2,8,12],["pulldown","MTS pulldown",110,2,6,10],["seated_row","Seated row (upper)",90,2,8,12],["back_ext","Back extension",140,2,8,12]]},B_LEG:{name:"Legs",bro:1,ex:[["leg_ext","Leg extension",190,2,8,12],["leg_curl","Leg curl",95,2,6,10],["leg_press","Leg press",220,2,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,8,12],["calf","Calf raise",200,2,10,15]]},B_SA:{name:"Shoulders & Arms",bro:1,ex:[["db_ohp","DB shoulder press",60,2,6,10],["bench_curl","Bicep bench curl",35,2,6,10],["pushdown","Tricep pushdown",120,2,6,10],["lateral","Lateral raise machine",75,2,8,12],["conc_curl","Concentration curl (each arm)",35,2,6,10],["dips","Tricep dips machine",195,2,8,12],["preacher","Preacher curl (each arm)",50,2,6,10]]}};
 const preStart=(d=AD())=>!!(P().start&&d<P().start);
 // On-ramp: the first two weeks of a new plan use one less set on 3-set lifts (going from ~3 to ~10 weekly sets per muscle in one jump is a lot)
 const rampEnd=()=>{const st=P().start; if(!st) return null; const d=new Date(st+"T12:00"); d.setDate(d.getDate()+14); return iso(d)};
@@ -139,10 +128,16 @@ function nameOf(id){for(const s of Object.values(P().sessions)) for(const e of s
 const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&s.r>0)})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
-function suggestion(ex,date){const [id,,start,nsets,,hi]=ex; const h=history(id,date); const last=h[h.length-1];
+function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSets(nsets0); const h=history(id,date); const last=h[h.length-1];
   if(!last) return {w:start,kind:start?"start":"new"};
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
-  return {w:lw,kind:(top.length>=nsets&&top.every(s=>s.r>=hi))?"up":"same",last}}
+  // Light dumbbells jump 5 lb at a time (a 50–100% jump at 5–10 lb), so earn it with 3 extra reps first
+  const light=lw>0&&lw<=15, need=light?hi+3:hi;
+  if(top.length>=nsets&&top.every(s=>s.r>=need)) return {w:lw,kind:"up",last};
+  // Stall rule: 3 sessions in a row at the same weight without beating the best reps → drop ~10% and build back up
+  const l3=h.slice(-3); if(l3.length===3){const ws=l3.map(x=>Math.max(...x.sets.map(s=>s.w))); const reps=l3.map(x=>Math.max(...x.sets.filter(s=>s.w===ws[0]).map(s=>s.r),0));
+    if(ws.every(w=>w===lw)&&lw>0&&reps[2]<=reps[0]) return {w:Math.max(2.5,Math.round(lw*0.9/2.5)*2.5),kind:"stall",last}}
+  return {w:lw,kind:"same",last,light,need}}
 
 /* ---------- runs ---------- */
 const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
@@ -321,13 +316,14 @@ function renderToday(animate){
   if(S.kind==="run") return renderRun(box,D);
   box.innerHTML=(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex=>{let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
-    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}</span>`;
+    else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
+    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.light?` · light dumbbell: hit ${sg.need} reps before going up`:""}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
     const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w??(sg.w??""); return `<span class="setn">${i+1}</span>
       <input type="number" inputmode="decimal" step="2.5" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
-    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${ex[6]?`<div class="mute small" style="margin:-2px 0 6px">Busy? Use ${esc(ex[6])}</div>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
@@ -567,7 +563,7 @@ async function pullExtras(){ if(!cfg.token||!me) return;
   MEALS=await getJSON(`meals/${me.id}.json`); LS.set("gym.meals."+me.id,MEALS); pushSignals();
   if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
-function runMinutes(st){if(!st) return 30; const m=(st.t+" "+st.d).match(/(\d+)\s*min/); if(m) return +m[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
+function runMinutes(st){if(!st) return 30; const a=st.d.match(/About (\d+) min/)||st.t.match(/^(\d+) min/); if(a) return +a[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
