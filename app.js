@@ -460,6 +460,32 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
     if(walks/(win.length*2)<0.4) out.push({id:"walks",k:"walks",dots:win.slice().reverse().map(d=>db.days[d]?((db.days[d].walk1?1:0)+(db.days[d].walk2?1:0))/2:0),title:"Walk after meals",
       body:`${walks} of ${win.length*2} post-meal walks in the last ${win.length} days. Ten minutes after lunch and dinner keeps blood sugar steadier.`});
   }
+  // food quality, estimated in the background from what you logged (sodium, saturated fat, added sugar). Only speaks up when it runs high.
+  const EST=(MEALS&&MEALS.est)||{}; const ew=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>EST[d]);
+  if(ew.length){const yd=daysAgo(1), Y=EST[yd];
+    const INFO={na:{t:"Sodium",u:" mg",hi:"Sodium is running high",fix:"Processed and restaurant food is where most of it comes from. Make the next meal home-cooked, go easy on sauces, and drink extra water. Bananas, potatoes and yogurt help balance it."},
+      sf:{t:"Saturated fat",u:" g",hi:"Heavy on saturated fat",fix:"Swap one rich dish (butter, cream, cheese, fried) for grilled chicken, fish or dal, and use olive oil over butter or ghee."},
+      sg:{t:"Added sugar",u:" g",hi:"Added sugar is high",fix:"Swap sweet drinks and desserts for fruit, Greek yogurt or a protein shake."}};
+    for(const k of ["na","sf","sg"]){const over=d=>(EST[d].flags||[]).some(f=>f.k===k); const n=ew.filter(over).length;
+      const spike=Y&&over(yd)&&Y[k]>=Y.lim[k]*1.5;
+      if(n>=3||spike){const ref=spike?Y:EST[ew.find(over)]; const top=((ref.flags||[]).find(f=>f.k===k)||{}).top; const I=INFO[k];
+        out.push({id:"food-"+k,k:"food",big:`~${fmt(ref[k])}${I.u}`,title:I.hi,dots:ew.slice().reverse().map(d=>over(d)?0:1),
+          body:`${spike?`About ${fmt(Y[k])}${I.u} yesterday`:`Over the limit on ${n} of the last ${ew.length} days logged`} (aim under ${fmt(ref.lim[k])}${I.u}).${top?` Biggest source: ${top}.`:""} ${I.fix} This is a rough estimate from your food log.`});
+        break}}}
+  // macro patterns from the food log: fiber low, carbs or fat well over, calories consistently off. Needs 4+ days logged out of the last 7.
+  {const tot=ds=>{const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; const t={kcal:0,p:0,c:0,f:0,fib:0};
+      for(const [id] of SLOTS){const it=d[id]; if(it) for(const k in t) t[k]+=it[k]||0} for(const x of d._x||[]) for(const k in t) t[k]+=x[k]||0; return t.kcal>0?t:null};
+    const tg=ds=>{const T=(MEALS&&MEALS.targets)||{}, kc=(MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].kcal)||T.kcal||2500, r=kc/(T.kcal||kc);
+      return {kcal:kc,c:(T.c||kc*.45/4)*r,f:(T.f||kc*.3/9)*r,fib:kc*14/1000}};
+    const lw=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>tot(d)&&!inVac(d));
+    if(lw.length>=4){const cnt=fn=>lw.filter(d=>fn(tot(d),tg(d))).length, dots=fn=>lw.slice().reverse().map(d=>fn(tot(d),tg(d))?0:1), avg=k=>Math.round(lw.reduce((a,d)=>a+tot(d)[k],0)/lw.length);
+      const R=[
+        ["fiber",(t,g)=>t.fib<g.fib*.7,4,"Fiber is low",()=>`About ${avg("fib")} g a day vs ${Math.round(tg(lw[0]).fib)} g. Add a fruit at breakfast, dal or chickpeas at lunch, and veg with dinner. Fiber keeps digestion steady on a bulk.`],
+        ["carbs",(t,g)=>t.c>g.c*1.25,3,"Carbs are running high",()=>`About ${avg("c")} g a day vs ${Math.round(tg(lw[0]).c)} g. Keep the carbs around training (before and after the gym) and trim the rice or bread at other meals.`],
+        ["fat",(t,g)=>t.f>g.f*1.3,3,"Fat is running high",()=>`About ${avg("f")} g a day vs ${Math.round(tg(lw[0]).f)} g. Usually it's oil, ghee, fried food or nuts. Measure the oil and swap one fried item for grilled.`],
+        ["kcal-hi",(t,g)=>t.kcal>g.kcal*1.15,4,"Eating well over target",()=>`About ${fmt(avg("kcal"))} kcal a day vs ${fmt(tg(lw[0]).kcal)}. ${isV?"On a lean bulk the extra turns into fat, not muscle. ":""}Trim a snack or a side.`],
+        ["kcal-lo",(t,g)=>t.kcal<g.kcal*.8,4,isV?"Under-eating for a bulk":"Eating under target",()=>`About ${fmt(avg("kcal"))} kcal a day vs ${fmt(tg(lw[0]).kcal)}. Add a shake with milk or a PB toast to close the gap.`]];
+      for(const [id,fn,need,title,body] of R){const n=cnt(fn); if(n>=need&&out.filter(o=>o.k==="food").length<2) out.push({id:"pat-"+id,k:"food",big:`${n}/${lw.length} days`,title,body:body(),dots:dots(fn)})}}}
   // sessions behind this week (Mon start)
   const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
   for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)||inVac(k)) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
@@ -488,8 +514,9 @@ const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1
  walks:'<path d="M8.2 13.5c-1.6 0-2.4-2-2.4-4.2S6.8 5 8.4 5s2.6 2.1 2.6 4.3-1.2 4.2-2.8 4.2zM7 16.2l3.2-.4.4 2.2a1.6 1.6 0 0 1-3.2.4zM15.8 10.5c1.6 0 2.4 2 2.4 4.2s-1 4.3-2.6 4.3-2.6-2.1-2.6-4.3 1.2-4.2 2.8-4.2z"/>',
  behind:'<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M9 3.5v4M15 3.5v4M9.5 15h5"/>',
  trend:'<path d="M4 17l5-5 3.5 3L20 7.5"/><path d="M15 7.5h5v5"/>',
+ food:'<path d="M9 3.5h6l-.6 3H9.6z"/><path d="M9.6 6.5 7.5 10v8.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V10l-2.1-3.5"/><path d="M10.5 13.5h.01M13.5 13.5h.01M12 16h.01"/>',
  stall:'<path d="M3.5 9.5v5M6.5 7v10M17.5 7v10M20.5 9.5v5M6.5 12h11"/>'};
-const LABEL={weigh:"Weight",protein:"Protein",walks:"Walks",behind:"This week",trend:"Trend",stall:"Lifts"};
+const LABEL={weigh:"Weight",protein:"Protein",walks:"Walks",behind:"This week",trend:"Trend",stall:"Lifts",food:"Food"};
 function nudgeHTML(n,inSheet){const dots=n.dots?`<div class="dots" aria-label="Last ${n.dots.length} days">${n.dots.map(v=>`<i style="--v:${v}"></i>`).join("")}<span>last ${n.dots.length} days</span></div>`:"";
   return `<div class="nudge k-${n.k}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n.k]}</svg></div>
    <div class="sp"><div class="tag">${LABEL[n.k]}${n.big?`<span class="big">${esc(n.big)}</span>`:""}</div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${dots}
