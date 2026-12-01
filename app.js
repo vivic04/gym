@@ -92,14 +92,19 @@ const RUN_PLAN=[
  {t:"9.5 km easy",d:"Easy pace.",goal:"10K",km:9.5},
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
 const BRO={
-  B_CB:{name:"Chest & Bi",bro:1,ex:[["smith_press","Smith chest press",145,3,6,10],["chest_machine","Chest press machine",85,3,6,10],["ohp_machine","Shoulder press machine",80,2,6,10],["curl_machine","Bicep curl machine",100,3,6,10],["conc_curl","Concentration curl (each arm)",52.5,2,6,10],["pec_fly","Pec fly",140,3,8,12]]},
-  B_BT:{name:"Back & Tri",bro:1,ex:[["mts_row","MTS row",100,3,6,10],["pulldown","MTS pulldown",110,3,6,10],["seated_row","Seated row (upper)",90,3,8,12],["back_ext","Back extension",140,3,8,12],["pushdown_back","Tricep pushdown (behind back)",50,3,8,12]]},
-  B_LEG:{name:"Legs",bro:1,ex:[["leg_ext","Leg extension",190,3,8,12],["leg_curl","Leg curl",95,3,6,10],["leg_press","Leg press",220,3,8,12],["abductor","Abductor",130,3,10,15],["adductor","Adductor",90,3,8,12],["calf","Calf raise",200,3,10,15]]},
-  B_SA:{name:"Shoulders & Arms",bro:1,ex:[["db_ohp","DB shoulder press",60,3,6,10],["bench_curl","Bicep bench curl",35,3,6,10],["conc_curl","Concentration curl (each arm)",35,2,6,10],["pushdown","Tricep pushdown",120,3,6,10],["lateral","Lateral raise machine",75,3,8,12],["preacher","Preacher curl (each arm)",50,2,6,10],["dips","Tricep dips machine",195,2,8,12]]}};
+  B_CB:{name:"Chest & Bi",bro:1,ex:[["smith_press","Smith chest press",145,2,6,10],["chest_machine","Chest press machine",85,2,6,10],["ohp_machine","Shoulder press machine",80,2,6,10],["curl_machine","Bicep curl machine",100,2,6,10],["conc_curl","Concentration curl (each arm)",52.5,2,6,10],["pec_fly","Pec fly",140,2,8,12]]},
+  B_BT:{name:"Back & Tri",bro:1,ex:[["mts_row","MTS row",100,2,6,10],["pulldown","MTS pulldown",110,2,6,10],["seated_row","Seated row (upper)",90,2,8,12],["back_ext","Back extension",140,2,8,12],["pushdown_back","Tricep pushdown (behind back)",50,2,8,12]]},
+  B_LEG:{name:"Legs",bro:1,ex:[["leg_ext","Leg extension",190,2,8,12],["leg_curl","Leg curl",95,2,6,10],["leg_press","Leg press",220,2,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,8,12],["calf","Calf raise",200,2,10,15]]},
+  B_SA:{name:"Shoulders & Arms",bro:1,ex:[["db_ohp","DB shoulder press",60,2,6,10],["bench_curl","Bicep bench curl",35,2,6,10],["conc_curl","Concentration curl (each arm)",35,2,6,10],["pushdown","Tricep pushdown",120,2,6,10],["lateral","Lateral raise machine",75,2,8,12],["preacher","Preacher curl (each arm)",50,2,6,10],["dips","Tricep dips machine",195,2,8,12]]}};
 const preStart=(d=AD())=>!!(P().start&&d<P().start);
+// On-ramp: the first two weeks of a new plan use one less set on 3-set lifts (going from ~3 to ~10 weekly sets per muscle in one jump is a lot)
+const rampEnd=()=>{const st=P().start; if(!st) return null; const d=new Date(st+"T12:00"); d.setDate(d.getDate()+14); return iso(d)};
+const inRamp=(d=AD())=>!!(P().start&&d>=P().start&&d<rampEnd());
+const rampSets=n=>inRamp()&&n>=3?n-1:n;
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
   // Vihaan keeps his bro split this week; the new plan starts Monday Dec 7 (a rest day)
   if(d.profile&&d.profile.id==="vihaan"&&!pl.broV){ Object.assign(pl.sessions,JSON.parse(JSON.stringify(BRO))); if(!pl.start) pl.start="2026-12-07"; pl.broV=1 }
+  if(d.profile&&d.profile.id==="vihaan"&&!pl.bro2V){ for(const k in pl.sessions) if(pl.sessions[k].bro) pl.sessions[k].ex.forEach(e=>e[3]=2); pl.bro2V=1 }
   if(d.profile&&d.profile.id==="vihaan"&&!pl.preDaysV){ pl.preDays={"2026-11-30":"B_LEG","2026-12-01":"B_SA","2026-12-02":"B_CB","2026-12-03":"B_BT"}; pl.preDaysV=1 }
   if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
     const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
@@ -314,7 +319,7 @@ function renderToday(animate){
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
-  box.innerHTML=S.ex.map(ex=>{const [id,name,,nsets,lo,hi]=ex; const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
+  box.innerHTML=(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex=>{let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
