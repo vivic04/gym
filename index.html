@@ -37,7 +37,15 @@ h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:24px;margin:0 0 10px}h3
 .row{display:flex;align-items:center;gap:10px}.sp{flex:1}
 button{font:inherit;border:0;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;background:var(--steel2);color:var(--ink);font-weight:600}
 button.primary{background:var(--red);color:#fff}button.ghost{background:transparent;border:1px solid var(--line)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+button:focus-visible,.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.fgrid label,.fcol{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;color:var(--mute)}
+.fgrid input,.fcol input{width:100%;min-width:0;box-sizing:border-box}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:42px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.unit{position:relative}.unit span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none;font-size:14px}
+.fbtn{width:100%;margin-top:12px}
+.frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}
+input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:15px}
