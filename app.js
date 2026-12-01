@@ -307,7 +307,7 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
     s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
 
 /* ---------- today ---------- */
-function curSession(){const D=day(), pre=preStart(); const sched=pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
+function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
 /* ---------- extra activity (sports etc.) → feeds meal targets and recovery ---------- */
@@ -326,17 +326,37 @@ function renderExtra(){const el=$("#extra"); if(!el) return; const D=day(), xs=D
    <div class="row" style="margin-top:10px;gap:8px"><label class="mute small">Minutes</label><input id="act-min" type="number" inputmode="numeric" value="${f.min}" style="width:80px">
     ${INTS.map(i=>`<button class="chip${f.int===i[0]?" on":""}" data-act-int="${i[0]}">${i[1]}</button>`).join("")}</div>
    <div class="row" style="margin-top:10px"><span class="mute small">About <b>${actKcal(f.type,f.min,f.int)} kcal</b> extra today</span><span class="sp"></span><button id="act-save" style="min-height:38px;padding:0 16px">Save</button></div>`}
+/* ---------- vacation: plan pauses, quick anywhere workouts, rest-day meal targets ---------- */
+const vac=()=>P().vacation||null;
+const inVac=(d=AD())=>{const v=vac(); return !!(v&&v.from&&v.to&&d>=v.from&&d<=v.to)};
+const VAC=[
+  {t:"10-min full body",n:"Go round 3 times, 30 s rest between rounds. Hotel room friendly.",items:["Push-ups 8–15 (knees are fine)","Bodyweight squats 15–20","Reverse lunges 10 each leg","Plank 30–45 s"]},
+  {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
+  {t:"10-min upper & core",n:"3 rounds. Use a backpack or a towel around a door handle for rows.",items:["Pike push-ups 6–10","Backpack or towel rows 12","Chair or bench dips 10","Dead bugs 10 each side"]},
+  {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","10 min of the rest-day stretches"]}];
+function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), w=VAC[((n%VAC.length)+VAC.length)%VAC.length];
+  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
+   <h2 style="margin-bottom:4px">${esc(w.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(w.n)}</p>
+   <ul style="margin:0 0 12px;padding-left:18px">${w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join("")}</ul>
+   <div class="row" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}">${esc(x.t)}</button>`).join("")}</div>
+   <button id="vac-done" style="width:100%;margin-top:12px" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
+   <p class="mute small" style="margin:10px 0 0">Did something bigger, like a hike or a swim? Log it under Extra activity and today's meals go up to match.</p>`}
+function renderVacSettings(){const el=$("#vac-body"); if(!el||!me) return; const v=vac(), t=today(), on=inVac(t)||(v&&v.from>t);
+  el.innerHTML=`<div class="row" style="gap:8px;flex-wrap:wrap"><label class="mute small">From <input type="date" id="vac-from" value="${v?v.from:t}"></label><label class="mute small">To <input type="date" id="vac-to" value="${v?v.to:""}"></label></div>
+   <div class="row" style="gap:8px;margin-top:10px"><button id="vac-save" style="flex:1">${on?"Update dates":"Start vacation"}</button>${v?`<button class="ghost" id="vac-end" style="flex:1">${inVac(t)?"End vacation now":"Cancel"}</button>`:""}</div>
+   ${v&&on?`<p class="mute small" style="margin:8px 0 0">${inVac(t)?"On vacation now":"Scheduled"}: ${v.from} to ${v.to}</p>`:""}`}
 function renderToday(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
-  $("#today-title").textContent=cur?P().sessions[cur].name:pre&&!D.session&&!P().preDays?"Pick today's session":"Rest day";
+  $("#today-title").textContent=cur?P().sessions[cur].name:inVac()?"Vacation mode":pre&&!D.session&&!P().preDays?"Pick today's session":"Rest day";
   $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>!!s.bro===pre).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&(!pre||P().preDays)?" · today":""}</button>`;
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
   renderHero(animate); renderCoach(); renderRecovery(); renderMeals(); renderExtra();
   const box=$("#session");
   if(!cur&&pre&&!D.session&&!P().preDays){box.innerHTML=`<div class="card"><h3>What are you training today?</h3><p class="mute small" style="margin:6px 0 0">This week you're on your current split. Tap the session you're doing above. Your new plan starts Monday ${new Date(P().start+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} with a rest day.</p></div>`;return}
+  if(!cur&&inVac()){renderVacation(box,D);return}
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run") return renderRun(box,D);
@@ -439,7 +459,7 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   }
   // sessions behind this week (Mon start)
   const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
-  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
+  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)||inVac(k)) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
   if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
   // bodyweight trend (Vihaan's lean bulk)
   if(isV){const a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
@@ -528,7 +548,7 @@ document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
   if(b.dataset.v2){$(`nav button[data-v="${b.dataset.v2}"]`).click(); return}
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
-    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings") renderHealthGuide(); if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
+    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings"){renderHealthGuide(); renderVacSettings()} if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
   if(b.dataset.day){const n=+b.dataset.day; const cur=T(AD())+n*864e5; if(cur>T(today())||cur<T(today())-14*864e5) return; viewDay=iso(new Date(cur)); if(viewDay===today()) viewDay=null; pick=null; renderToday(); return}
   if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
@@ -551,6 +571,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
   if(b.id==="app-update"){b.textContent="Updating…"; (async()=>{try{await sync(false)}catch(e){} try{for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for(const k of await caches.keys()) await caches.delete(k)}catch(e){} location.replace(location.pathname+"?v="+Date.now())})(); return}
   if(b.dataset&&b.dataset.var){const D=day(); const has=Object.values(D.sets||{}).length; (D.var=D.var||{})[b.dataset.var]=b.dataset.varid; (db.varPref=db.varPref||{})[b.dataset.var]=b.dataset.varid; touch(AD()); persist(); renderToday(); return}
+  if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
+  if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
+  if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.vacalt!=null){const w=VAC[+b.dataset.vacalt], box=$("#session"); box.querySelector("h2").textContent=w.t; box.querySelector("p.mute").textContent=w.n; box.querySelector("ul").innerHTML=w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join(""); return}
   if(b.id==="act-add"){actForm={type:"Basketball",min:60,int:"moderate"}; renderExtra(); return}
   if(b.id==="act-cancel"){actForm=null; renderExtra(); return}
   if(b.dataset&&b.dataset.actType){actForm.type=b.dataset.actType; renderExtra(); return}
@@ -619,7 +643,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
   const extra={}; for(const i of [0,1,2]){const ds=daysAgo(i),xs=(db.days[ds]&&db.days[ds].extra)||[]; if(xs.length) extra[ds]={kcal:xs.reduce((a,x)=>a+x.kcal,0),label:xs.map(x=>`${x.label||x.type} ${x.min} min`).join(" + ")}}
-  return {person:me.id,date:today(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
+  return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
