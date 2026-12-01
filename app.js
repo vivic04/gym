@@ -219,7 +219,7 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   const win=[2,3].map(daysAgo).filter(d=>db.days[d]||mealTot(d)); const pro=win.filter(proteinHit).length;
   if(yp!=null||win.length){const v=Math.round((yp!=null&&win.length?Math.min(1,yp/ytp)*0.6+(pro/win.length)*0.4:yp!=null?Math.min(1,yp/ytp):pro/win.length)*100); // days with nothing logged don't count against you
     F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday"}${win.length?` · hit ${pro} of the ${win.length} days before`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you ate yesterday."})}
-  let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(d&&d.done) streak++; else break}
+  const trained=d=>d&&(d.done||(d.extra||[]).some(x=>x.int==="hard"&&x.min>=30)); let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(trained(d)) streak++; else break}
   const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:streak<=3?100:streak===4?75:streak===5?55:40,d:streak?`${streak} training day${streak>1?"s":""} in a row`:"Rested yesterday",tip:"Five or more days in a row without rest stacks fatigue. Take your rest day."})}
   const mob=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
   if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"One stretch session a week plus walks after meals keeps you loose and fresh."})}
@@ -300,6 +300,22 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
 function curSession(){const D=day(), pre=preStart(); const sched=pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
+/* ---------- extra activity (sports etc.) → feeds meal targets and recovery ---------- */
+const ACTS=[["Basketball","🏀",8],["Soccer","⚽",8],["Badminton","🏸",5.5],["Tennis","🎾",7],["Cycling","🚴",7],["Swimming","🏊",7],["Hike","🥾",6],["Long walk","🚶",3.5],["Other","✨",5]];
+const INTS=[["easy","Easy",.7],["moderate","Moderate",1],["hard","Hard",1.3]];
+function bwNow(){const b=sortedDays().filter(d=>db.days[d].bw); return b.length?db.days[b[b.length-1]].bw:(me.avatar==="f"?50:65)}
+// calories above resting: (MET × intensity − 1) × kg × hours
+const actKcal=(type,min,int)=>{const m=(ACTS.find(a=>a[0]===type)||ACTS[ACTS.length-1])[2], f=(INTS.find(i=>i[0]===int)||INTS[1])[2]; return Math.max(0,Math.round(((m*f-1)*bwNow()*min/60)/10)*10)};
+let actForm=null; document.addEventListener("input",e=>{if(actForm&&e.target.id==="act-min"){actForm.min=+e.target.value||0; const k=document.querySelector("#extra b"); const t=[...document.querySelectorAll("#extra .mute b")].pop(); if(t) t.textContent=actKcal(actForm.type,actForm.min,actForm.int)+" kcal"} if(actForm&&e.target.id==="act-label") actForm.label=e.target.value});
+function renderExtra(){const el=$("#extra"); if(!el) return; const D=day(), xs=D.extra||[];
+  const list=xs.map((x,i)=>`<div class="row" style="margin-top:6px"><span>${(ACTS.find(a=>a[0]===x.type)||ACTS[8])[1]} <b>${esc(x.label||x.type)}</b> · ${x.min} min · ${x.int}</span><span class="sp"></span><span class="mute small">+${x.kcal} kcal</span><button class="ghost" data-act-del="${i}" style="min-height:30px;padding:0 10px;margin-left:6px" aria-label="Remove">✕</button></div>`).join("");
+  if(!actForm){el.innerHTML=`<div class="row"><h3>Extra activity</h3><span class="sp"></span><button class="ghost" id="act-add" style="min-height:34px;padding:0 12px">+ Log</button></div>${list||`<p class="mute small" style="margin:6px 0 0">Played a sport or went for a hike? Log it and today's meal targets go up to match.</p>`}`;return}
+  const f=actForm; el.innerHTML=`<div class="row"><h3>Log an activity</h3><span class="sp"></span><button class="ghost" id="act-cancel" style="min-height:34px;padding:0 12px">Cancel</button></div>
+   <div class="chips" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${ACTS.map(a=>`<button class="chip${f.type===a[0]?" on":""}" data-act-type="${a[0]}">${a[1]} ${a[0]}</button>`).join("")}</div>
+   ${f.type==="Other"?`<input id="act-label" placeholder="What did you do?" value="${esc(f.label||"")}" style="margin-top:8px;width:100%">`:""}
+   <div class="row" style="margin-top:10px;gap:8px"><label class="mute small">Minutes</label><input id="act-min" type="number" inputmode="numeric" value="${f.min}" style="width:80px">
+    ${INTS.map(i=>`<button class="chip${f.int===i[0]?" on":""}" data-act-int="${i[0]}">${i[1]}</button>`).join("")}</div>
+   <div class="row" style="margin-top:10px"><span class="mute small">About <b>${actKcal(f.type,f.min,f.int)} kcal</b> extra today</span><span class="sp"></span><button id="act-save" style="min-height:38px;padding:0 16px">Save</button></div>`}
 function renderToday(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
@@ -308,7 +324,7 @@ function renderToday(animate){
   $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>!!s.bro===pre).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&(!pre||P().preDays)?" · today":""}</button>`;
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
-  renderHero(animate); renderCoach(); renderRecovery(); renderMeals();
+  renderHero(animate); renderCoach(); renderRecovery(); renderMeals(); renderExtra();
   const box=$("#session");
   if(!cur&&pre&&!D.session&&!P().preDays){box.innerHTML=`<div class="card"><h3>What are you training today?</h3><p class="mute small" style="margin:6px 0 0">This week you're on your current split. Tap the session you're doing above. Your new plan starts Monday ${new Date(P().start+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} with a rest day.</p></div>`;return}
   if(!cur){renderStretch(box,D);return}
@@ -518,6 +534,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
   if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
   if(b.id==="app-update"){b.textContent="Updating…"; (async()=>{try{await sync(false)}catch(e){} try{for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for(const k of await caches.keys()) await caches.delete(k)}catch(e){} location.replace(location.pathname+"?v="+Date.now())})(); return}
+  if(b.id==="act-add"){actForm={type:"Basketball",min:60,int:"moderate"}; renderExtra(); return}
+  if(b.id==="act-cancel"){actForm=null; renderExtra(); return}
+  if(b.dataset&&b.dataset.actType){actForm.type=b.dataset.actType; renderExtra(); return}
+  if(b.dataset&&b.dataset.actInt){actForm.int=b.dataset.actInt; renderExtra(); return}
+  if(b.id==="act-save"){const f=actForm; const min=Math.round(+($("#act-min").value||0)); if(!(min>0&&min<=600)){toast("Enter the minutes");return}
+    const label=f.type==="Other"?(($("#act-label")||{}).value||"").trim()||"Activity":f.type; const D=day(); (D.extra=D.extra||[]).push({type:f.type,label,min,int:f.int,kcal:actKcal(f.type,min,f.int)});
+    touch(AD()); persist(); actForm=null; renderExtra(); renderRecovery(); toast(`Logged ${label}. Meal targets will update`); return}
+  if(b.dataset&&b.dataset.actDel!=null){const D=day(); (D.extra||[]).splice(+b.dataset.actDel,1); touch(AD()); persist(); renderExtra(); renderRecovery(); return}
   if(b.id==="tok-copy"){if(!cfg.token){toast("Save your token first");return} navigator.clipboard.writeText(cfg.token).then(()=>toast("Copied. In the cookbook, open Settings and tap Paste"),()=>toast("Couldn't copy"));return}
   if(b.id==="logout"){clearTimeout(syncT); const go=()=>{LS.set("gym.who",null); me=null; db=null; showLogin()}; if(cfg.token){b.textContent="Saving…"; sync(false).finally(()=>{b.textContent="Switch profile"; go()})} else go(); return}
   if(b.id==="copy"){navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast("Copied"),()=>toast("Couldn't copy")); return}
@@ -577,7 +601,8 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
-  return {person:me.id,date:today(),tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
+  const extra={}; for(const i of [0,1,2]){const ds=daysAgo(i),xs=(db.days[ds]&&db.days[ds].extra)||[]; if(xs.length) extra[ds]={kcal:xs.reduce((a,x)=>a+x.kcal,0),label:xs.map(x=>`${x.label||x.type} ${x.min} min`).join(" + ")}}
+  return {person:me.id,date:today(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
