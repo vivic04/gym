@@ -200,9 +200,12 @@ function strengthClass(){
 }
 
 /* ---------- rest timer between sets ---------- */
-const BIG=new Set(["smith_press","chest_machine","mts_row","seated_row","pulldown","pulldown_b","leg_press","smith_squat","rdl","hip_thrust","db_ohp","ohp_machine","cable_row","assist_pullup"]);
+// Rest between sets: 2:00 for big compounds, 1:45 for mid-size machine work, 1:30 for small isolation
+const BIG=new Set(["smith_press","chest_machine","mts_row","mts_pull","seated_row","pulldown","pulldown_b","leg_press","smith_squat","rdl","hip_thrust","db_ohp","ohp_machine","cable_row","assist_pullup","bulgarian","pull_through"]);
+const MID=new Set(["leg_curl","leg_ext","pec_fly","back_ext","dips","tricep_machine","overhead_ext","adductor","abductor","rev_pec","face_pull"]);
+const restSecs=id=>BIG.has(id)?120:MID.has(id)?105:90;
 let rtEnd=0, rtH=null;
-function startRest(id){const secs=BIG.has(id)?120:75; rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
+function startRest(id){const secs=restSecs(id); rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
 function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); const el=$("#resttimer"); if(!el) return;
   el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
   if(left<=0){clearInterval(rtH); el.classList.add("go"); el.querySelector("span").textContent="Go! Next set"; try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} setTimeout(()=>{el.hidden=true; el.classList.remove("go"); el.querySelector("span").textContent="Rest"},4000)}}
