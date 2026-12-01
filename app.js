@@ -159,7 +159,7 @@ function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); con
    <div class="chips" style="margin-top:6px">${["easy","good","hard"].map(f=>`<button class="chip${r.feel===f?" on":""}" data-feel="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
    <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next Saturday instead of moving on.</p>
    ${D.done&&D.run?`<div class="done-banner"><button class="ghost" id="reopen" style="min-height:32px;float:right;font-size:13px">Edit</button>Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
-function finishRun(){const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
+function finishRun(){stopRest(); const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
   if(!feel){toast("Pick how it felt first");return} const before=growth();
   D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(AD())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(AD()); persist();
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
@@ -212,6 +212,9 @@ const BIG=new Set(["smith_press","chest_machine","mts_row","mts_pull","seated_ro
 const MID=new Set(["leg_curl","leg_ext","pec_fly","back_ext","dips","tricep_machine","overhead_ext","adductor","abductor","rev_pec","face_pull"]);
 const restSecs=id=>BIG.has(id)?120:MID.has(id)?105:90;
 let rtEnd=0, rtH=null;
+function stopRest(){clearInterval(rtH); rtH=null; const el=$("#resttimer"); if(el){el.hidden=true; el.classList.remove("go")}}
+// true when every set of today's session is ticked (no rest needed after the very last set)
+function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return P().sessions[c].ex.every(ex0=>{const ex=asVariant(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
 function startRest(id){const secs=restSecs(id); rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
 function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); const el=$("#resttimer"); if(!el) return;
   el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
@@ -378,7 +381,7 @@ function renderToday(animate){
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
   if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)}
 let heroT=null;
-function finish(){const D=day(); const cur=curSession().c; const before=growth();
+function finish(){stopRest(); const D=day(); const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true;
   { let ch=false; for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
@@ -553,10 +556,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
-    if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay) startRest(id); return}
+    if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(AD()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.dataset.how){const el=document.querySelector(`.howto[data-howto="${CSS.escape(b.dataset.how)}"]`); if(el){el.hidden=!el.hidden; b.classList.toggle("on",!el.hidden)} return}
-  if(b.id==="rt-skip"){clearInterval(rtH); $("#resttimer").hidden=true; return}
+  if(b.id==="rt-skip"){stopRest(); return}
   if(b.id==="rt-add"){rtEnd+=30000; tickRest(); return}
   if(b.id==="reopen"){const D=day(); D.done=false; touch(AD()); persist(); renderToday(); toast("Session reopened"); return}
   if(b.id==="finish") return finish();
