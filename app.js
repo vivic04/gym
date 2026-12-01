@@ -621,10 +621,33 @@ async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(
 let syncT=null,syncing=false;
 function scheduleSync(){clearTimeout(syncT); syncT=setTimeout(()=>sync(false),4000)}
 function setPill(state,msg){const p=$("#sync-pill"); p.innerHTML=`<span class="dot ${state}"></span>`; p.append(document.createTextNode(state==="ok"?"Synced":state==="bad"?"Not synced":"On phone")); $("#sync-detail").textContent=msg||""}
+/* ---------- yearly archive: the live file on GitHub keeps this year + the last 120 days; older years live in logs/<id>-<year>.json.
+   The phone keeps everything, so history, PRs and the strength class are unaffected. ---------- */
+const liveFrom=()=>{const y=today().slice(0,4)+"-01-01", c=daysAgo(120); return y<c?y:c};
+const sig=o=>{const t=JSON.stringify(o); let h=0; for(let i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))|0; return t.length+":"+h};
+let archPulled={};
+async function pullArchives(){ if(archPulled[me.id]) return; const r=await fetch(api("logs"),{headers:HDR(),cache:"no-store"}); if(!r.ok) return;
+  const files=(await r.json()).filter(f=>new RegExp(`^${me.id}-\\d{4}\\.json$`).test(f.name)); let changed=false;
+  for(const f of files){ const key=`gym.archsha.${me.id}.${f.name}`; if(LS.get(key,"")===f.sha) continue;
+    const g=await fetch(api(`logs/${f.name}`),{headers:HDR(),cache:"no-store"}); if(!g.ok) continue; const j=await g.json(); const a=JSON.parse(b64d(j.content));
+    for(const [d,v] of Object.entries(a.days||{})) if(!db.days[d]||(v.t||0)>(db.days[d].t||0)){db.days[d]=v; changed=true}
+    LS.set(key,f.sha) }
+  archPulled[me.id]=true; if(changed){LS.set("gym.v2."+me.id,db)} }
+async function pushArchives(){ const cut=liveFrom(), byYear={};
+  for(const [d,v] of Object.entries(db.days)) if(d<cut) (byYear[d.slice(0,4)]=byYear[d.slice(0,4)]||{})[d]=v;
+  for(const [y,days] of Object.entries(byYear)){ const key=`gym.archsig.${me.id}.${y}`, sg=sig(days); if(LS.get(key,"")===sg) continue;
+    const path=`logs/${me.id}-${y}.json`; const g=await fetch(api(path),{headers:HDR(),cache:"no-store"}); let sha, have={};
+    if(g.ok){const j=await g.json(); sha=j.sha; have=JSON.parse(b64d(j.content)).days||{}} else if(g.status!==404) throw new Error(`Archive read failed (${g.status})`);
+    const merged={...have}; for(const [d,v] of Object.entries(days)) if(!merged[d]||(v.t||0)>=(merged[d].t||0)) merged[d]=v;
+    const body=JSON.stringify({person:me.id,year:+y,days:merged,updated:new Date().toISOString()},null,1);
+    const p=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: archive ${y}`,content:b64e(body),sha})});
+    if(!p.ok) throw new Error(`Archive save failed (${p.status})`); LS.set(key,sig(merged)===sg?sg:sig(days)) } }
 async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token to back up your log and share it with Claude."); return} if(syncing) return; syncing=true;
   try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(data);
-    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); LS.set("gym.v2."+me.id,db);
-    const body=JSON.stringify({...db,units:{bodyweight:"kg",lifts:"lb"},updated:new Date().toISOString()},null,1);
+    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); await pullArchives(); LS.set("gym.v2."+me.id,db);
+    await pushArchives(); // old years are safely saved before the live file drops them
+    const cut=liveFrom(), live={}; for(const [d,v] of Object.entries(db.days)) if(d>=cut) live[d]=v;
+    const body=JSON.stringify({...db,days:live,units:{bodyweight:"kg",lifts:"lb"},archive:"older years in logs/"+me.id+"-YYYY.json",updated:new Date().toISOString()},null,1);
     if(!data||JSON.stringify({...data,updated:0})!==JSON.stringify({...JSON.parse(body),updated:0})){
       const p=await fetch(api(`logs/${me.id}.json`),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: log ${today()}`,content:b64e(body),sha:sha||undefined})});
       if(!p.ok) throw new Error(p.status===409?"Conflict, try again":`Save failed (${p.status})`)}
