@@ -214,13 +214,14 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"Aim for 7–9 hours. Same bedtime every night, screens off 30 minutes before."})}
   const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"A resting heart rate well above your normal means you're under-recovered or getting sick. Go lighter."})}
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
-  const win=[1,2,3].map(daysAgo).filter(d=>db.days[d]||mealTot(d)); const pro=win.filter(proteinHit).length;
-  const mt=mealTot(today()), pp=mt?mt.p:null, tp=protT(today()), eaten=mt&&mt.custom;
-  if(win.length||pp!=null){const v=Math.round((win.length&&pp!=null?(pro/win.length)*0.6+Math.min(1,pp/tp)*0.4:win.length?pro/win.length:Math.min(1,pp/tp))*100); // days with nothing logged don't count against you
-    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${win.length?`Protein hit ${pro} of last ${win.length} days`:"No protein logged yet"}${pp!=null?` · ${Math.round(pp)} g ${eaten?"logged":"planned"} today`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you eat."})}
+  // Recovery is about what's already happened: yesterday's food, not today's half-logged day
+  const y=daysAgo(1), ym=mealTot(y), yp=ym&&ym.p>0?ym.p:null, ytp=protT(y);
+  const win=[2,3].map(daysAgo).filter(d=>db.days[d]||mealTot(d)); const pro=win.filter(proteinHit).length;
+  if(yp!=null||win.length){const v=Math.round((yp!=null&&win.length?Math.min(1,yp/ytp)*0.6+(pro/win.length)*0.4:yp!=null?Math.min(1,yp/ytp):pro/win.length)*100); // days with nothing logged don't count against you
+    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday"}${win.length?` · hit ${pro} of the ${win.length} days before`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you ate yesterday."})}
   let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(d&&d.done) streak++; else break}
   const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:streak<=3?100:streak===4?75:streak===5?55:40,d:streak?`${streak} training day${streak>1?"s":""} in a row`:"Rested yesterday",tip:"Five or more days in a row without rest stacks fatigue. Take your rest day."})}
-  const mob=[0,1,2,3,4,5,6].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
+  const mob=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
   if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"One stretch session a week plus walks after meals keeps you loose and fresh."})}
   return F}
 function readiness(){const F=factors(); const tw=F.reduce((a,f)=>a+f.w,0); if(!tw) return null; const v=Math.round(F.reduce((a,f)=>a+f.v*f.w,0)/tw);
@@ -575,7 +576,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
-  return {person:me.id,date:today(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
+  return {person:me.id,date:today(),tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
