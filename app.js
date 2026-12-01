@@ -89,7 +89,20 @@ const preStart=(d=AD())=>!!(P().start&&d<P().start);
 // On-ramp: the first two weeks of a new plan use one less set on 3-set lifts (going from ~3 to ~10 weekly sets per muscle in one jump is a lot)
 const rampEnd=()=>{const st=P().start; if(!st) return null; const d=new Date(st+"T12:00"); d.setDate(d.getDate()+14); return iso(d)};
 const inRamp=(d=AD())=>!!(P().start&&d>=P().start&&d<rampEnd());
-const rampSets=n=>inRamp()&&n>=3?n-1:n;
+const rampSets0=n=>inRamp()&&n>=3?n-1:n;
+/* ---------- cycle: lighter training on period days ----------
+   P().cycle = {starts:["YYYY-MM-DD",...], len:28, per:5}. Days 1-2 of a period: "light" (about 10% lighter, one less set on 3-set lifts, longer rest).
+   The rest of the period and the 3 days before the next one: "easy" (about 5% lighter, no weight increases). She can override any day. */
+const cyc=()=>P().cycle||null;
+const dDiff=(a,b)=>Math.round((T(a)-T(b))/864e5);
+function cycLen(){const c=cyc(); if(!c) return 28; const st=[...(c.starts||[])].sort(); const gaps=st.slice(1).map((d,i)=>dDiff(d,st[i])).filter(g=>g>=21&&g<=40).slice(-4);
+  return gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):(c.len||28)}
+function cycInfo(d=AD()){const c=cyc(); if(!c||!(c.starts||[]).length) return null; const last=[...c.starts].sort().filter(x=>x<=d).pop(); if(!last) return null;
+  const day=dDiff(d,last)+1, len=cycLen(), per=c.per||5; if(day>len+10) return {day,len,per,last,late:true,phase:"none"};
+  const next=iso(new Date(T(last)+len*864e5)); const phase=day<=per?"period":day>len-3?"pre":"none"; return {day,len,per,last,next,phase}}
+function cycMode(d=AD()){if(me&&me.avatar!=="f") return null; const D=db.days[d]; if(D&&D.cyc) return D.cyc==="normal"?null:D.cyc; const i=cycInfo(d); if(!i||i.late) return null;
+  return i.phase==="period"&&i.day<=2?"light":i.phase!=="none"?"easy":null}
+const rampSets=n=>{let k=rampSets0(n); if(cycMode()==="light"&&k>=3) k--; return k};
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
   // Vihaan keeps his bro split this week; the new plan starts Monday Dec 7 (a rest day)
   if(d.profile&&d.profile.id==="vihaan"&&!pl.broV){ Object.assign(pl.sessions,JSON.parse(JSON.stringify(BRO))); if(!pl.start) pl.start="2026-12-07"; pl.broV=1 }
@@ -134,7 +147,8 @@ function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return nameOf(VAR_OF[id][
 const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&s.r>0)})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
-function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSets(nsets0); const h=history(id,date); const last=h[h.length-1];
+function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSets(nsets0); const h=history(id,date).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)); const last=h[h.length-1];
+  const cm=cycMode(date||AD()); if(cm){const base=last?Math.max(...last.sets.map(s=>s.w)):start; if(base>0){const f=cm==="light"?.9:.95; return {w:Math.max(2.5,Math.round(base*f/2.5)*2.5),kind:"cycle",base,last}}}
   if(!last) return {w:start,kind:start?"start":"new"};
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
   // Light dumbbells jump 5 lb at a time (a 50–100% jump at 5–10 lb), so earn it with 3 extra reps first
@@ -215,7 +229,7 @@ let rtEnd=0, rtH=null;
 function stopRest(){clearInterval(rtH); rtH=null; const el=$("#resttimer"); if(el){el.hidden=true; el.classList.remove("go")}}
 // true when every set of today's session is ticked (no rest needed after the very last set)
 function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return P().sessions[c].ex.every(ex0=>{const ex=asVariant(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
-function startRest(id){const secs=restSecs(id); rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
+function startRest(id){const secs=restSecs(id)+(cycMode()==="light"?15:0); rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
 function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); const el=$("#resttimer"); if(!el) return;
   el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
   if(left<=0){clearInterval(rtH); el.classList.add("go"); el.querySelector("span").textContent="Go! Next set"; try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){} setTimeout(()=>{el.hidden=true; el.classList.remove("go"); el.querySelector("span").textContent="Rest"},4000)}}
@@ -344,6 +358,21 @@ function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5)
    <div class="row" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}">${esc(x.t)}</button>`).join("")}</div>
    <button id="vac-done" style="width:100%;margin-top:12px" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
    <p class="mute small" style="margin:10px 0 0">Did something bigger, like a hike or a swim? Log it under Extra activity and today's meals go up to match.</p>`}
+function cycBanner(){if(!me||me.avatar!=="f") return ""; const i=cycInfo(), D=day(), m=cycMode(); if(!i||i.late) return "";
+  if(!m&&!(D.cyc==="normal")) return "";
+  const txt=m==="light"?"Period day "+i.day+": about 10% lighter, one less set on the big lifts, and a bit more rest. Stop 2–3 reps short of failure."
+    :m==="easy"?(i.phase==="period"?"Period day "+i.day:"Period due in a few days")+": about 5% lighter and no weight increases today. Go by feel."
+    :"Training normally today.";
+  return `<div class="card" style="margin:0 0 10px;padding:12px 14px"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">🌙 ${txt}</b></div>
+   <div class="row" style="gap:6px;margin-top:8px">${[["light","Lighter"],["easy","A bit easier"],["normal","Normal"]].map(([k,l])=>`<button class="chip${(m||"normal")===k?" on":""}" data-cyc="${k}" style="min-height:30px;padding:0 12px">${l}</button>`).join("")}</div></div>`}
+function renderCycSettings(){const card=$("#cyc-card"); if(!card||!me) return; card.hidden=me.avatar!=="f"; if(card.hidden) return; const c=cyc()||{}, i=cycInfo(today()), t=today();
+  const st=[...(c.starts||[])].sort().reverse();
+  $("#cyc-body").innerHTML=`${i&&!i.late?`<p style="margin:0 0 8px"><b>Day ${i.day} of ~${i.len}.</b> ${i.phase==="period"?"On your period.":`Next period around ${new Date(i.next+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}.`}</p>`:i&&i.late?`<p style="margin:0 0 8px">Last period started ${i.last}. Tap below when the next one starts.</p>`:""}
+   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end"><button id="cyc-today" style="flex:1">Period started today</button><label class="mute small">Or pick a date <input type="date" id="cyc-date" max="${t}"></label><button class="ghost" id="cyc-add">Add</button></div>
+   <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><label class="mute small">Usual cycle <input type="number" id="cyc-len" min="21" max="40" value="${c.len||28}" style="width:64px"> days</label><label class="mute small">Period lasts <input type="number" id="cyc-per" min="2" max="9" value="${c.per||5}" style="width:56px"> days</label></div>
+   ${st.length?`<p class="mute small" style="margin:10px 0 4px">Logged starts</p>${st.slice(0,4).map(d=>`<span class="chip" style="min-height:30px;margin:0 6px 6px 0">${new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} <button class="ghost" data-cycdel="${d}" aria-label="Remove" style="min-height:24px;padding:0 6px;margin-left:4px">✕</button></span>`).join("")}`:""}`}
+document.addEventListener("change",e=>{if(e.target.id!=="cyc-len"&&e.target.id!=="cyc-per") return; const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
+  c.len=Math.min(40,Math.max(21,+$("#cyc-len").value||28)); c.per=Math.min(9,Math.max(2,+$("#cyc-per").value||5)); P().t=Date.now(); persist(); renderCycSettings(); renderToday()});
 function renderVacSettings(){const el=$("#vac-body"); if(!el||!me) return; const v=vac(), t=today(), on=inVac(t)||(v&&v.from>t);
   el.innerHTML=`<div class="row" style="gap:8px;flex-wrap:wrap"><label class="mute small">From <input type="date" id="vac-from" value="${v?v.from:t}"></label><label class="mute small">To <input type="date" id="vac-to" value="${v?v.to:""}"></label></div>
    <div class="row" style="gap:8px;margin-top:10px"><button id="vac-save" style="flex:1">${on?"Update dates":"Start vacation"}</button>${v?`<button class="ghost" id="vac-end" style="flex:1">${inVac(t)?"End vacation now":"Cancel"}</button>`:""}</div>
@@ -362,11 +391,12 @@ function renderToday(animate){
   if(!cur&&inVac()){renderVacation(box,D);return}
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
-  if(S.kind==="run") return renderRun(box,D);
-  box.innerHTML=(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=asVariant(ex0), base=ex0[0]; let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
+  if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
+  box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=asVariant(ex0), base=ex0[0]; let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.light?` · light dumbbell: hit ${sg.need} reps before going up`:""}</span>`;
+    else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${fmt(sg.w,sg.w%1?1:0)} instead of ${fmt(sg.base,sg.base%1?1:0)}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
     const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w??(sg.w??""); return `<span class="setn">${i+1}</span>
       <input type="number" inputmode="decimal" step="2.5" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
@@ -381,7 +411,7 @@ function renderToday(animate){
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
   if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)}
 let heroT=null;
-function finish(){stopRest(); const D=day(); const cur=curSession().c; const before=growth();
+function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true;
   { let ch=false; for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
@@ -578,7 +608,7 @@ document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
   if(b.dataset.v2){$(`nav button[data-v="${b.dataset.v2}"]`).click(); return}
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
-    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings"){renderHealthGuide(); renderVacSettings()} if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
+    if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings"){renderHealthGuide(); renderVacSettings(); renderCycSettings()} if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
   if(b.dataset.day){const n=+b.dataset.day; const cur=T(AD())+n*864e5; if(cur>T(today())||cur<T(today())-14*864e5) return; viewDay=iso(new Date(cur)); if(viewDay===today()) viewDay=null; pick=null; renderToday(); return}
   if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
@@ -601,7 +631,12 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
   if(b.id==="app-update"){b.textContent="Updating…"; (async()=>{try{await sync(false)}catch(e){} try{for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for(const k of await caches.keys()) await caches.delete(k)}catch(e){} location.replace(location.pathname+"?v="+Date.now())})(); return}
   if(b.dataset&&b.dataset.var){const D=day(); const has=Object.values(D.sets||{}).length; (D.var=D.var||{})[b.dataset.var]=b.dataset.varid; (db.varPref=db.varPref||{})[b.dataset.var]=b.dataset.varid; touch(AD()); persist(); renderToday(); return}
-  if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
+  if(b.dataset&&b.dataset.cyc){const D=day(); const m=cycMode(); D.cyc=b.dataset.cyc; touch(AD()); persist(); renderToday(); toast(b.dataset.cyc==="normal"?"Normal session":"Lighter session"); return}
+  if(b.id==="cyc-today"||b.id==="cyc-add"){const d=b.id==="cyc-today"?today():$("#cyc-date").value; if(!d){toast("Pick a date");return} const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
+    c.len=+$("#cyc-len").value||c.len; c.per=+$("#cyc-per").value||c.per; c.starts=[...(c.starts||[]).filter(x=>Math.abs(dDiff(x,d))>=10),d].sort(); // a start within 10 days replaces the old one (a correction)
+    P().t=Date.now(); persist(); renderCycSettings(); renderToday(); toast("Saved. Workouts adjust automatically"); return}
+  if(b.dataset&&b.dataset.cycdel){const c=cyc(); if(c){c.starts=c.starts.filter(x=>x!==b.dataset.cycdel); P().t=Date.now(); persist(); renderCycSettings(); renderToday()} return}
+  if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
   if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
   if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.vacalt!=null){const w=VAC[+b.dataset.vacalt], box=$("#session"); box.querySelector("h2").textContent=w.t; box.querySelector("p.mute").textContent=w.n; box.querySelector("ul").innerHTML=w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join(""); return}
@@ -647,15 +682,15 @@ async function getFile(pid){const r=await fetch(api(`logs/${pid}.json`),{headers
   const j=await r.json(); return {sha:j.sha,data:JSON.parse(b64d(j.content))}}
 let HEALTH={}, MEALS=null;
 async function getJSON(path){try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return null}}
-async function pullExtras(){ if(!cfg.token||!me) return;
+async function pullExtras(){ if(!cfg.token||!me) return; const pid=me.id; const gone=()=>!me||me.id!==pid;
   const ds=[0,1,2,3,4,5,6,7,8,9,10,11,12,13].map(daysAgo);
-  const got=await Promise.all(ds.map(d=>getJSON(`health/${me.id}/${d}.json`)));
+  const got=await Promise.all(ds.map(d=>getJSON(`health/${pid}/${d}.json`)));
   const num=v=>{const n=parseFloat(String(Array.isArray(v)?v[0]:v??"").replace(/,/g,"")); return isFinite(n)?n:null};
-  HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal"]){let n=num(h[k]); if(k==="sleep_h"&&n>24) n=n>1440?n/3600:n/60; if(n!=null&&n>0) o[k]=k==="sleep_h"?Math.round(n*10)/10:Math.round(n*10)/10} HEALTH[ds[i]]=o}}); LS.set("gym.health."+me.id,HEALTH);
+  if(gone()) return; HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal"]){let n=num(h[k]); if(k==="sleep_h"&&n>24) n=n>1440?n/3600:n/60; if(n!=null&&n>0) o[k]=k==="sleep_h"?Math.round(n*10)/10:Math.round(n*10)/10} HEALTH[ds[i]]=o}}); LS.set("gym.health."+pid,HEALTH);
   // weight from a smart scale fills in a missing weigh-in
   let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
   if(changed) persist();
-  MEALS=await getJSON(`meals/${me.id}.json`); LS.set("gym.meals."+me.id,MEALS); pushSignals();
+  const mj=await getJSON(`meals/${pid}.json`); if(gone()) return; MEALS=mj; LS.set("gym.meals."+pid,MEALS); pushSignals();
   if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
 function runMinutes(st){if(!st) return 30; const a=st.d.match(/About (\d+) min/)||st.t.match(/^(\d+) min/); if(a) return +a[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
