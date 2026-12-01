@@ -182,15 +182,16 @@ const BENCH_M={smith_press:1.0,chest_machine:1.0,mts_row:1.0,seated_row:1.0,cabl
   ohp_machine:.9/*est*/,smith_squat:1.5/*est*/,db_ohp:.4/*est*/,leg_curl:.75/*est*/,leg_ext:1.5/*est*/,hip_thrust:1.5/*est*/,rdl:.5/*est*/};
 const BENCH_F={chest_machine:.55,pulldown:.75,pulldown_b:.75,seated_row:.75,cable_row:.75,mts_row:.75,leg_press:1.75,
   smith_press:.7/*est*/,ohp_machine:.45/*est*/,smith_squat:1.0/*est*/,db_ohp:.25/*est*/,leg_curl:.5/*est*/,leg_ext:1.0/*est*/,hip_thrust:1.25/*est*/,rdl:.4/*est*/};
+const TWO_ARM=new Set(["pulldown","pulldown_b","mts_row","seated_row","cable_row","chest_machine","smith_press"]);
 const CLASSES=[[0,"Rookie"],[.6,"Novice"],[.85,"Intermediate"],[1.15,"Advanced"],[1.45,"Elite"],[1.8,"Legend"]];
 function strengthClass(){
   const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(me.id==="vihaan"?65:null);
   const ratios=[]; const seen=new Set();
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const BN=me.avatar==="f"?BENCH_F:BENCH_M; const id=e[0]; if(seen.has(id)||!BN[id]) continue; seen.add(id);
     const h=history(id); let est=null;
-    if(h.length) est=Math.max(...h.slice(-3).map(x=>best(x.sets)));
+    if(h.length) est=best(h[h.length-1].sets); // where you stand now: your latest logged session, so corrections and drops count right away
     else if(e[2]) est=e1rm(e[2],Math.round((e[4]+e[5])/2));
-    if(est&&/each arm/i.test(e[1])) est*=2; // per-arm machines: compare the total, like the two-arm standard
+    if(est&&/each arm/i.test(e[1])&&TWO_ARM.has(id)) est*=2; // one arm at a time on a machine whose standard is for both arms
     if(est&&bwKg) ratios.push(est/(bwKg*2.2046)/BN[id])}
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
   ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
@@ -348,10 +349,14 @@ function renderToday(animate){
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
-  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist()}
+  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)}
+let heroT=null;
 function finish(){const D=day(); const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
-  D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true; touch(AD()); persist();
+  D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true;
+  { let ch=false; for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
+    if(ch) P().t=Date.now(); }
+  touch(AD()); persist();
   const c0=strengthClass(); const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs; const c1=strengthClass();
   if(c1.i!=null&&c0.i!=null&&c1.i>c0.i){setTimeout(()=>toast(`Class up! You're now ${c1.name}`),300);return}
   toast(after.level>before.level?`Level up! You're level ${after.level}`:n>0?`${n} new PR${n>1?"s":""}`:"Session logged")}
@@ -497,7 +502,7 @@ $("#editor").addEventListener("input",e=>{const t=e.target; const sd=t.closest("
   if(t.dataset.st){const L=ensureStretch(); const x=L[+t.closest(".exrow").dataset.j]; if(!x) return; if(t.dataset.st==="name") x[0]=t.value; else if(t.dataset.st==="sec") x[1]=Math.max(10,Math.min(600,+t.value||30)); else if(t.dataset.st==="cue") x[2]=t.value; planChanged(); return} const S=P().sessions[sd.dataset.k]; const f=t.dataset.e;
   if(f==="sname"){S.name=t.value; sd.querySelector("summary").firstChild.textContent=t.value}
   else {const row=t.closest(".exrow"); const ex=S.ex[+row.dataset.j]; if(!ex) return;
-    if(f==="name"){ex[1]=t.value} else if(f==="start"){ex[2]=t.value===""?null:+t.value} else if(f==="sets"){ex[3]=Math.max(1,Math.min(8,+t.value||1))} else if(f==="lo"){ex[4]=+t.value||1} else if(f==="hi"){ex[5]=+t.value||1}}
+    if(f==="name"){ex[1]=t.value} else if(f==="start"){ex[2]=t.value===""?null:+t.value; clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)} else if(f==="sets"){ex[3]=Math.max(1,Math.min(8,+t.value||1))} else if(f==="lo"){ex[4]=+t.value||1} else if(f==="hi"){ex[5]=+t.value||1}}
   planChanged()});
 $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data-st]");
   if(sb){const L=ensureStretch(); const f=sb.dataset.st;
