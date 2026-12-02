@@ -141,19 +141,42 @@ const VAR_OF={}; for(const [base,vs] of Object.entries(VARIANTS)) for(const v of
 const varPick=base=>{const D=day(); const chosen=(D.var&&D.var[base])||((db.varPref||{})[base]); return VARIANTS[base].find(v=>v[0]===chosen)||VARIANTS[base][0]};
 function asVariant(ex){const vs=VARIANTS[ex[0]]; if(!vs) return ex; const v=varPick(ex[0]); if(v[0]===ex[0]) return ex;
   const e=ex.slice(); e[0]=v[0]; e[1]=ex[1].replace(/\s*\(each arm\)/,"")+` (${v[1].toLowerCase()})`; e[2]=v[2]??null; return e}
-function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return nameOf(VAR_OF[id][0])+` (${VAR_OF[id][1][1].toLowerCase()})`;for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return db.names[id]||id}
+function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return nameOf(VAR_OF[id][0])+` (${VAR_OF[id][1][1].toLowerCase()})`;for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return BK_NAME[id]||db.names[id]||id}
+
+/* ---------- backups: a different machine or lift when yours is taken ---------- */
+// base exercise -> options [id, name, start lb]; the first one not already in today's session is used. Each backup keeps its own history and targets.
+const BACKUP={smith_press:[["chest_machine","Chest press machine",85],["db_bench","DB bench press",null]],chest_machine:[["smith_press","Smith chest press",145],["db_bench","DB bench press",null]],
+ mts_row:[["seated_row","Seated cable row",90],["cable_row","Cable row",null]],seated_row:[["mts_row","MTS row",100],["cable_row","Cable row",null]],cable_row:[["seated_row","Seated cable row",90]],
+ pulldown:[["lat_pulldown","Lat pulldown (cable)",null],["assist_pullup","Assisted pull-up",null]],pulldown_b:[["lat_pulldown","Lat pulldown (cable)",null],["assist_pullup","Assisted pull-up",null]],assist_pullup:[["pulldown","MTS pulldown",110]],
+ db_ohp:[["ohp_machine","Shoulder press machine",80]],ohp_machine:[["db_ohp","DB shoulder press",60]],
+ bench_curl:[["curl_machine","Bicep curl machine",100]],curl_machine:[["bench_curl","Bicep bench curl",35]],preacher:[["curl_machine","Bicep curl machine",100]],
+ pushdown:[["overhead_ext","Overhead cable tricep extension",40],["dips","Tricep dips machine",195]],overhead_ext:[["pushdown","Tricep pushdown",120]],dips:[["pushdown","Tricep pushdown",120]],
+ rev_pec:[["face_pull","Face pull",null]],face_pull:[["rev_pec","Reverse pec deck",null]],pec_fly:[["cable_fly","Cable fly",null]],lateral:[["db_lateral","DB lateral raise",null]],
+ leg_press:[["smith_squat","Smith squat",null]],smith_squat:[["leg_press","Leg press",260]],rdl:[["back_ext","Back extension",140]],back_ext:[["rdl","DB Romanian deadlift",null]],
+ leg_ext:[["split_squat","DB split squat",null]],leg_curl:[["rdl","DB Romanian deadlift",null]],calf:[["calf_lp","Calf press on the leg press",null]],cable_crunch:[["crunch_machine","Ab crunch machine",null]],hip_thrust:[["back_ext","Back extension",140]]};
+const BK_NAME={}; for(const vs of Object.values(BACKUP)) for(const v of vs) BK_NAME[v[0]]=v[1];
+const BK_HOW={db_bench:["dumbbell bench press form","Dumbbells over mid-chest, shoulder blades back.","Lower to the sides of your chest.","Press up and slightly in."],lat_pulldown:"pulldown",db_lateral:["dumbbell lateral raise form","Slight bend in the elbows, lead with them.","Raise to shoulder height, no higher.","Lower slowly, no swinging."],
+ cable_fly:["cable chest fly form","Step forward with a slight forward lean.","Bring the handles together in an arc and squeeze.","Open back to a stretch slowly."],split_squat:["dumbbell split squat form","Long stance, torso upright.","Drop the back knee toward the floor.","Drive up through the front heel."],
+ calf_lp:["calf press on leg press form","Balls of your feet on the bottom edge of the platform.","Full stretch, then press as high as you can.","Keep your knees soft but still."],crunch_machine:["ab crunch machine form","Hold the handles, round your spine down.","Squeeze your abs, don't pull with your arms.","Return slowly."]};
+for(const [k,v] of Object.entries(BK_HOW)) if(!HOWTO[k]) HOWTO[k]=typeof v==="string"?HOWTO[v]:v;
+function bkPick(ex0){const D=day(), ch=D.bk&&D.bk[ex0[0]]; if(!ch) return null; return (BACKUP[ex0[0]]||[]).find(v=>v[0]===ch)||null}
+function bkOption(ex0,S){const used=new Set(S.ex.map(e=>e[0])); return (BACKUP[ex0[0]]||[]).find(v=>!used.has(v[0]))||null}
+// the exercise as it'll be done today: a chosen backup first, otherwise the dumbbell/machine variant
+function exFor(ex0){const b=bkPick(ex0); if(!b) return asVariant(ex0); const e=ex0.slice(); e[0]=b[0]; e[1]=b[1]; e[2]=b[2]??null; e[6]=null; return e}
 
 /* ---------- history ---------- */
 const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&s.r>0)})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
+// how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
+function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return w>=100?10:5}
 function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSets(nsets0); const h=history(id,date).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)); const last=h[h.length-1];
   const cm=cycMode(date||AD()); if(cm){const base=last?Math.max(...last.sets.map(s=>s.w)):start; if(base>0){const f=cm==="light"?.9:.95; return {w:Math.max(2.5,Math.round(base*f/2.5)*2.5),kind:"cycle",base,last}}}
   if(!last) return {w:start,kind:start?"start":"new"};
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
   // Light dumbbells jump 5 lb at a time (a 50–100% jump at 5–10 lb), so earn it with 3 extra reps first
   const light=lw>0&&lw<=15, need=light?hi+3:hi;
-  if(top.length>=nsets&&top.every(s=>s.r>=need)) return {w:lw,kind:"up",last};
+  if(top.length>=nsets&&top.every(s=>s.r>=need)) return {w:lw+stepOf(id,lw),from:lw,kind:"up",last};
   // Stall rule: 3 sessions in a row at the same weight without beating the best reps → drop ~10% and build back up
   const l3=h.slice(-3); if(l3.length===3){const ws=l3.map(x=>Math.max(...x.sets.map(s=>s.w))); const reps=l3.map(x=>Math.max(...x.sets.filter(s=>s.w===ws[0]).map(s=>s.r),0));
     if(ws.every(w=>w===lw)&&lw>0&&reps[2]<=reps[0]) return {w:Math.max(2.5,Math.round(lw*0.9/2.5)*2.5),kind:"stall",last}}
@@ -228,7 +251,7 @@ const restSecs=id=>BIG.has(id)?120:MID.has(id)?105:90;
 let rtEnd=0, rtH=null;
 function stopRest(){clearInterval(rtH); rtH=null; const el=$("#resttimer"); if(el){el.hidden=true; el.classList.remove("go")}}
 // true when every set of today's session is ticked (no rest needed after the very last set)
-function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return P().sessions[c].ex.every(ex0=>{const ex=asVariant(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
+function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return P().sessions[c].ex.every(ex0=>{const ex=exFor(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
 function startRest(id){const secs=restSecs(id)+(cycMode()==="light"?15:0); rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
 function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); const el=$("#resttimer"); if(!el) return;
   el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
@@ -393,8 +416,8 @@ function renderToday(animate){
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
-  box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=asVariant(ex0), base=ex0[0]; let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
-    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it. Go up from ${fmt(sg.w)}</span>`;
+  box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
+    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: try ${fmt(sg.w)} lb today (up from ${fmt(sg.from)})</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.light?` · light dumbbell: hit ${sg.need} reps before going up`:""}</span>`;
     else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${fmt(sg.w,sg.w%1?1:0)} instead of ${fmt(sg.base,sg.base%1?1:0)}</span>`;
@@ -404,12 +427,15 @@ function renderToday(animate){
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
-    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${vt}${ex[6]?`<div class="mute small" style="margin:-2px 0 6px">Busy? Use ${esc(ex[6])}</div>`:""}
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt?`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(bkOpt[0])}" style="min-height:30px;padding:0 12px;margin:2px 0 6px">⇄ Taken? Use ${esc(bkOpt[1])}</button>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
+  { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&S.ex.map(exFor).find(e=>e[0]===id);
+    if(ex&&f==="r"){const n=rampSets(ex[3]), hi=ex[5], xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=lw>0&&lw<=15?hi+3:hi;
+      D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw&&x.r>=need)&&!D.upNote[id]){D.upNote[id]=1; toast(`All ${n} sets hit ${need}+. Next time try ${fmt(lw+stepOf(id,lw))} lb`)} } }
   if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)}
 let heroT=null;
 function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
@@ -635,6 +661,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="add-sess"){const k="S"+Date.now().toString(36); P().sessions[k]={name:"New session",ex:[]}; planChanged(); renderEditor(); const d=$(`#editor details[data-k="${k}"]`); if(d) d.open=true; return}
   if(b.dataset&&b.dataset.sleep){const D=day(today()); D.sleep=+b.dataset.sleep; touch(today()); persist(); renderRecovery(); renderCoach&&renderCoach(); toast(`Saved ${b.dataset.sleep} h. Recovery updated`); return}
   if(b.id==="app-update"){b.textContent="Updating…"; (async()=>{try{await sync(false)}catch(e){} try{for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for(const k of await caches.keys()) await caches.delete(k)}catch(e){} location.replace(location.pathname+"?v="+Date.now())})(); return}
+  if(b.dataset&&b.dataset.bk!==undefined){const D=day(); D.bk=D.bk||{}; if(b.dataset.bkid) D.bk[b.dataset.bk]=b.dataset.bkid; else delete D.bk[b.dataset.bk]; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.var){const D=day(); const has=Object.values(D.sets||{}).length; (D.var=D.var||{})[b.dataset.var]=b.dataset.varid; (db.varPref=db.varPref||{})[b.dataset.var]=b.dataset.varid; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.cyc){const D=day(); const m=cycMode(); D.cyc=b.dataset.cyc; touch(AD()); persist(); renderToday(); toast(b.dataset.cyc==="normal"?"Normal session":"Lighter session"); return}
   if(b.id==="cyc-today"||b.id==="cyc-add"){const d=b.id==="cyc-today"?today():$("#cyc-date").value; if(!d){toast("Pick a date");return} const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
