@@ -178,12 +178,14 @@ function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSe
   if(!last) return {w:start,kind:start?"start":"new"};
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
   const light=lw>0&&lw<=15, need=upReps(ex,lw);
-  // go up once the LAST set at that weight reaches the target (sets are taken to failure, so the last one is the hardest)
-  if(top.length>=nsets&&top[top.length-1].r>=need) return {w:lw+stepOf(id,lw),from:lw,need,kind:"up",last};
+  // go up after the LAST set at the same weight reaches the target in two workouts in a row (sets go to failure, so the last one is the hardest)
+  const hit=x=>{const t=x.sets.filter(s=>s.w===lw); return t.length>=2&&t.length===x.sets.length&&t[t.length-1].r>=need};
+  const prev=h[h.length-2], hits=hit(last)?(prev&&hit(prev)?2:1):0;
+  if(hits===2) return {w:lw+stepOf(id,lw),from:lw,need,kind:"up",last};
   // Stall rule: 3 sessions in a row at the same weight without beating the best reps → drop ~10% and build back up
   const l3=h.slice(-3); if(l3.length===3){const ws=l3.map(x=>Math.max(...x.sets.map(s=>s.w))); const reps=l3.map(x=>Math.max(...x.sets.filter(s=>s.w===ws[0]).map(s=>s.r),0));
     if(ws.every(w=>w===lw)&&lw>0&&reps[2]<=reps[0]) return {w:Math.max(2.5,Math.round(lw*0.9/2.5)*2.5),kind:"stall",last}}
-  return {w:lw,kind:"same",last,light,need}}
+  return {w:lw,kind:"same",last,light,need,hits}}
 
 /* ---------- runs ---------- */
 const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
@@ -420,9 +422,9 @@ function renderToday(animate){
   const S=P().sessions[cur];
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
   box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
-    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need}. Try ${fmt(sg.w)} lb today (up from ${fmt(sg.from)})</span>`;
+    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${fmt(sg.w)} lb today (up from ${fmt(sg.from)})</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
-    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.need?` · last set needs ${sg.need} to go up`:""}</span>`;
+    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
     else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${fmt(sg.w,sg.w%1?1:0)} instead of ${fmt(sg.base,sg.base%1?1:0)}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
     const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w??(sg.w??""); return `<span class="setn">${i+1}</span>
@@ -438,7 +440,9 @@ function renderToday(animate){
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
   { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&S.ex.map(exFor).find(e=>e[0]===id);
     if(ex&&f==="r"&&i===rampSets(ex[3])-1){const n=rampSets(ex[3]), xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=upReps(ex,lw), lastS=arr[n-1];
-      D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1; toast(`Last set hit ${lastS.r}. Next time try ${fmt(lw+stepOf(id,lw))} lb`)} } }
+      D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
+        const ph=history(id,AD()).filter(x=>x.date<AD()), pv=ph[ph.length-1], pt=pv&&pv.sets.filter(s=>s.w===lw), twice=pv&&pt.length>=2&&pt.length===pv.sets.length&&pt[pt.length-1].r>=need;
+        toast(twice?`Last set hit ${need}+ twice in a row. Next time try ${fmt(lw+stepOf(id,lw))} lb`:`Last set hit ${lastS.r}. Do it again next workout and you'll move up`)} } }
   if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)}
 let heroT=null;
 function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
