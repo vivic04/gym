@@ -488,9 +488,32 @@ function drawBW(){const svg=$("#bw-fig svg"); const W=svg.clientWidth||320,H=svg
    +`<path d="${pts.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.a)}`).join(" ")}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`
    +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(pts[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(pts[pts.length-1].d)}</text>`}
 function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id of Object.keys(db.days[d].sets||{})) if(history(id).length) s.add(id); return [...s]}
-function renderLiftChips(){const ids=liftIds(); if(!liftSel||!ids.includes(liftSel)) liftSel=ids[0]||null;
-  $("#lift-chips").innerHTML=ids.map(id=>`<button class="chip${id===liftSel?" on":""}" data-lift="${esc(id)}">${esc(nameOf(id))}</button>`).join("")}
+/* Strength index: every lift's estimated 1-rep max relative to its own first session (100 = where it started), averaged across lifts.
+   A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
+function liftSeries(id){return history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0)}
+function strengthIndex(){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(h.length) S[id]=h}
+  const dates=[...new Set(Object.values(S).flatMap(h=>h.map(p=>p.d)))].sort(); const out=[];
+  for(const d of dates){const r=[]; for(const h of Object.values(S)){if(h[0].d>d) continue; let cur=h[0]; for(const p of h){if(p.d<=d) cur=p; else break} r.push(cur.v/h[0].v)}
+    r.sort((a,b)=>a-b); const t=r.length>4?r.slice(1,-1):r; out.push({d,v:100*t.reduce((a,b)=>a+b,0)/t.length,n:r.length})}
+  return out}
+const liftChange=id=>{const h=liftSeries(id); return h.length>1?(h[h.length-1].v/h[0].v-1)*100:null};
+function renderLiftChips(){const ids=liftIds(); if(liftSel!=="all"&&!ids.includes(liftSel)) liftSel="all";
+  const ch=Object.fromEntries(ids.map(id=>[id,liftChange(id)])); const order=[...ids].sort((a,b)=>(ch[b]??-1e9)-(ch[a]??-1e9));
+  $("#lift-chips").innerHTML=(ids.length?`<button class="chip${liftSel==="all"?" on":""}" data-lift="all">Overall</button>`:"")+order.map(id=>`<button class="chip${id===liftSel?" on":""}" data-lift="${esc(id)}">${esc(nameOf(id))}${ch[id]!=null?` <span style="opacity:.7;font-weight:500">${ch[id]>=0?"+":""}${fmt(ch[id],0)}%</span>`:""}</button>`).join("")}
 function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H=svg.clientHeight||220,pad={l:38,r:10,t:10,b:22};
+  const all=liftSel==="all"; $("#lift-unit").textContent=all?"Strength index · start = 100":"est. 1-rep max, lb";
+  if(all){const si=strengthIndex(); if(!si.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your strength index</text>`; $("#si-head").innerHTML=""; $("#lift-note").textContent=""; return}
+    const last=si[si.length-1], m30=si.filter(p=>T(p.d)<=T(last.d)-30*864e5).pop();
+    $("#si-head").innerHTML=`<span style="font:700 40px/1 var(--display,inherit)">${fmt(last.v,0)}</span> <span class="mute">${last.v>=100?"+":""}${fmt(last.v-100,0)}% since you started${m30?` · ${last.v-m30.v>=0?"+":""}${fmt(last.v-m30.v,1)} pts in 30 days`:""}</span>`;
+    const vs=si.map(p=>p.v), lo=Math.floor(Math.min(96,...vs)/5)*5, hi=lo+Math.max(20,Math.ceil((Math.max(104,...vs)-lo)/20)*20);
+    const t0=T(si[0].d),t1=Math.max(T(last.d),t0+14*864e5); const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b);
+    const line=si.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.v)}`).join(" ");
+    svg.innerHTML=axes(W,H,pad,lo,hi,ticks(lo,hi,4,0))+`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--mute)" stroke-dasharray="3 4" opacity=".6"/>`
+      +`<path d="${line} L${X(T(last.d))},${H-pad.b} L${X(t0)},${H-pad.b} Z" fill="var(--red)" opacity=".10"/><path d="${line}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`
+      +`<circle cx="${X(T(last.d))}" cy="${Y(last.v)}" r="4.5" fill="var(--red)"/>`
+      +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(si[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(last.d)}</text>`;
+    $("#lift-note").textContent=`Average of ${last.n} lifts, each measured against its own first session. Tap a lift to see it on its own.`; return}
+  $("#si-head").innerHTML="";
   if(!liftSel){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your lifts</text>`;$("#lift-note").textContent="";return}
   const h=history(liftSel).map(x=>({d:x.date,v:best(x.sets)}));
   const lo=Math.floor(Math.min(...h.map(p=>p.v))*0.92), hi=Math.ceil(Math.max(...h.map(p=>p.v))*1.05);
