@@ -484,12 +484,16 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   // recent window (last 7 full days the app was in use)
   const win=[1,2,3,4,5,6,7].filter(used).map(daysAgo);
   if(win.length>=4){
-    const hits=win.filter(proteinHit).length;
-    if(hits/win.length<0.6) out.push({id:"protein",k:"protein",dots:win.slice().reverse().map(d=>proteinHit(d)?1:0),title:"Protein is slipping",
-      body:`You hit your protein goal on ${hits} of the last ${win.length} days. Easiest fixes: a shake after the gym and Greek yogurt at breakfast.`});
-    const walks=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
-    if(walks/(win.length*2)<0.4) out.push({id:"walks",k:"walks",dots:win.slice().reverse().map(d=>db.days[d]?((db.days[d].walk1?1:0)+(db.days[d].walk2?1:0))/2:0),title:"Walk after meals",
-      body:`${walks} of ${win.length*2} post-meal walks in the last ${win.length} days. Ten minutes after lunch and dinner keeps blood sugar steadier.`});
+    // only days you actually tracked count: food logged, or the old manual protein tick. Needs 3+ such days.
+    const pw=win.filter(d=>{const t=mealTot(d); return (t&&t.p>0)||!!(db.days[d]&&db.days[d].protein)});
+    const hits=pw.filter(proteinHit).length;
+    if(pw.length>=3&&hits/pw.length<0.6) out.push({id:"protein",k:"protein",dots:pw.slice().reverse().map(d=>proteinHit(d)?1:0),title:"Protein is slipping",
+      body:`You hit your protein goal on ${hits} of the last ${pw.length} days you logged. Easiest fixes: a shake after the gym and Greek yogurt at breakfast.`});
+    // walks count from the first day you ever ticked one, and need 3+ days since then
+    const wf=Object.keys(db.days).filter(d=>db.days[d].walk1||db.days[d].walk2).sort()[0]; const ww=wf?win.filter(d=>d>=wf):[];
+    const walks=ww.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
+    if(ww.length>=3&&walks/(ww.length*2)<0.4) out.push({id:"walks",k:"walks",dots:ww.slice().reverse().map(d=>db.days[d]?((db.days[d].walk1?1:0)+(db.days[d].walk2?1:0))/2:0),title:"Walk after meals",
+      body:`${walks} of ${ww.length*2} post-meal walks in the last ${ww.length} days. Ten minutes after lunch and dinner keeps blood sugar steadier.`});
   }
   // food quality, estimated in the background from what you logged (sodium, saturated fat, added sugar). Only speaks up when it runs high.
   const EST=(MEALS&&MEALS.est)||{}; const ew=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>EST[d]);
