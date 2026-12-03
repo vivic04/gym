@@ -166,7 +166,7 @@ function exFor(ex0){const b=bkPick(ex0); if(!b) return asVariant(ex0); const e=e
 
 /* ---------- history ---------- */
 const sortedDays=()=>Object.keys(db.days).sort();
-function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&s.r>0)})).filter(h=>h.sets.length)}
+function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]&&!db.days[d].vg).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&s.r>0)})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
 // how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
 function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return w>=100?10:5}
@@ -256,7 +256,11 @@ const restSecs=id=>BIG.has(id)?120:MID.has(id)?105:90;
 let rtEnd=0, rtH=null;
 function stopRest(){clearInterval(rtH); rtH=null; const el=$("#resttimer"); if(el){el.hidden=true; el.classList.remove("go")}}
 // true when every set of today's session is ticked (no rest needed after the very last set)
-function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return P().sessions[c].ex.every(ex0=>{const ex=exFor(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
+// a session's exercises for a day: the plan's, plus any you added that day on vacation
+function sessEx(S,D=day()){return [...S.ex,...(D.vex||[]).map(v=>[v.id,v.name,null,3,8,12])]}
+// your own name for an exercise (on vacation the machines differ): this day's, else the trip's
+const rnOf=(id,D=day())=>((D.rn||{})[id])||(inVac(AD())&&vac()&&(vac().rn||{})[id])||null;
+function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return sessEx(P().sessions[c],D).every(ex0=>{const ex=exFor(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
 function startRest(id){const secs=restSecs(id)+(cycMode()==="light"?15:0); rtEnd=Date.now()+secs*1000; const el=$("#resttimer"); el.hidden=false; clearInterval(rtH); rtH=setInterval(tickRest,250); tickRest()}
 function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); const el=$("#resttimer"); if(!el) return;
   el.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
@@ -353,7 +357,7 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
 
 /* ---------- today ---------- */
 function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
-  if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
+  if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!inVac()&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
 /* ---------- extra activity (sports etc.) → feeds meal targets and recovery ---------- */
 const ACTS=[["Basketball","🏀",8],["Soccer","⚽",8],["Badminton","🏸",5.5],["Tennis","🎾",7],["Cycling","🚴",7],["Swimming","🏊",7],["Hike","🥾",6],["Long walk","🚶",3.5],["Other","✨",5]];
@@ -374,43 +378,18 @@ function renderExtra(){const el=$("#extra"); if(!el) return; const D=day(), xs=D
 /* ---------- vacation: plan pauses, quick anywhere workouts, rest-day meal targets ---------- */
 const vac=()=>P().vacation||null;
 const inVac=(d=AD())=>{const v=vac(); return !!(v&&v.from&&v.to&&d>=v.from&&d<=v.to)};
-/* ---------- vacation workouts, built from whatever equipment you have ----------
-   P().vacation.eq = ["db","bench",...] (remembered for the trip). Each day rotates a focus; each slot picks the best option your gear allows.
-   Swap cycles a slot through the other options that fit; Add puts extra slots on the end (saved per day in D.vx). */
-const VEQ=[["db","Dumbbells"],["bench","Bench"],["kb","Kettlebell"],["band","Bands"],["bar","Pull-up bar"],["gym","Machines & cables"],["cardio","Treadmill or bike"]];
-const VSLOT={
-  squat:["Squat",[["Leg press 3×12","gym"],["Goblet squat 3×12","db"],["Kettlebell goblet squat 3×12","kb"],["Bodyweight squats 3×20, slow on the way down",""]]],
-  lunge:["Lunge",[["Bulgarian split squat 3×10 each leg","bench"],["Dumbbell reverse lunges 3×10 each leg","db"],["Split squats 3×10 each leg",""]]],
-  hinge:["Hinge",[["Dumbbell Romanian deadlift 3×12","db"],["Kettlebell swings 3×15","kb"],["Cable pull-through 3×12","gym"],["Band good mornings 3×15","band"],["Single-leg glute bridge 3×12 each side",""]]],
-  push:["Push",[["Dumbbell bench press 3×10","db+bench"],["Chest press machine 3×10","gym"],["Dumbbell floor press 3×10","db"],["Band chest press 3×15","band"],["Push-ups 3×8–15",""]]],
-  vpush:["Shoulders",[["Dumbbell shoulder press 3×10","db"],["Shoulder press machine 3×10","gym"],["Band overhead press 3×15","band"],["Pike push-ups 3×6–10",""]]],
-  pull:["Pull",[["Pull-ups or chin-ups 3× as many as you can","bar"],["Lat pulldown 3×10","gym"],["One-arm dumbbell row 3×10 each side","db"],["Band rows 3×15","band"],["Backpack or towel rows 3×12",""]]],
-  row:["Row",[["Seated cable row 3×12","gym"],["Chest-supported dumbbell row 3×12","db+bench"],["One-arm dumbbell row 3×12 each side","db"],["Kettlebell rows 3×12 each side","kb"],["Band rows 3×15","band"],["Backpack rows 3×12",""]]],
-  side:["Side delts",[["Dumbbell lateral raise 3×15","db"],["Cable lateral raise 3×15","gym"],["Band lateral raise 3×20","band"]]],
-  curl:["Biceps",[["Dumbbell curls 3×12","db"],["Cable curls 3×12","gym"],["Band curls 3×15","band"],["Backpack curls 3×15",""]]],
-  tri:["Triceps",[["Cable pushdown 3×12","gym"],["Dumbbell overhead extension 3×12","db"],["Band pushdown 3×15","band"],["Bench or chair dips 3×10",""]]],
-  calf:["Calves",[["Dumbbell calf raises on a step 3×15","db"],["Calf raises on a step 3×20",""]]],
-  core:["Core",[["Hanging knee raises 3×10","bar"],["Cable crunch 3×12","gym"],["Plank 3×30–45 s",""],["Dead bugs 3×10 each side",""]]],
-  cardio:["Cardio finisher",[["Treadmill or bike intervals: 8 × 30 s hard, 60 s easy","cardio"],["Stairs or brisk walk 10 min",""]]]};
-const VFOCUS=[["Full body",["squat","push","hinge","pull","core"]],["Legs & glutes",["squat","lunge","hinge","calf","core"]],["Upper & core",["push","pull","vpush","row","core"]],["Recovery day",null]];
-const vEq=()=>new Set(((vac()||{}).eq)||[]);
-const vFits=(need,eq)=>!need||need.split("+").every(k=>eq.has(k));
-function vOpts(slot,eq){return VSLOT[slot][1].filter(o=>vFits(o[1],eq))}
-function vPick(slot,eq,D){const op=vOpts(slot,eq); if(!op.length) return null; const k=((D.vs||{})[slot]||0)%op.length; return op[k][0]}
-function vFocus(D){const n=Math.round((T(AD())-T(vac().from))/864e5); return D.vf!=null?D.vf:((n%VFOCUS.length)+VFOCUS.length)%VFOCUS.length}
-function renderVacation(box,D){const v=vac(), eq=vEq(), fi=vFocus(D), [ft,slots]=VFOCUS[fi];
-  const weighted=[...eq].some(k=>k!=="cardio"), list=[...(slots||[]),...(D.vx||[])];
-  const how=!slots?"No workout needed. Walk 20–30 min (sightseeing counts) and do 10 min of the rest-day stretches. Feel like more? Add something below."
-    :weighted?"3 sets each, about 60 s rest. Around 20 minutes. Stop 1–2 reps short of failure.":"Go round 3 times with 30 s rest between rounds. Around 10–15 minutes.";
-  const used=new Set(list), addable=Object.keys(VSLOT).filter(k=>!used.has(k)&&vOpts(k,eq).length);
-  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(v.to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
-   <p class="mute small" style="margin:0 0 6px">What do you have today? Tap all that apply.</p>
-   <div class="chips wrap" style="margin:0 0 12px">${VEQ.map(([k,l])=>`<button class="chip${eq.has(k)?" on":""}" data-veq="${k}" style="min-height:32px">${l}</button>`).join("")}</div>
-   <div class="chips wrap" style="margin:0 0 10px">${VFOCUS.map(([t],i)=>`<button class="chip${i===fi?" on":""}" data-vfocus="${i}" style="min-height:32px">${esc(t)}</button>`).join("")}</div>
-   <h2 style="margin-bottom:4px">${esc(ft)}</h2><p class="mute" style="margin:0 0 10px">${how}</p>
-   ${list.map(sl=>{const nm=vPick(sl,eq,D); if(!nm) return ""; const many=vOpts(sl,eq).length>1, extra=!(slots||[]).includes(sl);
-     return `<div class="row" style="gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="mute small">${VSLOT[sl][0]}</div><div>${esc(nm)}</div></div>${many?`<button class="ghost" data-vswap="${sl}" style="min-height:32px;padding:0 12px">Swap</button>`:""}${extra?`<button class="ghost" data-vdel="${sl}" aria-label="Remove" style="min-height:32px;padding:0 10px">✕</button>`:""}</div>`}).join("")}
-   ${addable.length?`<p class="mute small" style="margin:12px 0 6px">Add an exercise</p><div class="chips wrap">${addable.map(k=>`<button class="chip" data-vadd="${k}" style="min-height:32px">+ ${VSLOT[k][0]}</button>`).join("")}</div>`:""}
+const VAC=[
+  {t:"10-min full body",n:"Go round 3 times, 30 s rest between rounds. Hotel room friendly.",items:["Push-ups 8–15 (knees are fine)","Bodyweight squats 15–20","Reverse lunges 10 each leg","Plank 30–45 s"]},
+  {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
+  {t:"10-min upper & core",n:"3 rounds. Use a backpack or a towel around a door handle for rows.",items:["Pike push-ups 6–10","Backpack or towel rows 12","Chair or bench dips 10","Dead bugs 10 each side"]},
+  {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","10 min of the rest-day stretches"]}];
+function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), w=VAC[((n%VAC.length)+VAC.length)%VAC.length];
+  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
+   <h2 style="margin-bottom:4px">${esc(w.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(w.n)}</p>
+   <ul style="margin:0 0 12px;padding-left:18px">${w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join("")}</ul>
+   <div class="row" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}">${esc(x.t)}</button>`).join("")}</div>
+   <p class="mute small" style="margin:14px 0 6px">At a gym? Log a workout from your plan. You can rename exercises to the machines there and add your own.</p>
+   <div class="chips wrap">${Object.entries(P().sessions).filter(([k,x])=>!x.bro&&x.kind!=="run"&&x.ex&&x.ex.length).map(([k,x])=>`<button class="chip" data-vgym="${esc(k)}" style="min-height:32px">${esc(x.name)}</button>`).join("")}</div>
    <button id="vac-done" style="width:100%;margin-top:12px" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
    <p class="mute small" style="margin:10px 0 0">Did something bigger, like a hike or a swim? Log it under Extra activity and today's meals go up to match.</p>`}
 function cycBanner(){if(!me||me.avatar!=="f") return ""; const i=cycInfo(), D=day(), m=cycMode(); if(!i||i.late) return "";
@@ -427,6 +406,12 @@ function renderCycSettings(){const card=$("#cyc-card"); if(!card||!me) return; c
    <div class="frow"><label class="fcol">Or pick a start date<input type="date" id="cyc-date" max="${t}"></label><button class="ghost" id="cyc-add">Add</button></div>
    <div class="fgrid"><label>Usual cycle<div class="unit"><input type="number" inputmode="numeric" id="cyc-len" min="21" max="40" value="${c.len||28}"><span>days</span></div></label><label>Period lasts<div class="unit"><input type="number" inputmode="numeric" id="cyc-per" min="2" max="9" value="${c.per||5}"><span>days</span></div></label></div>
    ${st.length?`<p class="mute small" style="margin:10px 0 4px">Logged starts</p>${st.slice(0,4).map(d=>`<span class="chip" style="min-height:30px;margin:0 6px 6px 0">${new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} <button class="ghost" data-cycdel="${d}" aria-label="Remove" style="min-height:24px;padding:0 6px;margin-left:4px">✕</button></span>`).join("")}`:""}`}
+// renaming an exercise on vacation: saved for today and for the rest of the trip
+function saveRename(el){const id=el.dataset.rnin, nm=el.value.trim(), D=day(); D.rn=D.rn||{}; const v=vac();
+  if(nm){D.rn[id]=nm; if(v){v.rn=v.rn||{}; v.rn[id]=nm; P().t=Date.now()}} else {delete D.rn[id]; if(v&&v.rn) delete v.rn[id]}
+  const ve=(D.vex||[]).find(x=>x.id===id); if(ve&&nm) ve.name=nm; D.vg=1; touch(AD()); persist(); renderToday()}
+document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.rnin) saveRename(e.target)});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.rnin) e.target.blur(); if(e.key==="Enter"&&e.target.id==="vex-name") $("#vex-add").click()});
 document.addEventListener("change",e=>{if(e.target.id!=="cyc-len"&&e.target.id!=="cyc-per") return; const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
   c.len=Math.min(40,Math.max(21,+$("#cyc-len").value||28)); c.per=Math.min(9,Math.max(2,+$("#cyc-per").value||5)); P().t=Date.now(); persist(); renderCycSettings(); renderToday()});
 function renderVacSettings(){const el=$("#vac-body"); if(!el||!me) return; const v=vac(), t=today(), on=inVac(t)||(v&&v.from>t);
@@ -448,7 +433,7 @@ function renderToday(animate){
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
-  box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+S.ex.map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const sg=suggestion(ex,AD()); const logged=D.sets[id]||[];
+  box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${fmt(sg.w)} lb today (up from ${fmt(sg.from)})</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
@@ -459,13 +444,14 @@ function renderToday(animate){
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
-    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt?`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(bkOpt[0])}" style="min-height:30px;padding:0 12px;margin:2px 0 6px">⇄ Taken? Use ${esc(bkOpt[1])}</button>`:""}
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt?`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(bkOpt[0])}" style="min-height:30px;padding:0 12px;margin:2px 0 6px">⇄ Taken? Use ${esc(bkOpt[1])}</button>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
+   +(inVac(AD())?`<div class="row" style="gap:8px;margin-top:12px"><input id="vex-name" placeholder="Add an exercise, e.g. Hotel cable row" style="flex:1;min-width:0"><button class="ghost" id="vex-add">Add</button></div><button class="ghost" id="vac-quick" style="width:100%;margin-top:8px">Back to quick workouts</button>`:"")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
 function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
-  { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&S.ex.map(exFor).find(e=>e[0]===id);
+  { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&sessEx(S).map(exFor).find(e=>e[0]===id);
     if(ex&&f==="r"&&i===rampSets(ex[3])-1){const n=rampSets(ex[3]), xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=upReps(ex,lw), lastS=arr[n-1];
       D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
         const ph=history(id,AD()).filter(x=>x.date<AD()), pv=ph[ph.length-1], pt=pv&&pv.sets.filter(s=>s.w===lw), twice=pv&&pt.length>=2&&pt.length===pv.sets.length&&pt[pt.length-1].r>=need;
@@ -475,7 +461,7 @@ let heroT=null;
 function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true;
-  { let ch=false; for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
+  { let ch=false; if(!D.vg&&!inVac(AD())) for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
     if(ch) P().t=Date.now();
     for(const [vid,[base,v]] of Object.entries(VAR_OF)){ if(vid===base) continue; const xs=(D.sets[vid]||[]).filter(x=>x&&x.done&&x.w>0); if(xs.length) v[2]=Math.max(...xs.map(x=>x.w)); } }
   touch(AD()); persist();
@@ -728,11 +714,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={...(P().vacation||{}),from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
   if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
   if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; touch(AD()); persist(); renderToday(); return}
-  if(b.dataset&&b.dataset.veq){const v=vac(); const eq=new Set(v.eq||[]); eq.has(b.dataset.veq)?eq.delete(b.dataset.veq):eq.add(b.dataset.veq); v.eq=[...eq]; P().t=Date.now(); persist(); renderToday(); return}
-  if(b.dataset&&b.dataset.vfocus!=null){const D=day(); D.vf=+b.dataset.vfocus; touch(AD()); persist(); renderToday(); return}
-  if(b.dataset&&b.dataset.vswap){const D=day(); D.vs=D.vs||{}; D.vs[b.dataset.vswap]=(D.vs[b.dataset.vswap]||0)+1; touch(AD()); persist(); renderToday(); return}
-  if(b.dataset&&b.dataset.vadd){const D=day(); D.vx=[...(D.vx||[]),b.dataset.vadd]; touch(AD()); persist(); renderToday(); return}
-  if(b.dataset&&b.dataset.vdel){const D=day(); D.vx=(D.vx||[]).filter(x=>x!==b.dataset.vdel); touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.vgym){const D=day(); D.session=b.dataset.vgym; D.vg=1; pick=null; touch(AD()); persist(); renderToday(); return}
+  if(b.id==="vac-quick"){const D=day(); delete D.session; pick=null; touch(AD()); persist(); renderToday(); return}
+  if(b.id==="vex-add"){const nm=($("#vex-name").value||"").trim(); if(!nm){$("#vex-name").focus(); return} const D=day(); D.vex=[...(D.vex||[]),{id:"vx_"+Date.now().toString(36),name:nm}]; D.vg=1; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.rn){const id=b.dataset.rn, h=b.closest("h3"); h.innerHTML=`<input data-rnin="${esc(id)}" value="${esc(rnOf(id)||nameOf(id)||"")}" style="width:100%;font:inherit">`; const i=h.querySelector("input"); i.focus(); i.select(); return}
+  if(b.dataset&&b.dataset.vacalt!=null){const w=VAC[+b.dataset.vacalt], box=$("#session"); box.querySelector("h2").textContent=w.t; box.querySelector("p.mute").textContent=w.n; box.querySelector("ul").innerHTML=w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join(""); return}
   if(b.id==="act-add"){actForm={type:"Basketball",min:60,int:"moderate"}; renderExtra(); return}
   if(b.id==="act-cancel"){actForm=null; renderExtra(); return}
   if(b.dataset&&b.dataset.actType){actForm.type=b.dataset.actType; renderExtra(); return}
