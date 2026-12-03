@@ -68,6 +68,15 @@ select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:va
 .w-list>div{display:flex;justify-content:space-between;gap:12px;font-size:20px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.18)}
 .w-tips>div{background:rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;margin:0 0 10px}.w-tips b{font-size:18px}.w-tips p{margin:6px 0 0;opacity:.9;line-height:1.4}
 .w-btn{margin-top:14px;width:100%;min-height:50px;border:0;border-radius:25px;background:#fff;color:#111;font-weight:800;font-size:17px}
+.bin{color:var(--mute);transition:color .15s}
+.bin .lid{transform-origin:20px 7px;transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
+.bin:hover,.bin:focus-visible,.bin.go{color:var(--red)}
+.bin:hover .lid,.bin:active .lid{transform:rotate(14deg) translateY(-1px)}
+.bin.go .lid{transform:rotate(28deg) translate(1px,-3px)}
+.bin.go svg{animation:binShake .32s ease .05s}
+@keyframes binShake{30%{transform:rotate(-8deg)}60%{transform:rotate(6deg)}100%{transform:none}}
+.ex.binning{opacity:0;height:0!important;margin:0!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden;transform:translateX(24px);transition:opacity .25s ease,transform .25s ease,height .3s ease .08s,margin .3s ease .08s,padding .3s ease .08s}
+@media (prefers-reduced-motion:reduce){.bin .lid,.ex.binning{transition:none}.bin.go svg{animation:none}}
 input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
