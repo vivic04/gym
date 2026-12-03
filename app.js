@@ -408,10 +408,12 @@ function renderCycSettings(){const card=$("#cyc-card"); if(!card||!me) return; c
    <div class="fgrid"><label>Usual cycle<div class="unit"><input type="number" inputmode="numeric" id="cyc-len" min="21" max="40" value="${c.len||28}"><span>days</span></div></label><label>Period lasts<div class="unit"><input type="number" inputmode="numeric" id="cyc-per" min="2" max="9" value="${c.per||5}"><span>days</span></div></label></div>
    ${st.length?`<p class="mute small" style="margin:10px 0 4px">Logged starts</p>${st.slice(0,4).map(d=>`<span class="chip" style="min-height:30px;margin:0 6px 6px 0">${new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} <button class="ghost" data-cycdel="${d}" aria-label="Remove" style="min-height:24px;padding:0 6px;margin-left:4px">✕</button></span>`).join("")}`:""}`}
 // renaming an exercise on vacation: saved for today and for the rest of the trip
-function saveRename(el){const id=el.dataset.rnin, nm=el.value.trim(), D=day(); D.rn=D.rn||{}; const v=vac();
+function saveRename(el){const id=el.dataset.rnin, nm=el.value.trim(), D=day(); D.rn=D.rn||{}; const v=vac(); if(nm===(rnOf(id,D)||nameOf(id)||"")){renderToday(); return}
   if(nm){D.rn[id]=nm; if(v){v.rn=v.rn||{}; v.rn[id]=nm; P().t=Date.now()}} else {delete D.rn[id]; if(v&&v.rn) delete v.rn[id]}
   const ve=(D.vex||[]).find(x=>x.id===id); if(ve&&nm) ve.name=nm; D.vg=1; touch(AD()); persist(); renderToday()}
-document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.rnin) saveRename(e.target)});
+// leave the name box (tap away, return, or no change at all) and it turns back into the title
+document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.rnin&&!e.target.dataset.done){e.target.dataset.done=1; saveRename(e.target)}});
+document.addEventListener("focusout",e=>{const t=e.target; if(t.dataset&&t.dataset.rnin&&!t.dataset.done){t.dataset.done=1; setTimeout(()=>saveRename(t),0)}});
 document.addEventListener("change",e=>{const t=e.target; if(t.id==="vac-pick"){const D=day(); D.vacAlt=+t.value; if(D.vacDone) D.vacW=VAC[D.vacAlt].t; touch(AD()); persist(); renderToday()}
   if(t.id==="vac-gym"&&t.value){const D=day(); D.session=t.value; D.vg=1; pick=null; touch(AD()); persist(); renderToday()}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.rnin) e.target.blur(); if(e.key==="Enter"&&e.target.id==="vex-name") $("#vex-add").click()});
