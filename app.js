@@ -383,13 +383,13 @@ const VAC=[
   {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
   {t:"10-min upper & core",n:"3 rounds. Use a backpack or a towel around a door handle for rows.",items:["Pike push-ups 6–10","Backpack or towel rows 12","Chair or bench dips 10","Dead bugs 10 each side"]},
   {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","10 min of the rest-day stretches"]}];
-function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), w=VAC[((n%VAC.length)+VAC.length)%VAC.length];
+function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), w=VAC[D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length];
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
    <h2 style="margin-bottom:4px">${esc(w.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(w.n)}</p>
    <ul style="margin:0 0 12px;padding-left:18px">${w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join("")}</ul>
-   <div class="row" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}">${esc(x.t)}</button>`).join("")}</div>
+   <div class="chips wrap" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}" style="min-height:32px">${esc(x.t)}</button>`).join("")}</div>
    <p class="mute small" style="margin:14px 0 6px">At a gym? Log a workout from your plan. You can rename exercises to the machines there and add your own.</p>
-   <div class="chips wrap">${Object.entries(P().sessions).filter(([k,x])=>!x.bro&&x.kind!=="run"&&x.ex&&x.ex.length).map(([k,x])=>`<button class="chip" data-vgym="${esc(k)}" style="min-height:32px">${esc(x.name)}</button>`).join("")}</div>
+   <div class="chips wrap">${Object.entries(P().sessions).filter(([k,x])=>x.kind!=="run"&&x.ex&&x.ex.length).sort((a,b)=>!!a[1].bro-!!b[1].bro).map(([k,x])=>`<button class="chip" data-vgym="${esc(k)}" style="min-height:32px">${esc(x.name)}</button>`).join("")}</div>
    <button id="vac-done" style="width:100%;margin-top:12px" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
    <p class="mute small" style="margin:10px 0 0">Did something bigger, like a hike or a swim? Log it under Extra activity and today's meals go up to match.</p>`}
 function cycBanner(){if(!me||me.avatar!=="f") return ""; const i=cycInfo(), D=day(), m=cycMode(); if(!i||i.late) return "";
@@ -713,12 +713,12 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset&&b.dataset.cycdel){const c=cyc(); if(c){c.starts=c.starts.filter(x=>x!==b.dataset.cycdel); P().t=Date.now(); persist(); renderCycSettings(); renderToday()} return}
   if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={...(P().vacation||{}),from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
   if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
-  if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; touch(AD()); persist(); renderToday(); return}
+  if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; const n=Math.round((T(AD())-T(vac().from))/864e5); D.vacW=D.vacDone?VAC[D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length].t:undefined; if(!D.vacW) delete D.vacW; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.vgym){const D=day(); D.session=b.dataset.vgym; D.vg=1; pick=null; touch(AD()); persist(); renderToday(); return}
   if(b.id==="vac-quick"){const D=day(); delete D.session; pick=null; touch(AD()); persist(); renderToday(); return}
   if(b.id==="vex-add"){const nm=($("#vex-name").value||"").trim(); if(!nm){$("#vex-name").focus(); return} const D=day(); D.vex=[...(D.vex||[]),{id:"vx_"+Date.now().toString(36),name:nm}]; D.vg=1; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.rn){const id=b.dataset.rn, h=b.closest("h3"); h.innerHTML=`<input data-rnin="${esc(id)}" value="${esc(rnOf(id)||nameOf(id)||"")}" style="width:100%;font:inherit">`; const i=h.querySelector("input"); i.focus(); i.select(); return}
-  if(b.dataset&&b.dataset.vacalt!=null){const w=VAC[+b.dataset.vacalt], box=$("#session"); box.querySelector("h2").textContent=w.t; box.querySelector("p.mute").textContent=w.n; box.querySelector("ul").innerHTML=w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join(""); return}
+  if(b.dataset&&b.dataset.vacalt!=null){const D=day(); D.vacAlt=+b.dataset.vacalt; if(D.vacDone) D.vacW=VAC[D.vacAlt].t; touch(AD()); persist(); renderToday(); return}
   if(b.id==="act-add"){actForm={type:"Basketball",min:60,int:"moderate"}; renderExtra(); return}
   if(b.id==="act-cancel"){actForm=null; renderExtra(); return}
   if(b.dataset&&b.dataset.actType){actForm.type=b.dataset.actType; renderExtra(); return}

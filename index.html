@@ -45,7 +45,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .unit{position:relative}.unit span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none;font-size:14px}
 .fbtn{width:100%;margin-top:12px}
 .frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}
-.chips.wrap{flex-wrap:wrap;overflow:visible}
+.chips.wrap{flex-wrap:wrap;overflow:visible;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
+html,body{overflow-x:hidden;max-width:100%}
+.card{min-width:0}
 input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
