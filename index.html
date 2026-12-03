@@ -77,6 +77,9 @@ select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:va
 @keyframes binShake{30%{transform:rotate(-8deg)}60%{transform:rotate(6deg)}100%{transform:none}}
 .ex.binning{opacity:0;height:0!important;margin:0!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden;transform:translateX(24px);transition:opacity .25s ease,transform .25s ease,height .3s ease .08s,margin .3s ease .08s,padding .3s ease .08s}
 @media (prefers-reduced-motion:reduce){.bin .lid,.ex.binning{transition:none}.bin.go svg{animation:none}}
+.pr-banner{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));z-index:91;transform:translate(-50%,-140%);background:linear-gradient(135deg,#f3b45a,#e0442b);color:#fff;font:800 20px/1 Barlow,system-ui,sans-serif;padding:14px 22px;border-radius:999px;box-shadow:0 10px 30px rgba(224,68,43,.45);display:flex;gap:10px;align-items:center;animation:prIn .55s cubic-bezier(.2,1.6,.4,1) forwards;white-space:nowrap}
+.pr-banner span{font-size:24px}.pr-banner.out{animation:prOut .5s ease forwards}
+@keyframes prIn{to{transform:translate(-50%,0)}}@keyframes prOut{from{transform:translate(-50%,0)}to{transform:translate(-50%,-160%);opacity:0}}
 input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}

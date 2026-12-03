@@ -201,7 +201,7 @@ function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); con
    <div class="chips" style="margin-top:6px">${["easy","good","hard"].map(f=>`<button class="chip${r.feel===f?" on":""}" data-feel="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
    <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next Saturday instead of moving on.</p>
    ${D.done&&D.run?`<div class="done-banner"><button class="ghost" id="reopen" style="min-height:32px;float:right;font-size:13px">Edit</button>Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
-function finishRun(){stopRest(); const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
+function finishRun(){stopRest(); setTimeout(()=>confetti(1),50); const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
   if(!feel){toast("Pick how it felt first");return} const before=growth();
   D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(AD())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(AD()); persist();
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
@@ -356,6 +356,23 @@ function celebrate(){const w=$("#figwrap"); if(av) av.flex();
     s.style.left=(50+Math.random()*20-10)+"%"; s.style.top="45%"; s.style.color=i%2?"var(--red)":"var(--steel)";
     s.style.setProperty("--dx",(Math.random()*120-60)+"px"); s.style.setProperty("--dy",(-30-Math.random()*60)+"px"); w.appendChild(s); setTimeout(()=>s.remove(),1300)}}
 
+/* full-screen confetti when you finish a workout; a bigger burst (and a banner) when you hit a PR */
+function confetti(power=1){if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv=document.createElement("canvas"), dpr=Math.min(2,devicePixelRatio||1), W=innerWidth, H=innerHeight; cv.width=W*dpr; cv.height=H*dpr;
+  cv.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:90"; document.body.appendChild(cv); const x=cv.getContext("2d"); x.scale(dpr,dpr);
+  const C=["#e0442b","#f3b45a","#7fb1d1","#3fae7a","#ffffff","#c86bd6"], n=Math.round(110*power), P=[];
+  for(let i=0;i<n;i++){const side=i%2?1:-1, burst=i<n*.55;   // half pops up from the bottom corners, half drifts down from the top
+    P.push(burst?{x:side<0?W*.08:W*.92,y:H*.92,vx:-side*(2+Math.random()*5),vy:-(11+Math.random()*7)*Math.min(1.25,.85+power*.2),
+      w:6+Math.random()*6,h:9+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.35,c:C[i%C.length],sh:i%4}
+      :{x:Math.random()*W,y:-20-Math.random()*H*.5,vx:(Math.random()-.5)*1.5,vy:2+Math.random()*2.5,w:6+Math.random()*6,h:9+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:C[i%C.length],sh:i%4})}
+  const t0=performance.now(), dur=2600+power*700;
+  (function f(t){const k=(t-t0)/dur; x.clearRect(0,0,W,H);
+    for(const p of P){p.vy+=.22; p.vx*=.992; p.vy=Math.min(p.vy,4.2+Math.sin(p.r)*.8); p.x+=p.vx+Math.sin(t/300+p.r)*.6; p.y+=p.vy; p.r+=p.vr;
+      x.save(); x.globalAlpha=Math.max(0,Math.min(1,(1-k)*2.2)); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c;
+      if(p.sh===0){x.beginPath(); x.arc(0,0,p.w*.45,0,7); x.fill()} else x.fillRect(-p.w/2,-p.h/2*Math.abs(Math.cos(p.r*2)),p.w,p.h*Math.abs(Math.cos(p.r*2))+1); x.restore()}
+    if(k<1) requestAnimationFrame(f); else cv.remove()})(t0)}
+function prBanner(txt){const b=document.createElement("div"); b.className="pr-banner"; b.innerHTML=`<span>🏆</span>${esc(txt)}`; document.body.appendChild(b); setTimeout(()=>b.classList.add("out"),2400); setTimeout(()=>b.remove(),3000)}
+
 /* ---------- today ---------- */
 function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!inVac()&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
@@ -477,6 +494,7 @@ function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm
     for(const [vid,[base,v]] of Object.entries(VAR_OF)){ if(vid===base) continue; const xs=(D.sets[vid]||[]).filter(x=>x&&x.done&&x.w>0); if(xs.length) v[2]=Math.max(...xs.map(x=>x.w)); } }
   touch(AD()); persist();
   const c0=strengthClass(); const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs; const c1=strengthClass();
+  confetti(n>0||after.level>before.level?1.8:1); if(n>0) setTimeout(()=>prBanner(`${n} new PR${n>1?"s":""}!`),250);
   if(c1.i!=null&&c0.i!=null&&c1.i>c0.i){setTimeout(()=>toast(`Class up! You're now ${c1.name}`),300);return}
   toast(after.level>before.level?`Level up! You're level ${after.level}`:n>0?`${n} new PR${n>1?"s":""}`:"Session logged")}
 
