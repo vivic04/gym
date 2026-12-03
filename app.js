@@ -383,15 +383,15 @@ const VAC=[
   {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
   {t:"10-min upper & core",n:"3 rounds. Use a backpack or a towel around a door handle for rows.",items:["Pike push-ups 6–10","Backpack or towel rows 12","Chair or bench dips 10","Dead bugs 10 each side"]},
   {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","10 min of the rest-day stretches"]}];
-function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), w=VAC[D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length];
-  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
-   <h2 style="margin-bottom:4px">${esc(w.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(w.n)}</p>
-   <ul style="margin:0 0 12px;padding-left:18px">${w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join("")}</ul>
-   <div class="chips wrap" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}" style="min-height:32px">${esc(x.t)}</button>`).join("")}</div>
-   <p class="mute small" style="margin:14px 0 6px">At a gym? Log a workout from your plan. You can rename exercises to the machines there and add your own.</p>
-   <div class="chips wrap">${Object.entries(P().sessions).filter(([k,x])=>x.kind!=="run"&&x.ex&&x.ex.length).sort((a,b)=>!!a[1].bro-!!b[1].bro).map(([k,x])=>`<button class="chip" data-vgym="${esc(k)}" style="min-height:32px">${esc(x.name)}</button>`).join("")}</div>
-   <button id="vac-done" style="width:100%;margin-top:12px" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
-   <p class="mute small" style="margin:10px 0 0">Did something bigger, like a hike or a swim? Log it under Extra activity and today's meals go up to match.</p>`}
+function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), wi=D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length, w=VAC[wi];
+  const gyms=Object.entries(P().sessions).filter(([k,x])=>x.kind!=="run"&&x.ex&&x.ex.length).sort((a,b)=>!!a[1].bro-!!b[1].bro);
+  box.innerHTML=`<div class="tip new" style="margin:0 0 12px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
+   <label class="fcol">Quick workout<select id="vac-pick">${VAC.map((x,i)=>`<option value="${i}"${i===wi?" selected":""}>${esc(x.t)}</option>`).join("")}</select></label>
+   <p class="mute small" style="margin:8px 0 4px">${esc(w.n)}</p>
+   <ul style="margin:0 0 10px;padding-left:18px">${w.items.map(i=>`<li style="margin:3px 0">${esc(i)}</li>`).join("")}</ul>
+   <button id="vac-done" style="width:100%" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
+   <label class="fcol" style="margin-top:16px">At the gym<select id="vac-gym"><option value="">Pick a workout to log…</option>${gyms.map(([k,x])=>`<option value="${esc(k)}">${esc(x.name)}</option>`).join("")}</select></label>
+   <p class="mute small" style="margin:6px 0 0">Opens the full workout. Rename exercises to the machines there and add your own.</p>`}
 function cycBanner(){if(!me||me.avatar!=="f") return ""; const i=cycInfo(), D=day(), m=cycMode(); if(!i||i.late) return "";
   if(!m&&!(D.cyc==="normal")) return "";
   const txt=m==="light"?"Period day "+i.day+": about 10% lighter, one less set on the big lifts, and a bit more rest. Stop 2–3 reps short of failure."
@@ -411,6 +411,8 @@ function saveRename(el){const id=el.dataset.rnin, nm=el.value.trim(), D=day(); D
   if(nm){D.rn[id]=nm; if(v){v.rn=v.rn||{}; v.rn[id]=nm; P().t=Date.now()}} else {delete D.rn[id]; if(v&&v.rn) delete v.rn[id]}
   const ve=(D.vex||[]).find(x=>x.id===id); if(ve&&nm) ve.name=nm; D.vg=1; touch(AD()); persist(); renderToday()}
 document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.rnin) saveRename(e.target)});
+document.addEventListener("change",e=>{const t=e.target; if(t.id==="vac-pick"){const D=day(); D.vacAlt=+t.value; if(D.vacDone) D.vacW=VAC[D.vacAlt].t; touch(AD()); persist(); renderToday()}
+  if(t.id==="vac-gym"&&t.value){const D=day(); D.session=t.value; D.vg=1; pick=null; touch(AD()); persist(); renderToday()}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.rnin) e.target.blur(); if(e.key==="Enter"&&e.target.id==="vex-name") $("#vex-add").click()});
 document.addEventListener("change",e=>{if(e.target.id!=="cyc-len"&&e.target.id!=="cyc-per") return; const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
   c.len=Math.min(40,Math.max(21,+$("#cyc-len").value||28)); c.per=Math.min(9,Math.max(2,+$("#cyc-per").value||5)); P().t=Date.now(); persist(); renderCycSettings(); renderToday()});
@@ -433,24 +435,29 @@ function renderToday(animate){
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur];
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
-  box.innerHTML=cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
-    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${fmt(sg.w)} lb today (up from ${fmt(sg.from)})</span>`;
-    else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${fmt(sg.w)} and build back up</span>`;
-    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(s.w)}×${s.r}`).join(", ")}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
-    else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${fmt(sg.w,sg.w%1?1:0)} instead of ${fmt(sg.base,sg.base%1?1:0)}</span>`;
+  box.innerHTML=`<div class="row" style="justify-content:flex-end;gap:6px;margin:0 0 8px"><span class="mute small">Weights in</span>${["lb","kg"].map(u=>`<button class="chip${WU()===u?" on":""}" data-wu="${u}" style="min-height:30px;padding:0 14px">${u}</button>`).join("")}</div>`+cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
+    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
+    else if(sg.kind==="stall") tip=`<span class="tip new">Stuck 3 sessions. Drop to ${wTxt(sg.w)} and build back up</span>`;
+    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(toU(s.w),toU(s.w)%1?1:0)}×${s.r}`).join(", ")} ${WU()}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
+    else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${wTxt(sg.w)} instead of ${wTxt(sg.base)}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
-    const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w??(sg.w??""); return `<span class="setn">${i+1}</span>
-      <input type="number" inputmode="decimal" step="2.5" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
+    const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w!=null?(WU()==="kg"&&s.kg!=null?s.kg:toU(s.w)):(sg.w!=null?toU(sg.w):""); return `<span class="setn">${i+1}</span>
+      <input type="number" inputmode="decimal" step="${WU()==="kg"?1:2.5}" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
     return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt?`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(bkOpt[0])}" style="min-height:30px;padding:0 12px;margin:2px 0 6px">⇄ Taken? Use ${esc(bkOpt[1])}</button>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
-      <div class="sets"><span></span><span class="lab">lb</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
+      <div class="sets"><span></span><span class="lab">${WU()}</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
    +(inVac(AD())?`<div class="row" style="gap:8px;margin-top:12px"><input id="vex-name" placeholder="Add an exercise, e.g. Hotel cable row" style="flex:1;min-width:0"><button class="ghost" id="vex-add">Add</button></div><button class="ghost" id="vac-quick" style="width:100%;margin-top:8px">Back to quick workouts</button>`:"")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
-function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; arr[i][f]=v===""?undefined:Number(v);
+const WU=()=>(P()&&P().wu)||"lb", KG=2.20462;
+const toU=lb=>lb==null||lb===""?lb:WU()==="kg"?Math.round(lb/KG*2)/2:+lb;   // stored lb -> shown value
+const wTxt=lb=>{const v=toU(lb); return `${fmt(v,v%1?1:0)} ${WU()}`};
+function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{};
+  if(f==="w"&&WU()==="kg"&&v!==""){arr[i].kg=Number(v); v=Math.round(Number(v)*KG*10)/10} else if(f==="w"){delete arr[i].kg}
+  arr[i][f]=v===""?undefined:Number(v);
   { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&sessEx(S).map(exFor).find(e=>e[0]===id);
     if(ex&&f==="r"&&i===rampSets(ex[3])-1){const n=rampSets(ex[3]), xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=upReps(ex,lw), lastS=arr[n-1];
       D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
@@ -714,6 +721,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={...(P().vacation||{}),from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
   if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
   if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; const n=Math.round((T(AD())-T(vac().from))/864e5); D.vacW=D.vacDone?VAC[D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length].t:undefined; if(!D.vacW) delete D.vacW; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.wu){P().wu=b.dataset.wu; P().t=Date.now(); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.vgym){const D=day(); D.session=b.dataset.vgym; D.vg=1; pick=null; touch(AD()); persist(); renderToday(); return}
   if(b.id==="vac-quick"){const D=day(); delete D.session; pick=null; touch(AD()); persist(); renderToday(); return}
   if(b.id==="vex-add"){const nm=($("#vex-name").value||"").trim(); if(!nm){$("#vex-name").focus(); return} const D=day(); D.vex=[...(D.vex||[]),{id:"vx_"+Date.now().toString(36),name:nm}]; D.vg=1; touch(AD()); persist(); renderToday(); return}
