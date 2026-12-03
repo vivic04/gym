@@ -50,6 +50,24 @@ html,body{overflow-x:hidden;max-width:100%}
 .card{min-width:0}
 select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 38px 0 12px;width:100%;
   -webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+#wrap{position:fixed;inset:0;z-index:80;display:none;background:#000;color:#fff;user-select:none;-webkit-user-select:none}
+#wrap.on{display:block}
+.w-bars{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px;z-index:3}
+.w-bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}.w-bars i.done{background:#fff}
+.w-x{position:absolute;top:calc(20px + env(safe-area-inset-top));right:12px;z-index:4;background:rgba(0,0,0,.25);color:#fff;border:0;border-radius:20px;min-height:36px;width:36px;font-size:16px}
+.w-s{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:70px 26px 40px;overflow:auto}
+.w-s.on{display:flex;animation:wIn .45s ease}
+@keyframes wIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.w-in{width:100%;max-width:440px}
+.w-k{text-transform:uppercase;letter-spacing:.12em;font-size:13px;font-weight:700;opacity:.8;margin-bottom:14px}
+.w-h{font-size:56px;line-height:1;margin:0 0 14px}
+.w-big{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.w-lab{opacity:.8;margin:6px 0 18px}
+.w-row{display:flex;gap:24px}.w-row>div{flex:1}.w-row .w-big{font-size:40px}
+.w-p{font-size:18px;line-height:1.45;margin:10px 0}
+.w-list>div{display:flex;justify-content:space-between;gap:12px;font-size:20px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.18)}
+.w-tips>div{background:rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;margin:0 0 10px}.w-tips b{font-size:18px}.w-tips p{margin:6px 0 0;opacity:.9;line-height:1.4}
+.w-btn{margin-top:14px;width:100%;min-height:50px;border:0;border-radius:25px;background:#fff;color:#111;font-weight:800;font-size:17px}
 input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -143,8 +161,9 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
 .st-t{flex:none;font-family:"Barlow Condensed";font-size:18px;color:var(--mute)}.st-row.on .st-n{background:var(--steel);color:#fff}.st-row.on b{color:var(--steel)}
 .st-row.past{opacity:.45}.st-row.past .st-n{background:var(--ok);color:#fff}
 .daynav{min-height:28px;width:28px;padding:0;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1;vertical-align:middle}.daynav:disabled{opacity:.3}
-#resttimer{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:8;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 10px 8px 16px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-#resttimer b{font-family:"Barlow Condensed";font-size:26px;min-width:56px}#resttimer button{min-height:36px;padding:0 12px;background:rgba(255,255,255,.14);color:inherit;font-size:14px}
+#resttimer{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:8;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 6px 6px 16px;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:nowrap}
+#resttimer span{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6;line-height:1}
+#resttimer b{font:700 24px/1 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;min-width:62px;text-align:center;margin-right:2px}#resttimer button{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font-size:14px;font-weight:700;line-height:1}
 #resttimer.go{background:var(--ok);color:#fff}#resttimer[hidden]{display:none}
 .howbtn{min-height:30px;padding:0 10px;font-size:13px;margin:6px 8px 0 0;background:transparent;border:1px solid var(--line);color:var(--steel)}.howbtn.on{background:var(--steel2)}
 .howto{background:var(--steel2);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px}.howto[hidden]{display:none}.howto ul{margin:0 0 8px;padding-left:18px}.howto li{margin:2px 0}
@@ -216,6 +235,7 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
   </div>
   <div class="card">
     <div class="row"><h3>Strength</h3><span class="sp"></span><span class="mute small" id="lift-unit">Strength index</span></div>
+    <div class="row" id="lift-range" style="gap:6px;margin:8px 0 0"></div>
     <div id="si-head" style="margin:8px 0 2px"></div>
     <div class="chips" id="lift-chips" style="margin:10px 0"></div>
     <div class="fig" id="lift-fig"><svg></svg></div>
@@ -230,6 +250,8 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
     <h3 style="margin-bottom:6px">Recent sessions</h3>
     <table><tbody id="recent"></tbody></table>
   </div>
+  <button id="wrap-open" class="ghost" style="width:100%;margin:6px 0 10px;min-height:52px;font-weight:700">✨ Quarterly review</button>
+  <p class="mute small" style="text-align:center;margin:0 0 16px">Fills in as the quarter goes. Pops up on its own when a new quarter starts.</p>
 </section>
 
 <section class="view" id="v-recovery">

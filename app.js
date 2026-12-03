@@ -124,7 +124,7 @@ const fmt=(n,d=0)=>Number(n).toLocaleString(undefined,{maximumFractionDigits:d,m
 const fmtD=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
 const LS={get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let cfg=LS.get("gym.cfg",{}); let me=null; let db=null; let pick=null; let liftSel=null;
+let cfg=LS.get("gym.cfg",{}); let me=null; let db=null; let pick=null; let liftSel=null, liftRange="year";
 // migrate single-user data from the first version
 (()=>{const old=LS.get("gym.v1",null); if(old&&!LS.get("gym.v2.vihaan",null)){LS.set("gym.v2.vihaan",old)}})();
 function blank(pid){return {days:{},plan:{...JSON.parse(JSON.stringify(DEFAULT_PLANS[pid])),t:0},names:{},profile:{id:pid}}}
@@ -511,20 +511,23 @@ function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id 
 /* Strength index: every lift's estimated 1-rep max relative to its own first session (100 = where it started), averaged across lifts.
    A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
 function liftSeries(id){return history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0)}
-function strengthIndex(){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(h.length) S[id]=h}
-  const dates=[...new Set(Object.values(S).flatMap(h=>h.map(p=>p.d)))].sort(); const out=[];
-  for(const d of dates){const r=[]; for(const h of Object.values(S)){if(h[0].d>d) continue; let cur=h[0]; for(const p of h){if(p.d<=d) cur=p; else break} r.push(cur.v/h[0].v)}
+function strengthIndex(from){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(!h.length) continue; const pre=from?h.filter(p=>p.d<from).pop():null, inr=from?h.filter(p=>p.d>=from):h; if(!inr.length&&!pre) continue; S[id]={base:(pre||inr[0]).v,pre,h:inr}}
+  const dates=[...new Set(Object.values(S).flatMap(x=>x.h.map(p=>p.d)))].sort(); const out=[];
+  if(from&&Object.values(S).some(x=>x.pre)&&(!dates.length||dates[0]>from)) out.push({d:from,v:100,n:Object.values(S).filter(x=>x.pre).length});
+  for(const d of dates){const r=[]; for(const x of Object.values(S)){if(!x.pre&&x.h[0].d>d) continue; let cur=x.pre||x.h[0]; for(const p of x.h){if(p.d<=d) cur=p; else break} r.push(cur.v/x.base)}
     r.sort((a,b)=>a-b); const t=r.length>4?r.slice(1,-1):r; out.push({d,v:100*t.reduce((a,b)=>a+b,0)/t.length,n:r.length})}
   return out}
-const liftChange=id=>{const h=liftSeries(id); return h.length>1?(h[h.length-1].v/h[0].v-1)*100:null};
+const liftChange=(id,from)=>{let h=liftSeries(id); if(from){const pre=h.filter(p=>p.d<from).pop(); h=[...(pre?[pre]:[]),...h.filter(p=>p.d>=from)]} return h.length>1?(h[h.length-1].v/h[0].v-1)*100:null};
 function renderLiftChips(){const ids=liftIds(); if(liftSel!=="all"&&!ids.includes(liftSel)) liftSel="all";
-  const ch=Object.fromEntries(ids.map(id=>[id,liftChange(id)])); const order=[...ids].sort((a,b)=>(ch[b]??-1e9)-(ch[a]??-1e9));
+  const ch=Object.fromEntries(ids.map(id=>[id,liftChange(id,liftRange==="year"?today().slice(0,4)+"-01-01":null)])); const order=[...ids].sort((a,b)=>(ch[b]??-1e9)-(ch[a]??-1e9));
   $("#lift-chips").innerHTML=(ids.length?`<button class="chip${liftSel==="all"?" on":""}" data-lift="all">Overall</button>`:"")+order.map(id=>`<button class="chip${id===liftSel?" on":""}" data-lift="${esc(id)}">${esc(nameOf(id))}${ch[id]!=null?` <span style="opacity:.7;font-weight:500">${ch[id]>=0?"+":""}${fmt(ch[id],0)}%</span>`:""}</button>`).join("")}
 function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H=svg.clientHeight||220,pad={l:38,r:10,t:10,b:22};
-  const all=liftSel==="all"; $("#lift-unit").textContent=all?"Strength index · start = 100":"est. 1-rep max, lb";
-  if(all){const si=strengthIndex(); if(!si.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your strength index</text>`; $("#si-head").innerHTML=""; $("#lift-note").textContent=""; return}
+  const all=liftSel==="all"; $("#lift-unit").textContent=all?(liftRange==="year"?"100 = where you ended last year":"Strength index · start = 100"):"est. 1-rep max, lb";
+  const yr=today().slice(0,4)+"-01-01", from=liftRange==="year"?yr:null;
+  $("#lift-range").innerHTML=[["year","This year"],["all","All time"]].map(([k,l])=>`<button class="chip${liftRange===k?" on":""}" data-lr="${k}" style="min-height:28px;padding:0 12px;font-size:13px">${l}</button>`).join("");
+  if(all){const si=strengthIndex(from); if(!si.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your strength index</text>`; $("#si-head").innerHTML=""; $("#lift-note").textContent=""; return}
     const last=si[si.length-1], m30=si.filter(p=>T(p.d)<=T(last.d)-30*864e5).pop();
-    $("#si-head").innerHTML=`<span style="font:700 40px/1 var(--display,inherit)">${fmt(last.v,0)}</span> <span class="mute">${last.v>=100?"+":""}${fmt(last.v-100,0)}% since you started${m30?` · ${last.v-m30.v>=0?"+":""}${fmt(last.v-m30.v,1)} pts in 30 days`:""}</span>`;
+    $("#si-head").innerHTML=`<span style="font:700 40px/1 var(--display,inherit)">${fmt(last.v,0)}</span> <span class="mute">${last.v>=100?"+":""}${fmt(last.v-100,0)}% ${from?"this year":"since you started"}${m30?` · ${last.v-m30.v>=0?"+":""}${fmt(last.v-m30.v,1)} pts in 30 days`:""}</span>`;
     const vs=si.map(p=>p.v), lo=Math.floor(Math.min(96,...vs)/5)*5, hi=lo+Math.max(20,Math.ceil((Math.max(104,...vs)-lo)/20)*20);
     const t0=T(si[0].d),t1=Math.max(T(last.d),t0+14*864e5); const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b);
     const line=si.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.v)}`).join(" ");
@@ -535,7 +538,7 @@ function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H
     $("#lift-note").textContent=`Average of ${last.n} lifts, each measured against its own first session. Tap a lift to see it on its own.`; return}
   $("#si-head").innerHTML="";
   if(!liftSel){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your lifts</text>`;$("#lift-note").textContent="";return}
-  const h=history(liftSel).map(x=>({d:x.date,v:best(x.sets)}));
+  let h=history(liftSel).map(x=>({d:x.date,v:best(x.sets)})); if(from){const pre=h.filter(p=>p.d<from).pop(), inr=h.filter(p=>p.d>=from); h=inr.length?(pre?[{d:from,v:pre.v},...inr]:inr):(pre?[pre]:h)}
   const lo=Math.floor(Math.min(...h.map(p=>p.v))*0.92), hi=Math.ceil(Math.max(...h.map(p=>p.v))*1.05);
   const t0=T(h[0].d),t1=Math.max(T(h[h.length-1].d),t0+14*864e5);
   const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b);
@@ -544,6 +547,7 @@ function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H
    +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(h[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(h[h.length-1].d)}</text>`;
   const ch=h.length>1?(h[h.length-1].v/h[0].v-1)*100:0;
   $("#lift-note").textContent=h.length>1?`${ch>=0?"+":""}${fmt(ch,0)}% since ${fmtD(h[0].d)} across ${h.length} sessions.`:"One session so far."}
+$("#lift-range")&&$("#lift-range").addEventListener("click",e=>{const b=e.target.closest("[data-lr]"); if(!b) return; liftRange=b.dataset.lr; renderLiftChips(); drawLift()});
 $("#lift-chips").addEventListener("click",e=>{const b=e.target.closest("[data-lift]"); if(!b) return; liftSel=b.dataset.lift; renderLiftChips(); drawLift()});
 new ResizeObserver(()=>{if(me&&$("#v-progress").classList.contains("on")){drawBW();drawLift()}}).observe($("#bw-fig"));
 
@@ -757,7 +761,7 @@ function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
-function merge(a,b){if(!b) return a; const out={...a,varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
+function merge(a,b){if(!b) return a; const out={...a,wraps:{...((b&&b.wraps)||{}),...(a.wraps||{})},varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
   for(const [d,v] of Object.entries(b.days||{})) if(!out.days[d]||(v.t||0)>(out.days[d].t||0)) out.days[d]=v;
   if(b.plan&&b.plan.sessions&&(b.plan.t||0)>((a.plan&&a.plan.t)||0)) out.plan=b.plan;
   if(b.profile&&((b.profile.t||0)>((a.profile&&a.profile.t)||0))) out.profile=b.profile; return out}
@@ -856,7 +860,7 @@ async function pinStep(p){let local=loadUser(p.id);
   enter(p)}
 function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; HEALTH=LS.get("gym.health."+p.id,{})||{}; MEALS=LS.get("gym.meals."+p.id,null); db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
-  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(maybePopup,900)}
+  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(()=>{if(!maybeWrap()) maybePopup()},900)}
 
 /* ---------- boot ---------- */
 const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
@@ -868,4 +872,92 @@ if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update(); document.addEventListener("visibilitychange",()=>{if(!document.hidden) r.update()})}).catch(()=>{});
   let reloaded=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded) return; reloaded=true; location.reload()});
 }
+/* ---------- Quarterly review ("Wrapped") ----------
+   Everything is computed from your logs: no manual steps. It pops up once in the first 3 weeks of a new quarter
+   (covering the quarter that just ended), and Progress → "Quarterly review" opens it any time (quarter so far).
+   Each finished quarter's numbers are also saved in your log under db.wraps["2026-Q4"] for the year-end review. */
+const liftName=id=>{const n=nameOf(id); return n&&n!==id?n:id.replace(/_/g," ").replace(/^./,c=>c.toUpperCase())};
+const qOf=d=>{const y=+d.slice(0,4), q=Math.floor((+d.slice(5,7)-1)/3); return {y,q,key:`${y}-Q${q+1}`,from:`${y}-${String(q*3+1).padStart(2,"0")}-01`,to:iso(new Date(y,q*3+3,0,12))}};
+const prevQ=d=>{const c=qOf(d); return qOf(iso(new Date(T(c.from)-864e5)))};
+function wrapStats(Q){const to=Q.to<today()?Q.to:today(), inQ=d=>d>=Q.from&&d<=to, ds=sortedDays().filter(inQ);
+  const st={key:Q.key,from:Q.from,to,unit:WU()};
+  const lifts=ds.filter(d=>db.days[d].done&&db.days[d].session&&!(P().sessions[db.days[d].session]||{}).kind);
+  st.sessions=lifts.length; st.vacWorkouts=ds.filter(d=>db.days[d].vacDone).length;
+  let sets=0,vol=0; for(const d of ds) for(const a of Object.values(db.days[d].sets||{})) for(const s of a||[]) if(s&&s.done&&s.w>0&&s.r>0){sets++; vol+=s.w*s.r}
+  st.sets=sets; st.volume=Math.round(vol);
+  const weeks=Math.max(1,(T(to)-T(Q.from))/6048e5+1/7), perWeek=(P().week||[]).filter(Boolean).length||4;
+  const vacDays=ds.filter(d=>db.days[d].vg||db.days[d].vacDone).length;
+  st.perWeek=+(st.sessions/weeks).toFixed(1); st.consistency=Math.min(1,(st.sessions+ds.filter(d=>db.days[d].run&&db.days[d].done).length)/Math.max(1,weeks*perWeek-vacDays/7*perWeek));
+  const dow=[0,0,0,0,0,0,0]; for(const d of lifts) dow[new Date(d+"T12:00").getDay()]++; st.favDay=st.sessions?["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][dow.indexOf(Math.max(...dow))]:null;
+  // strength
+  const si=strengthIndex(), a=si.filter(p=>p.d<Q.from).pop()||si.find(p=>inQ(p.d))||null, b=si.filter(p=>p.d<=to).pop()||null;
+  st.si=a&&b&&b.d>=Q.from?{from:a.v,to:b.v,chg:b.v/a.v-1}:null;
+  const lc=[]; for(const id of liftIds()){const h=liftSeries(id), before=h.filter(p=>p.d<Q.from).pop(), inq=h.filter(p=>inQ(p.d)); if(!inq.length) continue;
+    const s0=before||inq[0], s1=inq[inq.length-1]; if(s0===s1) continue; lc.push({id,name:liftName(id),from:s0.v,to:s1.v,chg:s1.v/s0.v-1,n:inq.length})}
+  lc.sort((x,y)=>y.chg-x.chg); st.lifts=lc; st.top=lc.filter(l=>l.chg>0.005).slice(0,3); st.stuck=lc.filter(l=>l.chg<=0.005&&l.n>=3).slice(-3).reverse();
+  let prs=0; for(const id of liftIds()){let mx=0; for(const p of liftSeries(id)){if(p.v>mx+0.01){if(mx>0&&inQ(p.d)) prs++; mx=p.v}}} st.prs=prs;
+  // body
+  const bw=ds.filter(d=>db.days[d].bw); st.bw=bw.length>=2?{from:db.days[bw[0]].bw,to:weekAvg(bw[bw.length-1])||db.days[bw[bw.length-1]].bw}:null;
+  if(st.bw){st.bw.chg=st.bw.to-st.bw.from; const months=Math.max(.5,(T(bw[bw.length-1])-T(bw[0]))/(30*864e5)); st.bw.perMonth=st.bw.chg/months}
+  st.goal=(MEALS&&MEALS.goal)||(me.id==="vihaan"?"bulk":"maintain");
+  // cardio & recovery
+  const runs=ds.filter(d=>db.days[d].run&&db.days[d].done); st.runs=runs.length; st.km=+runs.reduce((s,d)=>s+(db.days[d].run.km||0),0).toFixed(1); st.longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0));
+  st.runSteps=runStep()-runStep(Q.from);
+  const sl=ds.map(sleepOf).filter(h=>h>0); st.sleep=sl.length>=3?+(sl.reduce((x,y)=>x+y,0)/sl.length).toFixed(1):null;
+  const tracked=ds.filter(d=>{const D=db.days[d]; return D.walk1||D.walk2||D.stretch||D.done||D.bw}).length||ds.length||1;
+  st.walks=ds.reduce((s,d)=>s+(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0),0); st.walkRate=st.walks/(tracked*2);
+  st.stretch=ds.filter(d=>db.days[d].stretch).length;
+  const ex=ds.flatMap(d=>db.days[d].extra||[]); st.extras=ex.length; st.extraKcal=ex.reduce((s,x)=>s+(x.kcal||0),0);
+  // food (from the cookbook log)
+  const fd=ds.filter(d=>{const t=mealTot(d); return t&&t.p>0});
+  if(fd.length>=3){st.food={days:fd.length,protein:fd.filter(proteinHit).length/fd.length};
+    const kc=fd.map(d=>mealTot(d).kcal), tg=fd.map(d=>(MEALS.byDay&&MEALS.byDay[d]&&MEALS.byDay[d].kcal)||(MEALS.targets||{}).kcal||0);
+    st.food.kcalRatio=tg.every(Boolean)?kc.reduce((x,y)=>x+y,0)/tg.reduce((x,y)=>x+y,0):null;
+    const fib=fd.map(d=>{const D=MEALS.days[d]; let f=0; for(const [id] of SLOTS) if(D[id]) f+=D[id].fib||0; for(const x of D._x||[]) f+=x.fib||0; return f}); st.food.fiber=Math.round(fib.reduce((x,y)=>x+y,0)/fib.length)}
+  return st}
+// what grew, what didn't, and what to try: plain rules on the numbers above
+function wrapVerdict(st){const up=[],down=[],tips=[]; const pct=x=>`${x>=0?"+":""}${fmt(x*100,0)}%`;
+  if(st.si){if(st.si.chg>=0.03) up.push(`Strength index ${pct(st.si.chg)}`); else if(st.si.chg<0.01){down.push(`Strength index flat (${pct(st.si.chg)})`); tips.push(["Make the last set count","Most of your lifts stopped moving. Take the last set of each lift to true failure and add weight the moment you hit the top of the rep range twice."])}}
+  if(st.top.length) up.push(`${st.top[0].name} ${pct(st.top[0].chg)}`);
+  if(st.prs>=5) up.push(`${st.prs} personal records`);
+  if(st.stuck.length){down.push(`Stuck: ${st.stuck.map(l=>l.name).join(", ")}`); tips.push([`Unstick ${st.stuck[0].name}`,"Drop the weight 10%, build back up over 3 sessions, or swap it for its backup machine for 4 weeks."])}
+  if(st.sessions){if(st.consistency>=0.8) up.push(`Showed up ${fmt(st.consistency*100,0)}% of the time`); else if(st.consistency<0.65){down.push(`Consistency ${fmt(st.consistency*100,0)}%`); tips.push(["Protect your training days",`Put your sessions in your calendar like meetings. ${st.favDay?`${st.favDay} is your most reliable day, so start the week there.`:""} A 30-minute version beats skipping.`])}}
+  if(st.bw){const pm=st.bw.perMonth;
+    if(st.goal==="bulk"){if(pm>=0.2&&pm<=0.6) up.push(`Lean bulk on pace (${pm>=0?"+":""}${fmt(pm,2)} kg a month)`); else if(pm<0.2){down.push(`Bodyweight barely moved (${pm>=0?"+":""}${fmt(pm,2)} kg a month)`); tips.push(["Eat a bit more","Add about 200 kcal a day (a shake with milk, or PB toast). Aim for +0.25–0.5 kg a month."])} else {down.push(`Gaining fast (+${fmt(pm,2)} kg a month)`); tips.push(["Slow the bulk","Trim about 150 kcal a day, mostly from snacks and oils. Faster than 0.5 kg a month is mostly fat."])}}
+    else {if(Math.abs(st.bw.chg)<=1) up.push(`Weight steady (${st.bw.chg>=0?"+":""}${fmt(st.bw.chg,1)} kg)`); else down.push(`Weight ${st.bw.chg>0?"up":"down"} ${fmt(Math.abs(st.bw.chg),1)} kg`)}}
+  if(st.runs){if(st.runSteps>=3) up.push(`Running: ${st.runSteps} steps further on the plan`); if(st.longest>=5) up.push(`Longest run ${fmt(st.longest,1)} km`)}
+  if(st.sleep!=null){if(st.sleep>=7.3) up.push(`Sleep ${fmt(st.sleep,1)} h a night`); else if(st.sleep<7){down.push(`Sleep ${fmt(st.sleep,1)} h a night`); tips.push(["Sleep is the cheapest gain",`You averaged ${fmt(st.sleep,1)} h. Set a phone-down alarm 30 minutes before bed to get to 7.5 h.`])}}
+  if(st.walkRate<0.3){down.push("Few post-meal walks"); tips.push(["Walk after meals","10 minutes after lunch and dinner. It helps digestion and blood sugar, and it counts toward recovery."])} else if(st.walkRate>=0.6) up.push("Regular post-meal walks");
+  if(st.food){if(st.food.protein>=0.7) up.push(`Protein hit on ${fmt(st.food.protein*100,0)}% of days`); else {down.push(`Protein hit on ${fmt(st.food.protein*100,0)}% of days`); tips.push(["Close the protein gap","A shake after the gym and Greek yogurt at breakfast cover most of it."])}
+    if(st.food.fiber!=null&&st.food.fiber<25){down.push(`Fiber ${st.food.fiber} g a day`); tips.push(["More fiber","Add a fruit at breakfast and dal or chickpeas at lunch."])}}
+  if(st.stretch<Math.max(2,(T(st.to)-T(st.from))/6048e5*0.5)) tips.push(["Stretch once a week","Do the rest-day stretch routine on your rest day. 15 minutes keeps the lifts moving well."]);
+  if(!tips.length) tips.push(["Keep going","Everything's moving the right way. Next quarter, try beating your top 3 lifts by another 5%."]);
+  return {up:up.slice(0,5),down:down.slice(0,5),tips:tips.slice(0,3)}}
+const qName=Q=>`Q${Q.q+1} ${Q.y}`;
+function wrapSlides(Q){const st=wrapStats(Q), v=wrapVerdict(st), u=WU(), done=Q.to<today(), S=[];
+  const big=(n,l)=>`<div class="w-big">${n}</div><div class="w-lab">${l}</div>`;
+  S.push([`linear-gradient(160deg,#e0442b,#7a1d4f)`,`<div class="w-k">${done?"Your quarter, wrapped":"Your quarter so far"}</div><h1 class="w-h">${qName(Q)}</h1><p class="w-p">${me.name}, here's how ${new Date(Q.from+"T12:00").toLocaleDateString(undefined,{month:"long"})} to ${new Date(st.to+"T12:00").toLocaleDateString(undefined,{month:"long",day:"numeric"})} went.</p><p class="w-p" style="opacity:.7">Tap to continue</p>`]);
+  if(st.sessions||st.vacWorkouts) S.push([`linear-gradient(160deg,#1f6f5c,#0c2f3a)`,`<div class="w-k">You showed up</div>${big(st.sessions,"workouts")}<div class="w-row"><div>${big(fmt(st.sets),"sets")}</div><div>${big(fmt(Math.round(toU(st.volume)/1000))+"k",u+" lifted")}</div></div><p class="w-p">${st.perWeek} a week${st.favDay?` · ${st.favDay} was your day`:""}${st.vacWorkouts?` · plus ${st.vacWorkouts} vacation workouts`:""}.${st.volume>8000?` That's about ${fmt(Math.round(st.volume/3300))} cars' worth of weight.`:""}</p>`]);
+  if(st.si||st.top.length) S.push([`linear-gradient(160deg,#2d5d7b,#151a3a)`,`<div class="w-k">Strength</div>${st.si?big(`${st.si.chg>=0?"+":""}${fmt(st.si.chg*100,1)}%`,`strength index, ${fmt(st.si.from,0)} → ${fmt(st.si.to,0)}`):""}${st.prs?`<p class="w-p">${st.prs} personal record${st.prs>1?"s":""}</p>`:""}${st.top.length?`<div class="w-list">${st.top.map((l,i)=>`<div><span>${i+1}. ${esc(l.name)}</span><b>+${fmt(l.chg*100,0)}%</b></div>`).join("")}</div>`:""}`]);
+  if(st.bw||st.runs||st.sleep!=null) S.push([`linear-gradient(160deg,#a15c07,#3a1f0c)`,`<div class="w-k">Body & engine</div>${st.bw?big(`${st.bw.chg>=0?"+":""}${fmt(st.bw.chg,1)} kg`,`bodyweight, ${fmt(st.bw.from,1)} → ${fmt(st.bw.to,1)}`):""}<div class="w-row">${st.runs?`<div>${big(st.runs,`runs · ${fmt(st.km,1)} km`)}</div>`:""}${st.sleep!=null?`<div>${big(fmt(st.sleep,1)+" h","avg sleep")}</div>`:""}${!st.runs&&st.sleep==null?`<div>${big(st.walks,"post-meal walks")}</div>`:""}</div>${st.extras?`<p class="w-p">+ ${st.extras} extra activities (${fmt(st.extraKcal)} kcal)</p>`:""}`]);
+  if(st.food) S.push([`linear-gradient(160deg,#5b3a9b,#1d1340)`,`<div class="w-k">Fuel</div>${big(fmt(st.food.protein*100,0)+"%","of logged days hit protein")}<div class="w-row">${st.food.kcalRatio?`<div>${big(fmt(st.food.kcalRatio*100,0)+"%","of calorie target")}</div>`:""}<div>${big(st.food.fiber+" g","fiber a day")}</div></div><p class="w-p">${st.food.days} days of food logged.</p>`]);
+  S.push([`linear-gradient(160deg,#1f6f5c,#2d5d7b)`,`<div class="w-k">Where you grew</div><div class="w-list">${(v.up.length?v.up:["Logging started. Next quarter has a baseline to beat"]).map(x=>`<div><span>↑ ${esc(x)}</span></div>`).join("")}</div>`]);
+  if(v.down.length) S.push([`linear-gradient(160deg,#7a1d4f,#2b1030)`,`<div class="w-k">Where you didn't (yet)</div><div class="w-list">${v.down.map(x=>`<div><span>→ ${esc(x)}</span></div>`).join("")}</div>`]);
+  S.push([`linear-gradient(160deg,#e0442b,#a15c07)`,`<div class="w-k">Try this next quarter</div><div class="w-tips">${v.tips.map(([t,b])=>`<div><b>${esc(t)}</b><p>${esc(b)}</p></div>`).join("")}</div><button class="w-btn" id="wrap-close2">Let's go</button>`]);
+  return {S,st,v}}
+let wrapI=0, wrapN=0;
+function openWrap(Q){const {S,st,v}=wrapSlides(Q); wrapI=0; wrapN=S.length;
+  db.wraps=db.wraps||{}; const w=db.wraps[Q.key]||{}; w.seen=true; if(Q.to<today()||!w.final){w.stats=st; w.verdict=v; w.at=new Date().toISOString(); if(Q.to<today()) w.final=true} db.wraps[Q.key]=w; persist();
+  let el=$("#wrap"); if(!el){el=document.createElement("div"); el.id="wrap"; document.body.appendChild(el)}
+  el.innerHTML=`<div class="w-bars">${S.map(()=>`<i><b></b></i>`).join("")}</div><button class="w-x" id="wrap-close" aria-label="Close">✕</button>${S.map(([bg,html],i)=>`<section class="w-s" style="background:${bg}" data-i="${i}"><div class="w-in">${html}</div></section>`).join("")}`;
+  el.classList.add("on"); wrapGo(0)}
+function wrapGo(i){wrapI=Math.max(0,Math.min(wrapN-1,i)); $$("#wrap .w-s").forEach((s,k)=>s.classList.toggle("on",k===wrapI)); $$("#wrap .w-bars i").forEach((b,k)=>b.classList.toggle("done",k<=wrapI))}
+function closeWrap(){const el=$("#wrap"); if(el) el.classList.remove("on")}
+document.addEventListener("click",e=>{const el=e.target.closest("#wrap"); if(!el) {if(e.target.closest("#wrap-open")) openWrap(qOf(today())); return}
+  if(e.target.closest("#wrap-close,#wrap-close2")){closeWrap(); return}
+  const x=e.clientX/innerWidth; wrapGo(wrapI+(x<0.3?-1:1))});
+// pops up once, in the first 3 weeks of a new quarter, for the quarter that just ended (only if there's something to show)
+function maybeWrap(){if(!me||!db) return false; const Q=prevQ(today()); if(T(today())-T(qOf(today()).from)>21*864e5) return false;
+  if(db.wraps&&db.wraps[Q.key]&&db.wraps[Q.key].seen) return false; if(!sortedDays().some(d=>d>=Q.from&&d<=Q.to&&db.days[d].done)) return false; openWrap(Q); return true}
+
 }
