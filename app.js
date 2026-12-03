@@ -173,10 +173,13 @@ function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbel
 // reps the last set needs before going up: 8, or the bottom of the range if that's higher (e.g. 10 on a 10–15 calf raise);
 // light dumbbells (15 lb and under) need 3 more, since a 5 lb jump there is huge
 function upReps(ex,w){const lo=+ex[4]||8, hi=+ex[5]||12; let n=Math.min(hi,Math.max(8,lo)); if(w>0&&w<=15) n=Math.min(n+3,hi+3); return n}
-// A lift has plateaued when none of the last 3 sessions beat the one before them:
-// not a heavier top weight, and not more reps at that weight (total reps across sets counts). Needs 4 sessions.
-const PLATEAU_N=4;
-function plateau(h){if(h.length<PLATEAU_N) return false; const l=h.slice(-PLATEAU_N);
+// A lift has plateaued after N sessions in a row that don't beat the one before them: not a heavier top weight,
+// and not more reps at that weight (total reps across sets counts). N follows your strength class, because
+// beginners should improve every workout and advanced lifters move over weeks.
+const STALL_BY_CLASS={Unranked:1,Rookie:1,Novice:2,Intermediate:3,Advanced:5,Elite:6,Legend:6};
+let stallMemo={t:0,who:null,n:3};
+function stallN(){if(me&&stallMemo.who===me.id&&Date.now()-stallMemo.t<3000) return stallMemo.n; let n=3; try{n=STALL_BY_CLASS[strengthClass().name]||3}catch(e){} stallMemo={t:Date.now(),who:me&&me.id,n}; return n}
+function plateau(h){const PLATEAU_N=stallN()+1; if(h.length<PLATEAU_N) return false; const l=h.slice(-PLATEAU_N);
   const top=x=>Math.max(...x.sets.map(s=>s.w||0)), reps=(x,w)=>x.sets.filter(s=>s.w===w).reduce((a,s)=>a+(s.r||0),0);
   let bw=top(l[0]), br=reps(l[0],bw); if(!(bw>0)) return false;
   // a lighter session means you dropped to rebuild (or swapped machines): the count restarts from there
@@ -465,7 +468,7 @@ function renderToday(animate){
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
   box.innerHTML=`<div class="row" style="justify-content:flex-end;gap:6px;margin:0 0 8px"><span class="mute small">Weights in</span>${["lb","kg"].map(u=>`<button class="chip${WU()===u?" on":""}" data-wu="${u}" style="min-height:30px;padding:0 14px">${u}</button>`).join("")}</div>`+cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())?null:bkOption(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=rampSets(nsets); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
-    else if(sg.kind==="stall") tip=`<span class="tip new">No progress in ${PLATEAU_N} sessions. Drop to ${wTxt(sg.w)} and build back up</span>`;
+    else if(sg.kind==="stall") tip=`<span class="tip new">No progress in ${stallN()} session${stallN()>1?"s":""}. Drop to ${wTxt(sg.w)} and build back up</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(toU(s.w),toU(s.w)%1?1:0)}×${s.r}`).join(", ")} ${WU()}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
     else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${wTxt(sg.w)} instead of ${wTxt(sg.base)}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
@@ -648,7 +651,7 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   // stalled lift
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(!plateau(h)) continue; const tw=[Math.max(...h[h.length-1].sets.map(s=>s.w))];
     {out.push({id:"stall-"+e[0],k:"stall",big:wTxt(tw[0]),title:`${e[1].replace(" (each arm)","")} has stalled`,
-      body:`No heavier weight and no extra reps in ${PLATEAU_N} sessions (now ${wTxt(tw[0])}). Push your last set to 0–1 reps from failure, or add one rep per set before adding weight.`}); break}
+      body:`No heavier weight and no extra reps in ${stallN()} session${stallN()>1?"s":""} (now ${wTxt(tw[0])}). Push your last set to 0–1 reps from failure, or add one rep per set before adding weight.`}); break}
     if(out.some(o=>o.id.startsWith("stall-"))) break}
   const dd=new Date().getDate(); if(dd<=3&&all.length>=14) out.unshift({id:"monthly-"+today().slice(0,7),k:"trend",big:new Date().toLocaleDateString(undefined,{month:"short"}),title:"Monthly check-in",
     body:"New month. Message Claude \"monthly check-in\" and it will review your logs and adjust your plan."});
@@ -929,7 +932,7 @@ function wrapStats(Q){const to=Q.to<today()?Q.to:today(), inQ=d=>d>=Q.from&&d<=t
   st.si=a&&b&&b.d>=Q.from?{from:a.v,to:b.v,chg:b.v/a.v-1}:null;
   const lc=[]; for(const id of liftIds()){const h=liftSeries(id), before=h.filter(p=>p.d<Q.from).pop(), inq=h.filter(p=>inQ(p.d)); if(!inq.length) continue;
     const s0=before||inq[0], s1=inq[inq.length-1]; if(s0===s1) continue; lc.push({id,name:liftName(id),from:s0.v,to:s1.v,chg:s1.v/s0.v-1,n:inq.length})}
-  lc.sort((x,y)=>y.chg-x.chg); st.lifts=lc; st.top=lc.filter(l=>l.chg>0.005).slice(0,3); st.stuck=lc.filter(l=>l.chg<=0.005&&l.n>=PLATEAU_N).slice(-3).reverse();
+  lc.sort((x,y)=>y.chg-x.chg); st.lifts=lc; st.top=lc.filter(l=>l.chg>0.005).slice(0,3); st.stuck=lc.filter(l=>l.chg<=0.005&&l.n>=stallN()+1).slice(-3).reverse();
   let prs=0; for(const id of liftIds()){let mx=0; for(const p of liftSeries(id)){if(p.v>mx+0.01){if(mx>0&&inQ(p.d)) prs++; mx=p.v}}} st.prs=prs;
   // body
   const bw=ds.filter(d=>db.days[d].bw); st.bw=bw.length>=2?{from:db.days[bw[0]].bw,to:weekAvg(bw[bw.length-1])||db.days[bw[bw.length-1]].bw}:null;
