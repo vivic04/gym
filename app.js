@@ -374,16 +374,43 @@ function renderExtra(){const el=$("#extra"); if(!el) return; const D=day(), xs=D
 /* ---------- vacation: plan pauses, quick anywhere workouts, rest-day meal targets ---------- */
 const vac=()=>P().vacation||null;
 const inVac=(d=AD())=>{const v=vac(); return !!(v&&v.from&&v.to&&d>=v.from&&d<=v.to)};
-const VAC=[
-  {t:"10-min full body",n:"Go round 3 times, 30 s rest between rounds. Hotel room friendly.",items:["Push-ups 8–15 (knees are fine)","Bodyweight squats 15–20","Reverse lunges 10 each leg","Plank 30–45 s"]},
-  {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
-  {t:"10-min upper & core",n:"3 rounds. Use a backpack or a towel around a door handle for rows.",items:["Pike push-ups 6–10","Backpack or towel rows 12","Chair or bench dips 10","Dead bugs 10 each side"]},
-  {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","10 min of the rest-day stretches"]}];
-function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), w=VAC[((n%VAC.length)+VAC.length)%VAC.length];
-  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
-   <h2 style="margin-bottom:4px">${esc(w.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(w.n)}</p>
-   <ul style="margin:0 0 12px;padding-left:18px">${w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join("")}</ul>
-   <div class="row" style="gap:8px">${VAC.map((x,i)=>x===w?"":`<button class="chip" data-vacalt="${i}">${esc(x.t)}</button>`).join("")}</div>
+/* ---------- vacation workouts, built from whatever equipment you have ----------
+   P().vacation.eq = ["db","bench",...] (remembered for the trip). Each day rotates a focus; each slot picks the best option your gear allows.
+   Swap cycles a slot through the other options that fit; Add puts extra slots on the end (saved per day in D.vx). */
+const VEQ=[["db","Dumbbells"],["bench","Bench"],["kb","Kettlebell"],["band","Bands"],["bar","Pull-up bar"],["gym","Machines & cables"],["cardio","Treadmill or bike"]];
+const VSLOT={
+  squat:["Squat",[["Leg press 3×12","gym"],["Goblet squat 3×12","db"],["Kettlebell goblet squat 3×12","kb"],["Bodyweight squats 3×20, slow on the way down",""]]],
+  lunge:["Lunge",[["Bulgarian split squat 3×10 each leg","bench"],["Dumbbell reverse lunges 3×10 each leg","db"],["Split squats 3×10 each leg",""]]],
+  hinge:["Hinge",[["Dumbbell Romanian deadlift 3×12","db"],["Kettlebell swings 3×15","kb"],["Cable pull-through 3×12","gym"],["Band good mornings 3×15","band"],["Single-leg glute bridge 3×12 each side",""]]],
+  push:["Push",[["Dumbbell bench press 3×10","db+bench"],["Chest press machine 3×10","gym"],["Dumbbell floor press 3×10","db"],["Band chest press 3×15","band"],["Push-ups 3×8–15",""]]],
+  vpush:["Shoulders",[["Dumbbell shoulder press 3×10","db"],["Shoulder press machine 3×10","gym"],["Band overhead press 3×15","band"],["Pike push-ups 3×6–10",""]]],
+  pull:["Pull",[["Pull-ups or chin-ups 3× as many as you can","bar"],["Lat pulldown 3×10","gym"],["One-arm dumbbell row 3×10 each side","db"],["Band rows 3×15","band"],["Backpack or towel rows 3×12",""]]],
+  row:["Row",[["Seated cable row 3×12","gym"],["Chest-supported dumbbell row 3×12","db+bench"],["One-arm dumbbell row 3×12 each side","db"],["Kettlebell rows 3×12 each side","kb"],["Band rows 3×15","band"],["Backpack rows 3×12",""]]],
+  side:["Side delts",[["Dumbbell lateral raise 3×15","db"],["Cable lateral raise 3×15","gym"],["Band lateral raise 3×20","band"]]],
+  curl:["Biceps",[["Dumbbell curls 3×12","db"],["Cable curls 3×12","gym"],["Band curls 3×15","band"],["Backpack curls 3×15",""]]],
+  tri:["Triceps",[["Cable pushdown 3×12","gym"],["Dumbbell overhead extension 3×12","db"],["Band pushdown 3×15","band"],["Bench or chair dips 3×10",""]]],
+  calf:["Calves",[["Dumbbell calf raises on a step 3×15","db"],["Calf raises on a step 3×20",""]]],
+  core:["Core",[["Hanging knee raises 3×10","bar"],["Cable crunch 3×12","gym"],["Plank 3×30–45 s",""],["Dead bugs 3×10 each side",""]]],
+  cardio:["Cardio finisher",[["Treadmill or bike intervals: 8 × 30 s hard, 60 s easy","cardio"],["Stairs or brisk walk 10 min",""]]]};
+const VFOCUS=[["Full body",["squat","push","hinge","pull","core"]],["Legs & glutes",["squat","lunge","hinge","calf","core"]],["Upper & core",["push","pull","vpush","row","core"]],["Recovery day",null]];
+const vEq=()=>new Set(((vac()||{}).eq)||[]);
+const vFits=(need,eq)=>!need||need.split("+").every(k=>eq.has(k));
+function vOpts(slot,eq){return VSLOT[slot][1].filter(o=>vFits(o[1],eq))}
+function vPick(slot,eq,D){const op=vOpts(slot,eq); if(!op.length) return null; const k=((D.vs||{})[slot]||0)%op.length; return op[k][0]}
+function vFocus(D){const n=Math.round((T(AD())-T(vac().from))/864e5); return D.vf!=null?D.vf:((n%VFOCUS.length)+VFOCUS.length)%VFOCUS.length}
+function renderVacation(box,D){const v=vac(), eq=vEq(), fi=vFocus(D), [ft,slots]=VFOCUS[fi];
+  const weighted=[...eq].some(k=>k!=="cardio"), list=[...(slots||[]),...(D.vx||[])];
+  const how=!slots?"No workout needed. Walk 20–30 min (sightseeing counts) and do 10 min of the rest-day stretches. Feel like more? Add something below."
+    :weighted?"3 sets each, about 60 s rest. Around 20 minutes. Stop 1–2 reps short of failure.":"Go round 3 times with 30 s rest between rounds. Around 10–15 minutes.";
+  const used=new Set(list), addable=Object.keys(VSLOT).filter(k=>!used.has(k)&&vOpts(k,eq).length);
+  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Vacation until ${new Date(v.to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
+   <p class="mute small" style="margin:0 0 6px">What do you have today? Tap all that apply.</p>
+   <div class="chips wrap" style="margin:0 0 12px">${VEQ.map(([k,l])=>`<button class="chip${eq.has(k)?" on":""}" data-veq="${k}" style="min-height:32px">${l}</button>`).join("")}</div>
+   <div class="chips wrap" style="margin:0 0 10px">${VFOCUS.map(([t],i)=>`<button class="chip${i===fi?" on":""}" data-vfocus="${i}" style="min-height:32px">${esc(t)}</button>`).join("")}</div>
+   <h2 style="margin-bottom:4px">${esc(ft)}</h2><p class="mute" style="margin:0 0 10px">${how}</p>
+   ${list.map(sl=>{const nm=vPick(sl,eq,D); if(!nm) return ""; const many=vOpts(sl,eq).length>1, extra=!(slots||[]).includes(sl);
+     return `<div class="row" style="gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><div class="mute small">${VSLOT[sl][0]}</div><div>${esc(nm)}</div></div>${many?`<button class="ghost" data-vswap="${sl}" style="min-height:32px;padding:0 12px">Swap</button>`:""}${extra?`<button class="ghost" data-vdel="${sl}" aria-label="Remove" style="min-height:32px;padding:0 10px">✕</button>`:""}</div>`}).join("")}
+   ${addable.length?`<p class="mute small" style="margin:12px 0 6px">Add an exercise</p><div class="chips wrap">${addable.map(k=>`<button class="chip" data-vadd="${k}" style="min-height:32px">+ ${VSLOT[k][0]}</button>`).join("")}</div>`:""}
    <button id="vac-done" style="width:100%;margin-top:12px" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
    <p class="mute small" style="margin:10px 0 0">Did something bigger, like a hike or a swim? Log it under Extra activity and today's meals go up to match.</p>`}
 function cycBanner(){if(!me||me.avatar!=="f") return ""; const i=cycInfo(), D=day(), m=cycMode(); if(!i||i.late) return "";
@@ -698,10 +725,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     c.len=+$("#cyc-len").value||c.len; c.per=+$("#cyc-per").value||c.per; c.starts=[...(c.starts||[]).filter(x=>Math.abs(dDiff(x,d))>=10),d].sort(); // a start within 10 days replaces the old one (a correction)
     P().t=Date.now(); persist(); renderCycSettings(); renderToday(); toast("Saved. Workouts adjust automatically"); return}
   if(b.dataset&&b.dataset.cycdel){const c=cyc(); if(c){c.starts=c.starts.filter(x=>x!==b.dataset.cycdel); P().t=Date.now(); persist(); renderCycSettings(); renderToday()} return}
-  if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
-  if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
+  if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={...(P().vacation||{}),from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
+  if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
   if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; touch(AD()); persist(); renderToday(); return}
-  if(b.dataset&&b.dataset.vacalt!=null){const w=VAC[+b.dataset.vacalt], box=$("#session"); box.querySelector("h2").textContent=w.t; box.querySelector("p.mute").textContent=w.n; box.querySelector("ul").innerHTML=w.items.map(i=>`<li style="margin:4px 0">${esc(i)}</li>`).join(""); return}
+  if(b.dataset&&b.dataset.veq){const v=vac(); const eq=new Set(v.eq||[]); eq.has(b.dataset.veq)?eq.delete(b.dataset.veq):eq.add(b.dataset.veq); v.eq=[...eq]; P().t=Date.now(); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.vfocus!=null){const D=day(); D.vf=+b.dataset.vfocus; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.vswap){const D=day(); D.vs=D.vs||{}; D.vs[b.dataset.vswap]=(D.vs[b.dataset.vswap]||0)+1; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.vadd){const D=day(); D.vx=[...(D.vx||[]),b.dataset.vadd]; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.vdel){const D=day(); D.vx=(D.vx||[]).filter(x=>x!==b.dataset.vdel); touch(AD()); persist(); renderToday(); return}
   if(b.id==="act-add"){actForm={type:"Basketball",min:60,int:"moderate"}; renderExtra(); return}
   if(b.id==="act-cancel"){actForm=null; renderExtra(); return}
   if(b.dataset&&b.dataset.actType){actForm.type=b.dataset.actType; renderExtra(); return}
