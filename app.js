@@ -257,7 +257,8 @@ let rtEnd=0, rtH=null;
 function stopRest(){clearInterval(rtH); rtH=null; const el=$("#resttimer"); if(el){el.hidden=true; el.classList.remove("go")}}
 // true when every set of today's session is ticked (no rest needed after the very last set)
 // a session's exercises for a day: the plan's, plus any you added that day on vacation
-function sessEx(S,D=day()){return [...S.ex,...(D.vex||[]).map(v=>[v.id,v.name,null,3,8,12])]}
+// exercises you binned for the day (D.skip) are left out
+function sessEx(S,D=day()){const sk=new Set(D.skip||[]); return [...S.ex,...(D.vex||[]).map(v=>[v.id,v.name,null,3,8,12])].filter(e=>!sk.has(e[0]))}
 // your own name for an exercise (on vacation the machines differ): this day's, else the trip's
 const rnOf=(id,D=day())=>((D.rn||{})[id])||(inVac(AD())&&vac()&&(vac().rn||{})[id])||null;
 function allSetsDone(){const c=curSession().c; if(!c) return false; const D=day(); return sessEx(P().sessions[c],D).every(ex0=>{const ex=exFor(ex0); const n=rampSets(ex[3]); const a=(D.sets[ex[0]]||[]); let k=0; for(let i=0;i<n;i++) if(a[i]&&a[i].done) k++; return k>=n})}
@@ -446,9 +447,10 @@ function renderToday(animate){
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${lo}–${hi}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
-    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt?`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(bkOpt[0])}" style="min-height:30px;padding:0 12px;margin:2px 0 6px">⇄ Taken? Use ${esc(bkOpt[1])}</button>`:""}
+    return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span style="display:flex;align-items:center;gap:8px;flex:none"><span class="mute small" style="white-space:nowrap">${nsets} × ${lo}–${hi}</span><button class="ghost" data-skip="${esc(base)}" aria-label="Skip ${esc(name)} today" title="Skip today" style="min-height:32px;width:32px;min-width:32px;padding:0;font-size:14px;line-height:1">🗑</button></span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt?`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(bkOpt[0])}" style="min-height:30px;padding:0 12px;margin:2px 0 6px">⇄ Taken? Use ${esc(bkOpt[1])}</button>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       <div class="sets"><span></span><span class="lab">${WU()}</span><span class="lab">reps</span><span></span>${rows}</div></div>`}).join("")
+   +((D.skip||[]).length?`<p class="mute small" style="margin:12px 0 0">Skipped today: ${(D.skip||[]).map(id=>`${esc(rnOf(id,D)||((D.vex||[]).find(v=>v.id===id)||{}).name||nameOf(id)||id)} <button class="ghost" data-unskip="${esc(id)}" style="min-height:26px;padding:0 8px;font-size:13px">Restore</button>`).join(" · ")}</p>`:"")
    +(inVac(AD())?`<div class="row" style="gap:8px;margin-top:12px"><input id="vex-name" placeholder="Add an exercise, e.g. Hotel cable row" style="flex:1;min-width:0"><button class="ghost" id="vex-add">Add</button></div><button class="ghost" id="vac-quick" style="width:100%;margin-top:8px">Back to quick workouts</button>`:"")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
@@ -725,6 +727,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={...(P().vacation||{}),from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
   if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
   if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; const n=Math.round((T(AD())-T(vac().from))/864e5); D.vacW=D.vacDone?VAC[D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length].t:undefined; if(!D.vacW) delete D.vacW; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.skip){const D=day(), id=b.dataset.skip; D.skip=[...new Set([...(D.skip||[]),id])];
+    // drop anything typed but not ticked for it; sets you already ticked stay in your log
+    for(const k of Object.keys(D.sets||{})) if(k===id||VAR_OF[k]&&VAR_OF[k][0]===id||(BACKUP[id]||[]).some(v=>v[0]===k)){const kept=(D.sets[k]||[]).filter(x=>x&&x.done); if(kept.length) D.sets[k]=kept; else delete D.sets[k]}
+    touch(AD()); persist(); renderToday(); toast("Skipped for today"); return}
+  if(b.dataset&&b.dataset.unskip){const D=day(); D.skip=(D.skip||[]).filter(x=>x!==b.dataset.unskip); if(!D.skip.length) delete D.skip; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.wu){P().wu=b.dataset.wu; P().t=Date.now(); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.vgym){const D=day(); D.session=b.dataset.vgym; D.vg=1; pick=null; touch(AD()); persist(); renderToday(); return}
   if(b.id==="vac-quick"){const D=day(); delete D.session; pick=null; touch(AD()); persist(); renderToday(); return}
