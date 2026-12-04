@@ -94,13 +94,26 @@ select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:va
 .nudge .x{flex:none;min-height:28px;width:28px;padding:0;border:0;font-size:12px;background:transparent;color:var(--mute);margin:-3px -3px 0 0}
 .dots{display:flex;gap:3px;align-items:center;flex:none}
 .dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);background:conic-gradient(var(--c) calc(var(--v)*360deg),transparent 0)}
+nav .brand,nav .who{display:none}
+/* ---------- tablet: iPadOS-style floating tab bar at the top ---------- */
+@media (min-width:760px){
+  html body{padding-bottom:0;padding-left:0}
+  body nav{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:auto;flex-direction:row;align-items:center;gap:2px;
+      padding:4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--card) 78%,transparent);
+      -webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:20}
+  body nav button{flex:none;width:auto;max-width:none;min-height:40px;padding:0 20px;border-radius:999px;border:0;background:none;color:var(--mute);
+      flex-direction:row;gap:7px;font:600 15px/1 Barlow,system-ui,sans-serif;letter-spacing:0;transition:background .2s,color .2s}
+  body nav button svg{width:17px;height:17px;color:inherit;stroke-width:2.2}
+  body nav button .nl{font:inherit;letter-spacing:0;text-transform:none}
+  body nav button:hover{color:var(--ink)}
+  body nav button.on{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}
+  body nav button.on::after{display:none}
+  body nav .brand,nav .who{display:none!important}
+  html .wrap{padding-top:calc(78px + env(safe-area-inset-top))}
+}
 /* ---------- iPad and wider: side rail, big avatar, two columns ---------- */
 @media (min-width:760px){
-  body{padding-bottom:0;padding-left:calc(96px + env(safe-area-inset-left))}
-  nav{top:0;bottom:0;right:auto;left:0;width:calc(96px + env(safe-area-inset-left));flex-direction:column;justify-content:center;gap:6px;border-top:0;border-right:1px solid var(--line);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left)}
-  nav button{flex:none;width:100%;min-height:76px;font-size:13px}
-  nav button svg{width:28px;height:28px}
-  .wrap{max-width:1240px;padding:calc(22px + env(safe-area-inset-top)) 28px 28px}
+  .wrap{max-width:1240px;padding:calc(78px + env(safe-area-inset-top)) 28px 28px}
   #v-today.on{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:0 22px;align-items:start}
   #v-today.on>.row{grid-column:1/-1}
   .col-a .hero{grid-template-columns:1fr;text-align:left}
@@ -149,7 +162,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* nav */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{flex:1;max-width:200px;background:none;border-radius:0;min-height:60px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
-nav button svg{width:24px;height:24px}nav button.on{color:var(--red)}
+nav button svg{width:24px;height:24px}nav button.on{color:var(--tab,var(--red))}
 .view{display:none}.view.on{display:block}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -354,10 +367,12 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
 </main>
 
 <nav>
-  <button class="on" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Today</button>
-  <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l5-5 4 3 6-7"/></svg>Progress</button>
-  <button data-v="recovery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Recovery</button>
-  <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
+  <div class="brand" aria-hidden="true"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg></span><b>Gym</b></div>
+  <button class="on" data-v="today" style="--tab:#e5482f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span class="nl">Today</span></button>
+  <button data-v="progress" style="--tab:#f0a32c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l5-5 4 3 6-7"/></svg><span class="nl">Progress</span></button>
+  <button data-v="recovery" style="--tab:#7b8cf0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="nl">Recovery</span></button>
+  <button data-v="settings" style="--tab:#2fb48a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="nl">Settings</span></button>
+  <button class="who" id="nav-who" data-v="settings" aria-label="Your profile"></button>
 </nav>
 <div class="toast" id="toast"></div>
 <div id="resttimer" hidden><span>Rest</span><b>2:00</b><button id="rt-add">+30s</button><button id="rt-skip">Skip</button></div>

@@ -735,7 +735,7 @@ $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data
 document.addEventListener("input",e=>{const t=e.target; if(t.id==="run-km"||t.id==="run-min"){const D=day(); D.run=D.run||{}; D.run[t.id==="run-km"?"km":"min"]=t.value===""?null:+t.value; if(!D.session) D.session=curSession().c; touch(AD()); persist(); return} if(t.dataset&&t.dataset.f&&t.closest("#session")) setVal(t.dataset.id,+t.dataset.i,t.dataset.f,t.value)});
 document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b||!me) return;
   if(b.dataset.v2){$(`nav button[data-v="${b.dataset.v2}"]`).click(); return}
-  if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x===b)); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
+  if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===b.dataset.v&&!x.classList.contains("who"))); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
     if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings"){renderHealthGuide(); renderVacSettings(); renderCycSettings()} if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
   if(b.dataset.day){const n=+b.dataset.day; const cur=T(AD())+n*864e5; if(cur>T(today())||cur<T(today())-14*864e5) return; viewDay=iso(new Date(cur)); if(viewDay===today()) viewDay=null; pick=null; renderToday(); return}
   if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
@@ -915,9 +915,10 @@ async function pinStep(p){let local=loadUser(p.id);
 // derived from the app's own run plan, so it's the same on every device: never bump the plan's timestamp for it
 // (a stale iPad once used that bump to win a sync and replace the real plan)
 function syncRunMin(){if(!me||!P()) return; const rm=RUN_PLAN.map(runMinutes); if(JSON.stringify(P().runMin||[])!==JSON.stringify(rm)){P().runMin=rm; persist()}}
+function navWho(){const w=$("#nav-who"); if(w&&me) w.innerHTML=`<i>${esc(me.name[0])}</i><span class="nl">${esc(me.name)}</span>`}
 function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; HEALTH=LS.get("gym.health."+p.id,{})||{}; MEALS=LS.get("gym.meals."+p.id,null); db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
-  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); syncRunMin(); sync(false); setTimeout(()=>{if(!maybeWrap()) maybePopup()},900)}
+  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); navWho(); syncRunMin(); sync(false); setTimeout(()=>{if(!maybeWrap()) maybePopup()},900)}
 
 /* ---------- boot ---------- */
 const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
