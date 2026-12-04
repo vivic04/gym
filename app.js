@@ -291,7 +291,19 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   if(yp!=null||win.length){const v=Math.round((yp!=null&&win.length?Math.min(1,yp/ytp)*0.6+(pro/win.length)*0.4:yp!=null?Math.min(1,yp/ytp):pro/win.length)*100); // days with nothing logged don't count against you
     F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday"}${win.length?` · hit ${pro} of the ${win.length} days before`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you ate yesterday."})}
   const trained=d=>d&&(d.done||(d.extra||[]).some(x=>x.int==="hard"&&x.min>=30)); let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(trained(d)) streak++; else break}
-  const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:streak<=3?100:streak===4?75:streak===5?55:40,d:streak?`${streak} training day${streak>1?"s":""} in a row`:"Rested yesterday",tip:"Five or more days in a row without rest stacks fatigue. Take your rest day."})}
+  // Training load = fatigue from what you actually did over the last 4 days, with older days fading (yesterday counts most).
+  // Work is measured in "hard sets": each ticked set = 1, a run ≈ 1 per 2.5 min, extra activity by minutes and intensity, a quick vacation workout = 6.
+  // One normal session the day before costs ~15 points; a few heavy days stack up; a rest day lets it recover.
+  const workOf=ds=>{const D=db.days[ds]; if(!D) return 0; let w=0;
+    for(const a of Object.values(D.sets||{})) for(const x of a||[]) if(x&&x.done) w++;
+    if(D.run&&D.done) w+=Math.min(30,(D.run.min||runMinutes(D.run.step!=null?RUN_PLAN[D.run.step]:null)||30)/2.5);
+    for(const x of D.extra||[]) w+=(x.min||0)/6*({easy:.4,moderate:.8,hard:1.2}[x.int]||.8);
+    if(D.vacDone) w+=6; return w};
+  const FADE=[1,.6,.35,.2], work=[1,2,3,4].map(i=>workOf(daysAgo(i))), fatigue=work.reduce((a,w,i)=>a+w*FADE[i],0);
+  const loadV=Math.round(Math.max(25,Math.min(100,100-Math.max(0,fatigue-4)*1.05-Math.max(0,streak-3)*5)));
+  const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:loadV,
+    d:streak?`${streak} training day${streak>1?"s":""} in a row · ${Math.round(work[0])} hard sets yesterday`:"Rested yesterday",
+    tip:loadV>=80?"Fresh. Good day to push the last set.":loadV>=60?"Some fatigue from recent sessions. Train as planned, but stop 1 rep short of failure.":"Fatigue is stacking up from several hard days. Take a rest day, or do a lighter session and walk."})}
   const mob=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
   if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"One stretch session a week plus walks after meals keeps you loose and fresh."})}
   return F}
@@ -664,22 +676,24 @@ const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1
  food:'<path d="M9 3.5h6l-.6 3H9.6z"/><path d="M9.6 6.5 7.5 10v8.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V10l-2.1-3.5"/><path d="M10.5 13.5h.01M13.5 13.5h.01M12 16h.01"/>',
  stall:'<path d="M3.5 9.5v5M6.5 7v10M17.5 7v10M20.5 9.5v5M6.5 12h11"/>'};
 const LABEL={weigh:"Weight",protein:"Protein",walks:"Walks",behind:"This week",trend:"Trend",stall:"Lifts",food:"Food"};
-function nudgeHTML(n,inSheet){const dots=n.dots?`<div class="dots" aria-label="Last ${n.dots.length} days">${n.dots.map(v=>`<i style="--v:${v}"></i>`).join("")}<span>last ${n.dots.length} days</span></div>`:"";
-  return `<div class="nudge k-${n.k}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n.k]}</svg></div>
-   <div class="sp"><div class="tag">${LABEL[n.k]}${n.big?`<span class="big">${esc(n.big)}</span>`:""}</div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${dots}
-   ${n.act&&!inSheet?`<button class="act" data-go="${n.go}">${esc(n.act)}</button>`:""}</div>${inSheet?"":`<button class="x" data-dismiss="${esc(n.id)}" aria-label="Hide for today">✕</button>`}</div>`}
+// compact card: title + key number, one-line summary (first sentence) with small dots; tap to read the rest
+function nudgeHTML(n,inSheet){const body=n.body||"", cut=body.search(/\.\s/), first=cut>0?body.slice(0,cut+1):body, rest=cut>0?body.slice(cut+2):"";
+  const dots=n.dots?`<span class="dots" aria-label="Last ${n.dots.length} days">${n.dots.map(v=>`<i style="--v:${v}"></i>`).join("")}</span>`:"";
+  return `<div class="nudge k-${n.k}${inSheet?" open":""}" data-nid="${esc(n.id)}" aria-expanded="${inSheet?"true":"false"}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n.k]}</svg></div>
+   <div class="sp"><div class="nh"><b>${esc(n.title)}</b>${n.big?`<span class="big">${esc(n.big)}</span>`:""}</div><div class="nl"><p class="sum">${esc(first)}</p>${dots}</div>
+   ${rest?`<p class="more">${esc(rest)}</p>`:""}${n.act&&!inSheet?`<button class="act" data-go="${n.go}">${esc(n.act)}</button>`:""}</div>${inSheet?"":`<button class="x" data-dismiss="${esc(n.id)}" aria-label="Hide for today">✕</button>`}</div>`}
 function onTrack(){const st=sortedDays()[0]||today(); const win=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>d>=st);
   const pro=win.filter(proteinHit).length, wk=win.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
   const dow=(new Date().getDay()+6)%7; let done=0; for(let i=dow;i>=0;i--){const k=daysAgo(i); if(db.days[k]&&db.days[k].done) done++}
   return `<div class="card coach ok"><div class="coach-h"><span class="ok-ic">✓</span><div><h3>All on track</h3><p class="mute small" style="margin:0">Nothing to fix right now. Keep stacking days.</p></div></div>
    <div class="mini"><div><b>${done}</b><span>sessions this week</span></div><div><b>${pro}/${win.length}</b><span>protein days</span></div><div><b>${wk}</b><span>walks this week</span></div></div></div>`}
 function renderCoach(){const ns=nudges(); const has=sortedDays().length>2;
-  $("#coach").innerHTML=ns.length?`<div class="card coach"><div class="coach-h"><h3>Coach</h3><span class="sp"></span><span class="pill">${ns.length} to look at</span></div>${ns.slice(0,2).map(n=>nudgeHTML(n,false)).join("")}${ns.length>2?`<p class="mute small" style="margin:8px 2px 0">${ns.length-2} more after these.</p>`:""}</div>`:(has?onTrack():"")}
+  $("#coach").innerHTML=ns.length?`<div class="card coach"><div class="coach-h"><h3>Coach</h3><span class="sp"></span><span class="pill">${ns.length} to look at</span></div>${ns.slice(0,3).map(n=>nudgeHTML(n,false)).join("")}${ns.length>3?`<p class="mute small" style="margin:8px 2px 0">${ns.length-3} more after these.</p>`:""}</div>`:(has?onTrack():"")}
 function maybePopup(){const ns=nudges(); const k="gym.popped."+me.id; if(!ns.length||LS.get(k,null)===today()) return;
   $("#sheet-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}); $("#sheet-list").innerHTML=ns.slice(0,3).map(n=>nudgeHTML(n,true)).join(""); $("#sheet").classList.add("on"); $("#sheet").setAttribute("aria-hidden","false"); LS.set(k,today())}
 function closeSheet(){$("#sheet").classList.remove("on"); $("#sheet").setAttribute("aria-hidden","true")}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.id==="sheet-ok") closeSheet()});
-$("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return;
+$("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b){const c=e.target.closest(".nudge"); if(c){c.classList.toggle("open"); c.setAttribute("aria-expanded",c.classList.contains("open"))} return}
   if(b.dataset.dismiss){const d=LS.get("gym.dismiss."+me.id,{}); d[b.dataset.dismiss]=today(); LS.set("gym.dismiss."+me.id,d); renderCoach(); return}
   if(b.dataset.go==="bw"){$("#bw").scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>$("#bw").focus(),350)}});
 
