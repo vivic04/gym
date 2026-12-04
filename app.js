@@ -194,6 +194,30 @@ function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSe
 /* ---------- runs ---------- */
 const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
 function runStep(before){return Math.min(RUN_PLAN.length-1,sortedDays().filter(d=>(!before||d<before)&&db.days[d].run&&db.days[d].done&&db.days[d].run.feel!=="hard").length)}
+/* ---------- cardio fitness: estimated VO2 max from your runs (Daniels' VDOT formula) ----------
+   For run/walk days, the walking minutes are taken out first (walking at ~6 km/h), so walk breaks don't drag it down.
+   Needs a distance and time on the run. It's an estimate from pace, so it moves with how hard you ran too: watch the trend. */
+const vdotOf=(m,minutes)=>{const v=m/minutes; const vo2=-4.6+0.182258*v+0.000104*v*v; const pct=0.8+0.1894393*Math.exp(-0.012778*minutes)+0.2989558*Math.exp(-0.1932605*minutes); return vo2/pct};
+function runVO2(D){const r=D&&D.run; if(!r||!(r.km>0)||!(r.min>0)) return null; let km=r.km, min=r.min;
+  const st=r.step!=null?RUN_PLAN[r.step]:null, m=st&&st.t.replace(/½/g,".5").match(/(\d+)\s*×\s*\(([\d.]+)\s*min run,\s*([\d.]+)\s*min walk/);
+  if(m){const runMin=+m[1]*+m[2], walkMin=Math.max(0,min-runMin); km=km-walkMin*0.1; min=runMin}
+  if(km<0.4||min<4) return null; const v=vdotOf(km*1000,min); return v>15&&v<85?Math.round(v*10)/10:null}
+// time for a distance at a given VDOT (bisection on the same formula)
+function predictMin(vdot,m){let lo=5,hi=240; for(let i=0;i<40;i++){const mid=(lo+hi)/2; if(vdotOf(m,mid)>vdot) lo=mid; else hi=mid} return (lo+hi)/2}
+const hms=min=>{const s=Math.round(min*60); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`};
+// rough fitness bands for 20–39 year olds (ACSM-style), by sex
+const VO2_BANDS={m:[[0,"Building"],[36,"Fair"],[42,"Good"],[48,"Very good"],[54,"Excellent"]],f:[[0,"Building"],[31,"Fair"],[36,"Good"],[41,"Very good"],[47,"Excellent"]]};
+const vo2Band=v=>{const B=VO2_BANDS[me&&me.avatar==="f"?"f":"m"]; let i=0; while(i<B.length-1&&v>=B[i+1][0]) i++; return {name:B[i][1],next:B[i+1]?B[i+1]:null}};
+function cardioSeries(){return runDays().map(d=>({d,v:runVO2(db.days[d])})).filter(p=>p.v)}
+function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSeries();
+  if(!S.length){el.innerHTML=`<p class="mute small" style="margin:0">Log distance and time on a run to get your cardio score (estimated VO2 max).</p>`; return}
+  const last=S[S.length-1], first=S[0], best=Math.max(...S.map(p=>p.v)), B=vo2Band(last.v), k5=predictMin(last.v,5000), k10=predictMin(last.v,10000);
+  const W=320,H=90,pad=6, lo=Math.min(...S.map(p=>p.v))-2, hi=Math.max(...S.map(p=>p.v))+2, X=i=>S.length<2?W/2:pad+i*(W-2*pad)/(S.length-1), Y=v=>pad+(1-(v-lo)/(hi-lo))*(H-2*pad);
+  el.innerHTML=`<div class="mute small">Cardio · estimated VO2 max</div>
+   <div style="display:flex;align-items:baseline;gap:10px;margin:2px 0 8px"><span style="font:800 36px/1 Barlow,system-ui,sans-serif">${fmt(last.v,1)}</span><span class="pill" style="font-weight:700">${B.name}</span></div>
+   <div class="stats">${[[hms(k5),"5K predicted"],[hms(k10),"10K predicted"],[S.length>1?`${last.v-first.v>=0?"+":""}${fmt(last.v-first.v,1)}`:"—","since first run"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("")}</div>
+   ${S.length>1?`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;margin-top:6px"><path d="${S.map((p,i)=>`${i?"L":"M"}${X(i)},${Y(p.v)}`).join(" ")}" fill="none" stroke="var(--steel)" stroke-width="2.5" stroke-linejoin="round"/>${S.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.v)}" r="3" fill="var(--steel)"/>`).join("")}</svg>`:""}
+   <p class="mute small" style="margin:6px 0 0">${S.length>1?`Best ${fmt(best,1)}. `:""}${B.next?`${B.next[1]} at ${B.next[0]}. `:""}Estimated from pace, walk breaks removed. Easy days read lower, so watch the trend.</p>`}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
@@ -526,9 +550,10 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   const runs=runDays().reverse(); const rc=$("#run-card"); rc.hidden=!runs.length;
   if(runs.length){const longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0)); const step=runStep();
     $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RUN_PLAN.length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
+    renderCardio();
     $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?fmt(r.km,1)+" km":"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
   const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
-  $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
+  $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets||{}).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
     const nm=D.sessionName||(P().sessions[D.session]||{}).name||""; return `<tr><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${n} sets</td></tr>`}).join("")
     :`<tr><td class="mute">No sessions yet. Your first one shows up here.</td></tr>`;
   $("#bw-note").textContent=bw.length<2?"Weigh in each morning to see your trend.":(GOAL()==="bulk"?"Target: +0.25–0.5 kg a month (shaded). ":GOAL()==="cut"?"Target: −0.25 to −0.5 kg a week. ":"")+`Averaging ${fmt(g.sessions/weeks,1)} sessions a week.`}
@@ -961,6 +986,7 @@ function wrapStats(Q){const to=Q.to<today()?Q.to:today(), inQ=d=>d>=Q.from&&d<=t
   // cardio & recovery
   const runs=ds.filter(d=>db.days[d].run&&db.days[d].done); st.runs=runs.length; st.km=+runs.reduce((s,d)=>s+(db.days[d].run.km||0),0).toFixed(1); st.longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0));
   st.runSteps=runStep()-runStep(Q.from);
+  {const cs=cardioSeries(), a0=cs.filter(p=>p.d<Q.from).pop()||cs.find(p=>inQ(p.d)), b0=cs.filter(p=>p.d<=to).pop(); st.vo2=a0&&b0&&b0.d>=Q.from?{from:a0.v,to:b0.v}:null}
   const sl=ds.map(sleepOf).filter(h=>h>0); st.sleep=sl.length>=3?+(sl.reduce((x,y)=>x+y,0)/sl.length).toFixed(1):null;
   const tracked=ds.filter(d=>{const D=db.days[d]; return D.walk1||D.walk2||D.stretch||D.done||D.bw}).length||ds.length||1;
   st.walks=ds.reduce((s,d)=>s+(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0),0); st.walkRate=st.walks/(tracked*2);
@@ -997,7 +1023,7 @@ function wrapSlides(Q){const st=wrapStats(Q), v=wrapVerdict(st), u=WU(), done=Q.
   S.push([`linear-gradient(160deg,#e0442b,#7a1d4f)`,`<div class="w-k">${done?"Your quarter, wrapped":"Your quarter so far"}</div><h1 class="w-h">${qName(Q)}</h1><p class="w-p">${me.name}, here's how ${new Date(Q.from+"T12:00").toLocaleDateString(undefined,{month:"long"})} to ${new Date(st.to+"T12:00").toLocaleDateString(undefined,{month:"long",day:"numeric"})} went.</p><p class="w-p" style="opacity:.7">Tap to continue</p>`]);
   if(st.sessions||st.vacWorkouts) S.push([`linear-gradient(160deg,#1f6f5c,#0c2f3a)`,`<div class="w-k">You showed up</div>${big(st.sessions,"workouts")}<div class="w-row"><div>${big(fmt(st.sets),"sets")}</div><div>${big(fmt(Math.round(toU(st.volume)/1000))+"k",u+" lifted")}</div></div><p class="w-p">${st.perWeek} a week${st.favDay?` · ${st.favDay} was your day`:""}${st.vacWorkouts?` · plus ${st.vacWorkouts} vacation workouts`:""}.${st.volume>8000?` That's about ${fmt(Math.round(st.volume/3300))} cars' worth of weight.`:""}</p>`]);
   if(st.si||st.top.length) S.push([`linear-gradient(160deg,#2d5d7b,#151a3a)`,`<div class="w-k">Strength</div>${st.si?big(`${st.si.chg>=0?"+":""}${fmt(st.si.chg*100,1)}%`,`strength index, ${fmt(st.si.from,0)} → ${fmt(st.si.to,0)}`):""}${st.prs?`<p class="w-p">${st.prs} personal record${st.prs>1?"s":""}</p>`:""}${st.top.length?`<div class="w-list">${st.top.map((l,i)=>`<div><span>${i+1}. ${esc(l.name)}</span><b>+${fmt(l.chg*100,0)}%</b></div>`).join("")}</div>`:""}`]);
-  if(st.bw||st.runs||st.sleep!=null) S.push([`linear-gradient(160deg,#a15c07,#3a1f0c)`,`<div class="w-k">Body & engine</div>${st.bw?big(`${st.bw.chg>=0?"+":""}${fmt(st.bw.chg,1)} kg`,`bodyweight, ${fmt(st.bw.from,1)} → ${fmt(st.bw.to,1)}`):""}<div class="w-row">${st.runs?`<div>${big(st.runs,`runs · ${fmt(st.km,1)} km`)}</div>`:""}${st.sleep!=null?`<div>${big(fmt(st.sleep,1)+" h","avg sleep")}</div>`:""}${!st.runs&&st.sleep==null?`<div>${big(st.walks,"post-meal walks")}</div>`:""}</div>${st.extras?`<p class="w-p">+ ${st.extras} extra activities (${fmt(st.extraKcal)} kcal)</p>`:""}`]);
+  if(st.bw||st.runs||st.sleep!=null) S.push([`linear-gradient(160deg,#a15c07,#3a1f0c)`,`<div class="w-k">Body & engine</div>${st.bw?big(`${st.bw.chg>=0?"+":""}${fmt(st.bw.chg,1)} kg`,`bodyweight, ${fmt(st.bw.from,1)} → ${fmt(st.bw.to,1)}`):""}<div class="w-row">${st.runs?`<div>${big(st.runs,`runs · ${fmt(st.km,1)} km`)}</div>`:""}${st.sleep!=null?`<div>${big(fmt(st.sleep,1)+" h","avg sleep")}</div>`:""}${!st.runs&&st.sleep==null?`<div>${big(st.walks,"post-meal walks")}</div>`:""}</div>${st.vo2?`<p class="w-p">Cardio (est. VO2 max): ${fmt(st.vo2.from,1)} → ${fmt(st.vo2.to,1)}</p>`:""}${st.extras?`<p class="w-p">+ ${st.extras} extra activities (${fmt(st.extraKcal)} kcal)</p>`:""}`]);
   if(st.food) S.push([`linear-gradient(160deg,#5b3a9b,#1d1340)`,`<div class="w-k">Fuel</div>${big(fmt(st.food.protein*100,0)+"%","of logged days hit protein")}<div class="w-row">${st.food.kcalRatio?`<div>${big(fmt(st.food.kcalRatio*100,0)+"%","of calorie target")}</div>`:""}<div>${big(st.food.fiber+" g","fiber a day")}</div></div><p class="w-p">${st.food.days} days of food logged.</p>`]);
   S.push([`linear-gradient(160deg,#1f6f5c,#2d5d7b)`,`<div class="w-k">Where you grew</div><div class="w-list">${(v.up.length?v.up:["Logging started. Next quarter has a baseline to beat"]).map(x=>`<div><span>↑ ${esc(x)}</span></div>`).join("")}</div>`]);
   if(v.down.length) S.push([`linear-gradient(160deg,#7a1d4f,#2b1030)`,`<div class="w-k">Where you didn't (yet)</div><div class="w-list">${v.down.map(x=>`<div><span>→ ${esc(x)}</span></div>`).join("")}</div>`]);
