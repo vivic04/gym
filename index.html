@@ -94,6 +94,27 @@ select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:va
 .nudge .x{flex:none;min-height:28px;width:28px;padding:0;border:0;font-size:12px;background:transparent;color:var(--mute);margin:-3px -3px 0 0}
 .dots{display:flex;gap:3px;align-items:center;flex:none}
 .dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);background:conic-gradient(var(--c) calc(var(--v)*360deg),transparent 0)}
+/* ---------- iPad and wider: side rail, big avatar, two columns ---------- */
+@media (min-width:760px){
+  body{padding-bottom:0;padding-left:calc(96px + env(safe-area-inset-left))}
+  nav{top:0;bottom:0;right:auto;left:0;width:calc(96px + env(safe-area-inset-left));flex-direction:column;justify-content:center;gap:6px;border-top:0;border-right:1px solid var(--line);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  nav button{flex:none;width:100%;min-height:76px;font-size:13px}
+  nav button svg{width:28px;height:28px}
+  .wrap{max-width:1240px;padding:calc(22px + env(safe-area-inset-top)) 28px 28px}
+  #v-today.on{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:0 22px;align-items:start}
+  #v-today.on>.row{grid-column:1/-1}
+  .col-a .hero{grid-template-columns:1fr;text-align:left}
+  .col-a .fig-wrap{height:300px}
+  .col-a #lifter{width:auto;height:88%;max-width:90%}
+  .col-a .hero #lvl{font-size:44px}
+  #v-progress.on,#v-settings.on{columns:2 420px;column-gap:22px}
+  #v-progress.on>*,#v-settings.on>*{break-inside:avoid;-webkit-column-break-inside:avoid}
+  #v-progress.on>.row,#v-settings.on>.row{column-span:all}
+  #v-progress.on>.card,#v-settings.on>.card{display:inline-block;width:100%;margin-top:0;margin-bottom:14px}
+  #rec-body{max-width:900px;margin:0 auto}
+  #sheet .sheet-in,#sheet>div{max-width:560px;margin-left:auto;margin-right:auto}
+}
+@media (min-width:1100px){ .col-a .fig-wrap{height:360px} #v-today.on{grid-template-columns:400px minmax(0,1fr)} }
 input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -220,6 +241,7 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
     <span class="sp"></span><span class="sync mute" id="sync-pill"><span class="dot"></span>Local</span>
   </div>
 
+  <div class="col-a">
   <div class="card hero" id="hero">
     <div class="fig-wrap" id="figwrap"><svg id="lifter" viewBox="0 0 110 140" aria-label="Your lifter"></svg></div>
     <div>
@@ -245,10 +267,13 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
       <button class="habit" data-h="walk2"><b>Walk</b>after dinner</button>
     </div>
   </div>
+  </div>
 
+  <div class="col-b">
   <div class="chips" id="session-chips" style="margin-bottom:12px"></div>
   <div class="card" id="session"></div>
   <div class="card" id="extra"></div>
+  </div>
 </section>
 
 <section class="view" id="v-progress">

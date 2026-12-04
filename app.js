@@ -728,7 +728,7 @@ $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data
   if(f==="day"){const i=+b.dataset.d; pl.week[i]=pl.week[i]===k?null:k}
   else if(f==="del"){S.ex.splice(+b.closest(".exrow").dataset.j,1)}
   else if(f==="addex"){S.ex.push(["ex_"+Date.now().toString(36),"New exercise",null,3,8,12])}
-  else if(f==="delsess"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to remove";return} delete pl.sessions[k]; pl.week=pl.week.map(w=>w===k?null:w)}
+  else if(f==="delsess"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to remove";return} delete pl.sessions[k]; pl.dead={...(pl.dead||{}),[k]:Date.now()}; pl.week=pl.week.map(w=>w===k?null:w)}
   planChanged(); const open=[...$$("#editor details[open]")].map(d=>d.dataset.k); renderEditor(); open.forEach(o=>{const d=$(`#editor details[data-k="${CSS.escape(o)}"]`); if(d) d.open=true})});
 
 /* ---------- nav + actions ---------- */
@@ -766,7 +766,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     P().t=Date.now(); persist(); renderCycSettings(); renderToday(); toast("Saved. Workouts adjust automatically"); return}
   if(b.dataset&&b.dataset.cycdel){const c=cyc(); if(c){c.starts=c.starts.filter(x=>x!==b.dataset.cycdel); P().t=Date.now(); persist(); renderCycSettings(); renderToday()} return}
   if(b.id==="vac-save"){const f=$("#vac-from").value, t=$("#vac-to").value; if(!f||!t||t<f){toast("Pick a start and end date");return} P().vacation={...(P().vacation||{}),from:f,to:t}; P().t=Date.now(); persist(); renderVacSettings(); renderCycSettings(); renderToday(); toast("Vacation set. Enjoy it"); return}
-  if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) delete P().vacation} else delete P().vacation; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
+  if(b.id==="vac-end"){const v=vac(), t=today(); if(v&&v.from<=t&&v.to>=t){P().vacation={...v,from:v.from,to:daysAgo(1)}; if(P().vacation.to<v.from) P().vacation=null} else P().vacation=null; P().t=Date.now(); persist(); renderVacSettings(); renderToday(); toast("Welcome back. Plan's back on"); return}
   if(b.id==="vac-done"){const D=day(); D.vacDone=!D.vacDone; const n=Math.round((T(AD())-T(vac().from))/864e5); D.vacW=D.vacDone?VAC[D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length].t:undefined; if(!D.vacW) delete D.vacW; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.skip&&!b.classList.contains("go")){b.classList.add("go"); const ex=b.closest(".ex"); if(ex){ex.style.height=ex.offsetHeight+"px"; requestAnimationFrame(()=>ex.classList.add("binning"))} setTimeout(()=>b.click(),380); return}
   if(b.dataset&&b.dataset.skip){const D=day(), id=b.dataset.skip; D.skip=[...new Set([...(D.skip||[]),id])];
@@ -812,7 +812,12 @@ function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.t
 /* ---------- GitHub sync ---------- */
 function merge(a,b){if(!b) return a; const out={...a,wraps:{...((b&&b.wraps)||{}),...(a.wraps||{})},varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
   for(const [d,v] of Object.entries(b.days||{})) if(!out.days[d]||(v.t||0)>(out.days[d].t||0)) out.days[d]=v;
-  if(b.plan&&b.plan.sessions&&(b.plan.t||0)>((a.plan&&a.plan.t)||0)) out.plan=b.plan;
+  // plan: the newer one wins field by field, but anything the newer device simply doesn't have yet (a session, the vacation,
+  // a setting) is kept from the other side, so an out-of-date phone or iPad can't wipe the real plan. Deleted sessions are remembered in plan.dead.
+  if(b.plan&&b.plan.sessions&&a.plan&&a.plan.sessions){const nb=(b.plan.t||0)>(a.plan.t||0), N=nb?b.plan:a.plan, O=nb?a.plan:b.plan;
+    const dead={...(O.dead||{}),...(N.dead||{})}, sessions={...O.sessions,...N.sessions}; for(const k in dead) delete sessions[k];
+    out.plan={...O,...N,sessions,...(Object.keys(dead).length?{dead}:{})}}
+  else if(b.plan&&b.plan.sessions&&!(a.plan&&a.plan.sessions)) out.plan=b.plan;
   if(b.profile&&((b.profile.t||0)>((a.profile&&a.profile.t)||0))) out.profile=b.profile; return out}
 const b64e=s=>btoa(unescape(encodeURIComponent(s))), b64d=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
 const api=p=>`https://api.github.com/repos/${cfg.repo||"vivic04/gym-data"}/contents/${p}`;
@@ -907,7 +912,9 @@ $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"
 async function pinStep(p){let local=loadUser(p.id);
   if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
   enter(p)}
-function syncRunMin(){if(!me||!P()) return; const rm=RUN_PLAN.map(runMinutes); if(JSON.stringify(P().runMin||[])!==JSON.stringify(rm)){P().runMin=rm; P().t=Date.now(); persist()}}
+// derived from the app's own run plan, so it's the same on every device: never bump the plan's timestamp for it
+// (a stale iPad once used that bump to win a sync and replace the real plan)
+function syncRunMin(){if(!me||!P()) return; const rm=RUN_PLAN.map(runMinutes); if(JSON.stringify(P().runMin||[])!==JSON.stringify(rm)){P().runMin=rm; persist()}}
 function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; HEALTH=LS.get("gym.health."+p.id,{})||{}; MEALS=LS.get("gym.meals."+p.id,null); db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
   $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); syncRunMin(); sync(false); setTimeout(()=>{if(!maybeWrap()) maybePopup()},900)}
