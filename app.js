@@ -209,15 +209,31 @@ const hms=min=>{const s=Math.round(min*60); return `${Math.floor(s/60)}:${String
 const VO2_BANDS={m:[[0,"Building"],[36,"Fair"],[42,"Good"],[48,"Very good"],[54,"Excellent"]],f:[[0,"Building"],[31,"Fair"],[36,"Good"],[41,"Very good"],[47,"Excellent"]]};
 const vo2Band=v=>{const B=VO2_BANDS[me&&me.avatar==="f"?"f":"m"]; let i=0; while(i<B.length-1&&v>=B[i+1][0]) i++; return {name:B[i][1],next:B[i+1]?B[i+1]:null}};
 function cardioSeries(){return runDays().map(d=>({d,v:runVO2(db.days[d])})).filter(p=>p.v)}
-function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSeries();
-  if(!S.length){el.innerHTML=`<p class="mute small" style="margin:0">Log distance and time on a run to get your cardio score (estimated VO2 max).</p>`; return}
-  const last=S[S.length-1], first=S[0], best=Math.max(...S.map(p=>p.v)), B=vo2Band(last.v), k5=predictMin(last.v,5000), k10=predictMin(last.v,10000);
-  const W=320,H=90,pad=6, lo=Math.min(...S.map(p=>p.v))-2, hi=Math.max(...S.map(p=>p.v))+2, X=i=>S.length<2?W/2:pad+i*(W-2*pad)/(S.length-1), Y=v=>pad+(1-(v-lo)/(hi-lo))*(H-2*pad);
-  el.innerHTML=`<div class="mute small">Cardio · estimated VO2 max</div>
-   <div style="display:flex;align-items:baseline;gap:10px;margin:2px 0 8px"><span style="font:800 36px/1 Barlow,system-ui,sans-serif">${fmt(last.v,1)}</span><span class="pill" style="font-weight:700">${B.name}</span></div>
-   <div class="stats">${[[hms(k5),"5K predicted"],[hms(k10),"10K predicted"],[S.length>1?`${last.v-first.v>=0?"+":""}${fmt(last.v-first.v,1)}`:"—","since first run"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("")}</div>
-   ${S.length>1?`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;margin-top:6px"><path d="${S.map((p,i)=>`${i?"L":"M"}${X(i)},${Y(p.v)}`).join(" ")}" fill="none" stroke="var(--steel)" stroke-width="2.5" stroke-linejoin="round"/>${S.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.v)}" r="3" fill="var(--steel)"/>`).join("")}</svg>`:""}
-   <p class="mute small" style="margin:6px 0 0">${S.length>1?`Best ${fmt(best,1)}. `:""}${B.next?`${B.next[1]} at ${B.next[0]}. `:""}Estimated from pace, walk breaks removed. Easy days read lower, so watch the trend.</p>`}
+const BAND_C=["#e5482f","#f0a32c","#d4c63a","#3fae7a","#2fb4b0"];
+function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSeries(), B=VO2_BANDS[me&&me.avatar==="f"?"f":"m"];
+  const head=`<div class="ch"><h3>Cardio</h3><span class="sp"></span><span class="mute small">estimated VO2 max</span></div>`;
+  if(!S.length){el.innerHTML=head+`<div class="empty"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="var(--steel)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a2 2 0 1 0 0-.1M7 21l3-6 3 2v5M10 15l1-5 4 3 3-1M6 12l3-3 3 1"/></svg><div>Log a run with its <b style="color:var(--ink)">distance and time</b> and your cardio score shows up here, with predicted 5K and 10K times.</div></div>`; return}
+  const last=S[S.length-1], first=S[0], best=Math.max(...S.map(p=>p.v)); let bi=0; while(bi<B.length-1&&last.v>=B[bi+1][0]) bi++;
+  const bc=BAND_C[bi], nxt=B[bi+1], lo0=bi?B[bi][0]:Math.min(B[1][0]-8,Math.floor(last.v)-1), pct=nxt?Math.max(4,Math.min(100,(last.v-lo0)/(nxt[0]-lo0)*100)):100;
+  // gauge: a half ring split into the bands, with a marker at your score
+  const gmin=B[1][0]-10, gmax=B[B.length-1][0]+8, ang=v=>Math.PI*(1-(Math.max(gmin,Math.min(gmax,v))-gmin)/(gmax-gmin)), R=62, cx=75, cy=80;
+  const pt=(v,r=R)=>[cx+r*Math.cos(ang(v)),cy-r*Math.sin(ang(v))];
+  const seg=B.map((b,i)=>{const a0=i?b[0]:gmin, a1=B[i+1]?B[i+1][0]:gmax; const [x0,y0]=pt(a0),[x1,y1]=pt(a1); return `<path d="M${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1}" stroke="${BAND_C[i]}" stroke-width="10" fill="none" opacity="${i===bi?1:.28}"/>`}).join("");
+  const [mx,my]=pt(last.v);
+  const k5=predictMin(last.v,5000), k10=predictMin(last.v,10000), d=S.length>1?last.v-first.v:null;
+  // trend: area chart with the band lines behind it
+  const W=340,H=110,pl=4,pr=4,pt0=10,pb=18, vs=S.map(p=>p.v), lo=Math.floor(Math.min(...vs)-2), hi=Math.ceil(Math.max(...vs)+2);
+  const X=i=>S.length<2?W/2:pl+i*(W-pl-pr)/(S.length-1), Y=v=>pt0+(1-(v-lo)/(hi-lo))*(H-pt0-pb);
+  const line=S.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  const bandLines=B.slice(1).filter(b=>b[0]>lo&&b[0]<hi).map(b=>`<line x1="0" x2="${W}" y1="${Y(b[0])}" y2="${Y(b[0])}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${W-2}" y="${Y(b[0])-3}" text-anchor="end" font-size="10" fill="var(--mute)">${b[1]}</text>`).join("");
+  el.style.setProperty("--bc",bc);
+  el.innerHTML=head+`<div class="gz"><div class="gauge"><svg viewBox="0 0 150 92">${seg}<circle cx="${mx}" cy="${my}" r="8" fill="var(--card)" stroke="${bc}" stroke-width="4"/></svg><div class="v">${fmt(last.v,1)}</div><div class="u">ml/kg/min</div></div>
+     <div><span class="band"><i></i>${B[bi][1]}</span>${nxt?`<div class="nx">${fmt(nxt[0]-last.v,1)} to <b style="color:var(--ink)">${nxt[1]}</b></div><div class="nb"><i style="width:${pct}%"></i></div>`:`<div class="nx">Top band. Keep it there.</div>`}</div></div>
+   <div class="tiles"><div class="tile"><b>${hms(k5)}</b><span>5K predicted</span></div><div class="tile"><b>${hms(k10)}</b><span>10K predicted</span></div><div class="tile"><b style="color:${d==null?"inherit":d>=0?"var(--green,#3fae7a)":"var(--red)"}">${d==null?"—":`${d>=0?"+":""}${fmt(d,1)}`}</b><span>since first run</span></div></div>
+   ${S.length>1?`<div class="tr"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bc}" stop-opacity=".35"/><stop offset="1" stop-color="${bc}" stop-opacity="0"/></linearGradient></defs>${bandLines}
+     <path d="${line} L${X(S.length-1)},${H-pb} L${X(0)},${H-pb} Z" fill="url(#cg)"/><path d="${line}" fill="none" stroke="${bc}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+     <circle cx="${X(S.length-1)}" cy="${Y(last.v)}" r="4.5" fill="${bc}"/><text x="2" y="${H-4}" font-size="10" fill="var(--mute)">${fmtD(first.d)}</text><text x="${W-2}" y="${H-4}" text-anchor="end" font-size="10" fill="var(--mute)">${fmtD(last.d)}</text></svg></div>`:""}
+   <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""}. Estimated from pace with walk breaks removed, so easy days read a little lower. Watch the trend.</p>`}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
@@ -546,11 +562,10 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   const weeks=Math.max(1,(Date.now()-new Date((sortedDays()[0]||today())+"T12:00"))/6048e5);
   $("#stats").innerHTML=[[g.sessions,"sessions"],[(g.gain>=0?"+":"")+fmt(g.gain*100,0)+"%","strength"],[change==null?"—":(change>=0?"+":"")+fmt(change,1)+" kg","bodyweight"]]
     .map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
-  drawBW(); renderLiftChips(); drawLift();
+  drawBW(); renderLiftChips(); drawLift(); renderCardio();
   const runs=runDays().reverse(); const rc=$("#run-card"); rc.hidden=!runs.length;
   if(runs.length){const longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0)); const step=runStep();
     $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RUN_PLAN.length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
-    renderCardio();
     $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?fmt(r.km,1)+" km":"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
   const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
   $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets||{}).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);

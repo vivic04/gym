@@ -128,6 +128,24 @@ nav .brand,nav .who{display:none}
   #sheet .sheet-in,#sheet>div{max-width:560px;margin-left:auto;margin-right:auto}
 }
 @media (min-width:1100px){ .col-a .fig-wrap{height:360px} #v-today.on{grid-template-columns:400px minmax(0,1fr)} }
+.cardio-card{overflow:hidden}
+.cardio-card .ch{display:flex;align-items:center;gap:8px}
+.cardio-card .gz{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin-top:10px}
+.cardio-card .gauge{position:relative;width:150px;height:92px}
+.cardio-card .gauge svg{width:150px;height:92px;overflow:visible}
+.cardio-card .gauge .v{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:800 34px/1 Barlow,system-ui,sans-serif;letter-spacing:-.02em}
+.cardio-card .gauge .u{position:absolute;left:0;right:0;bottom:-14px;text-align:center;font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.cardio-card .band{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:15px;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--bc) 18%,transparent);color:var(--bc)}
+.cardio-card .band i{width:8px;height:8px;border-radius:50%;background:var(--bc)}
+.cardio-card .nx{font-size:13px;color:var(--mute);margin:8px 0 5px}
+.cardio-card .nb{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.cardio-card .nb i{display:block;height:100%;border-radius:99px;background:var(--bc)}
+.cardio-card .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.cardio-card .tile{background:var(--bg);border-radius:12px;padding:10px 12px}
+.cardio-card .tile b{display:block;font:800 22px/1.1 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.cardio-card .tile span{font-size:12px;color:var(--mute)}
+.cardio-card .tr{margin-top:14px}.cardio-card .tr svg{width:100%;height:110px;display:block}
+.cardio-card .foot{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.4}
+.cardio-card .empty{display:flex;gap:14px;align-items:center;margin-top:8px;color:var(--mute);font-size:14px;line-height:1.4}
 input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
 input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -305,10 +323,10 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
     <div class="fig" id="lift-fig"><svg></svg></div>
     <div class="mute small" id="lift-note"></div>
   </div>
+  <div class="card cardio-card" id="cardio"></div>
   <div class="card" id="run-card" hidden>
     <div class="row"><h3>Running</h3><span class="sp"></span><span class="mute small">Saturday runs</span></div>
     <div class="stats" id="run-stats" style="margin-top:10px"></div>
-    <div id="cardio" style="margin-top:14px"></div>
     <table><tbody id="run-list"></tbody></table>
   </div>
   <div class="card">
