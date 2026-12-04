@@ -84,7 +84,6 @@ const RUN_PLAN=[
  {t:"9 km easy",d:"Easy pace.",goal:"10K",km:9},
  {t:"9.5 km easy",d:"Easy pace.",goal:"10K",km:9.5},
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
-const BRO={B_CB:{name:"Chest & Bi",bro:1,ex:[["smith_press","Smith chest press",145,2,6,10],["curl_machine","Bicep curl machine",100,2,6,10],["chest_machine","Chest press machine",85,2,6,10],["conc_curl","Concentration curl (each arm)",52.5,2,6,10],["ohp_machine","Shoulder press machine",80,2,6,10],["pec_fly","Pec fly",140,2,8,12]]},B_BT:{name:"Back & Tri",bro:1,ex:[["mts_row","MTS row",100,2,6,10],["pushdown_back","Tricep pushdown (behind back)",50,2,8,12],["pulldown","MTS pulldown",110,2,6,10],["seated_row","Seated row (upper)",90,2,8,12],["back_ext","Back extension",140,2,8,12]]},B_LEG:{name:"Legs",bro:1,ex:[["leg_ext","Leg extension",190,2,8,12],["leg_curl","Leg curl",95,2,6,10],["leg_press","Leg press",220,2,8,12],["abductor","Abductor",130,2,10,15],["adductor","Adductor",90,2,8,12],["calf","Calf raise",200,2,10,15]]},B_SA:{name:"Shoulders & Arms",bro:1,ex:[["db_ohp","DB shoulder press",60,2,6,10],["bench_curl","Bicep bench curl",35,2,6,10],["pushdown","Tricep pushdown",120,2,6,10],["lateral","Lateral raise machine",75,2,8,12],["conc_curl","Concentration curl (each arm)",35,2,6,10],["dips","Tricep dips machine",195,2,8,12],["preacher","Preacher curl (each arm)",50,2,6,10]]}};
 const preStart=(d=AD())=>!!(P().start&&d<P().start);
 // On-ramp: the first two weeks of a new plan use one less set on 3-set lifts (going from ~3 to ~10 weekly sets per muscle in one jump is a lot)
 const rampEnd=()=>{const st=P().start; if(!st) return null; const d=new Date(st+"T12:00"); d.setDate(d.getDate()+14); return iso(d)};
@@ -104,15 +103,9 @@ function cycMode(d=AD()){if(me&&me.avatar!=="f") return null; const D=db.days[d]
   return i.phase==="period"&&i.day<=2?"light":i.phase!=="none"?"easy":null}
 const rampSets=n=>{let k=rampSets0(n); if(cycMode()==="light"&&k>=3) k--; return k};
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
-  // Vihaan keeps his bro split this week; the new plan starts Monday Dec 7 (a rest day)
-  if(d.profile&&d.profile.id==="vihaan"&&!pl.broV){ Object.assign(pl.sessions,JSON.parse(JSON.stringify(BRO))); if(!pl.start) pl.start="2026-12-07"; pl.broV=1 }
-  if(d.profile&&d.profile.id==="vihaan"&&!pl.bro2V){ for(const k in pl.sessions) if(pl.sessions[k].bro) pl.sessions[k].ex.forEach(e=>e[3]=2); pl.bro2V=1 }
-  if(d.profile&&d.profile.id==="vihaan"&&!pl.preDaysV){ pl.preDays={"2026-11-30":"B_LEG","2026-12-01":"B_SA","2026-12-02":"B_CB","2026-12-03":"B_BT"}; pl.preDaysV=1 }
   if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
     const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
     pl.runV=1 }
-  // Meghala doesn't train chest: swap chest press for face pulls on plans she hasn't edited
-  if(d.profile&&d.profile.id==="meghala"&&!pl.noChestV){ for(const S of Object.values(pl.sessions)){const i=S.ex.findIndex(e=>e[0]==="chest_machine"); if(i>=0){S.ex.splice(i,1); if(!S.ex.some(e=>e[0]==="face_pull")) S.ex.push(["face_pull","Face pull",null,2,12,15])}} pl.noChestV=1 }
   return d}
 const LEVELS=["Fresh","Warming up","Getting after it","Regular","Committed","Dialled in","Strong","Seriously strong","Built","Beast"];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -244,7 +237,7 @@ const BENCH_F={chest_machine:.55,pulldown:.75,pulldown_b:.75,seated_row:.75,cabl
 const TWO_ARM=new Set(["pulldown","pulldown_b","mts_row","seated_row","cable_row","chest_machine","smith_press"]);
 const CLASSES=[[0,"Rookie"],[.6,"Novice"],[.85,"Intermediate"],[1.15,"Advanced"],[1.45,"Elite"],[1.8,"Legend"]];
 function strengthClass(){
-  const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(me.id==="vihaan"?65:null);
+  const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(null);
   const ratios=[]; const seen=new Set();
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const BN=me.avatar==="f"?BENCH_F:BENCH_M; const id=e[0]; if(seen.has(id)||!BN[id]) continue; seen.add(id);
     const h=history(id); let est=null;
@@ -496,6 +489,7 @@ function renderToday(animate){
    +(inVac(AD())?`<div class="row" style="gap:8px;margin-top:12px"><input id="vex-name" placeholder="Add an exercise, e.g. Hotel cable row" style="flex:1;min-width:0"><button class="ghost" id="vex-add">Add</button></div><button class="ghost" id="vac-quick" style="width:100%;margin-top:8px">Back to quick workouts</button>`:"")
    +(D.done&&D.session===cur?`<div class="done-banner">Session logged. Nice work. <button class="ghost" id="reopen" style="min-height:32px;margin-left:6px;font-size:13px">Edit</button></div>`:`<button class="primary" id="finish" style="width:100%;margin-top:14px">Finish session</button>`);
 }
+const GOAL=()=>(typeof MEALS!=="undefined"&&MEALS&&MEALS.goal)||"maintain";
 const WU=()=>(P()&&P().wu)||"lb", KG=2.20462;
 const toU=lb=>lb==null||lb===""?lb:WU()==="kg"?Math.round(lb/KG*2)/2:+lb;   // stored lb -> shown value
 const wTxt=lb=>{const v=toU(lb); return `${fmt(v,v%1?1:0)} ${WU()}`};
@@ -537,7 +531,7 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
     const nm=D.sessionName||(P().sessions[D.session]||{}).name||""; return `<tr><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${n} sets</td></tr>`}).join("")
     :`<tr><td class="mute">No sessions yet. Your first one shows up here.</td></tr>`;
-  $("#bw-note").textContent=bw.length<2?"Weigh in each morning to see your trend.":(me.id==="vihaan"?"Target: +0.25–0.5 kg a month (shaded). ":"")+`Averaging ${fmt(g.sessions/weeks,1)} sessions a week.`}
+  $("#bw-note").textContent=bw.length<2?"Weigh in each morning to see your trend.":(GOAL()==="bulk"?"Target: +0.25–0.5 kg a month (shaded). ":GOAL()==="cut"?"Target: −0.25 to −0.5 kg a week. ":"")+`Averaging ${fmt(g.sessions/weeks,1)} sessions a week.`}
 function axes(W,H,pad,lo,hi,t){let s=""; for(const v of t){const y=pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
   s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fmt(v,t.dec||0)}</text>`} return s}
 function ticks(a,b,n=4,dec=0){const st=(b-a)/n; const t=[]; for(let i=0;i<=n;i++) t.push(+(a+st*i).toFixed(dec)); t.dec=dec; return t}
@@ -545,7 +539,7 @@ const T=d=>new Date(d+"T12:00").getTime();
 function drawBW(){const svg=$("#bw-fig svg"); const W=svg.clientWidth||320,H=svg.clientHeight||220,pad={l:38,r:10,t:10,b:22};
   const pts=sortedDays().filter(d=>db.days[d].bw).map(d=>({d,v:db.days[d].bw,a:weekAvg(d)}));
   if(pts.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">${pts.length?"One weigh-in so far. Keep going.":"No weigh-ins yet"}</text>`;return}
-  const t0=T(pts[0].d),t1=Math.max(T(pts[pts.length-1].d),t0+14*864e5); const base=pts[0].v, mo=(t1-t0)/(30.4*864e5); const tgt=me.id==="vihaan";
+  const t0=T(pts[0].d),t1=Math.max(T(pts[pts.length-1].d),t0+14*864e5); const base=pts[0].v, mo=(t1-t0)/(30.4*864e5); const tgt=GOAL()==="bulk";
   const lo=Math.min(...pts.map(p=>p.v),base)-0.5, hi=Math.max(...pts.map(p=>p.v),tgt?base+0.5*mo:base)+0.5;
   const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
   const band=tgt?`<path d="M${X(t0)},${Y(base)} L${X(t1)},${Y(base+0.5*mo)} L${X(t1)},${Y(base+0.25*mo)} Z" fill="var(--ok)" opacity=".14"/>`:"";
@@ -600,7 +594,7 @@ new ResizeObserver(()=>{if(me&&$("#v-progress").classList.contains("on")){drawBW
 /* ---------- coach ---------- */
 const daysAgo=n=>iso(new Date(Date.now()-n*864e5));
 function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.started){db.started=today()} const start=all[0]||today();
-  const used=n=>daysAgo(n)>=start; const isV=me.id==="vihaan";
+  const used=n=>daysAgo(n)>=start; const isV=GOAL()==="bulk";
   // weigh-in at least weekly
   const bws=all.filter(d=>db.days[d].bw); const lastBw=bws[bws.length-1];
   const since=lastBw?Math.round((T(today())-T(lastBw))/864e5):null;
@@ -651,8 +645,11 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)||inVac(k)) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
   if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
   // bodyweight trend (Vihaan's lean bulk)
-  if(isV){const a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
-    if(rate<0.03) out.push({id:"flat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate*2,1)} kg`,title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
+  {const g=GOAL(), a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
+    if(g==="cut"){ if(rate>-0.1) out.push({id:"cutflat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate,2)} kg/wk`,title:"Weight isn't dropping",body:"Your 7-day average is about flat. Trim about 200 kcal a day, mostly from snacks and oils, and keep protein high."});
+      else if(rate<-0.6) out.push({id:"cutfast",k:"trend",big:`${fmt(rate,2)} kg/wk`,title:"Losing a bit fast",body:"Faster than about 0.5 kg a week risks muscle. Add about 150 kcal a day."}) }
+    else if(g==="maintain"){ if(Math.abs(rate)>0.2) out.push({id:"drift",k:"trend",big:`${rate>=0?"+":""}${fmt(rate,2)} kg/wk`,title:rate>0?"Weight creeping up":"Weight drifting down",body:`Your 7-day average is moving ${fmt(Math.abs(rate),2)} kg a week. ${rate>0?"Trim":"Add"} about 150 kcal a day to hold steady.`}) }
+    else if(rate<0.03) out.push({id:"flat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate*2,1)} kg`,title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
     else if(rate>0.15) out.push({id:"fast",k:"trend",big:`+${fmt(rate,2)} kg/wk`,title:"Gaining a bit fast",body:`About ${fmt(rate,2)} kg a week. Trim about 150 kcal a day to keep the gain lean.`})}}
   // recovery from Apple Health
   const hN=HEALTH[today()]||HEALTH[daysAgo(1)];
@@ -910,9 +907,10 @@ $("#login").addEventListener("click",async e=>{const b=e.target.closest("button"
 async function pinStep(p){let local=loadUser(p.id);
   if(cfg.token){try{const {data}=await getFile(p.id); if(data){local=merge(local,data); LS.set("gym.v2."+p.id,local)}}catch(e){}}
   enter(p)}
+function syncRunMin(){if(!me||!P()) return; const rm=RUN_PLAN.map(runMinutes); if(JSON.stringify(P().runMin||[])!==JSON.stringify(rm)){P().runMin=rm; P().t=Date.now(); persist()}}
 function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; HEALTH=LS.get("gym.health."+p.id,{})||{}; MEALS=LS.get("gym.meals."+p.id,null); db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
-  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); sync(false); setTimeout(()=>{if(!maybeWrap()) maybePopup()},900)}
+  $("#tok").value=cfg.token||""; $("#repo").value=cfg.repo||"vivic04/gym-data"; renderToday(); syncRunMin(); sync(false); setTimeout(()=>{if(!maybeWrap()) maybePopup()},900)}
 
 /* ---------- boot ---------- */
 const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
@@ -951,7 +949,7 @@ function wrapStats(Q){const to=Q.to<today()?Q.to:today(), inQ=d=>d>=Q.from&&d<=t
   // body
   const bw=ds.filter(d=>db.days[d].bw); st.bw=bw.length>=2?{from:db.days[bw[0]].bw,to:weekAvg(bw[bw.length-1])||db.days[bw[bw.length-1]].bw}:null;
   if(st.bw){st.bw.chg=st.bw.to-st.bw.from; const months=Math.max(.5,(T(bw[bw.length-1])-T(bw[0]))/(30*864e5)); st.bw.perMonth=st.bw.chg/months}
-  st.goal=(MEALS&&MEALS.goal)||(me.id==="vihaan"?"bulk":"maintain");
+  st.goal=(MEALS&&MEALS.goal)||GOAL();
   // cardio & recovery
   const runs=ds.filter(d=>db.days[d].run&&db.days[d].done); st.runs=runs.length; st.km=+runs.reduce((s,d)=>s+(db.days[d].run.km||0),0).toFixed(1); st.longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0));
   st.runSteps=runStep()-runStep(Q.from);
