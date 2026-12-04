@@ -123,10 +123,13 @@ nav .brand,nav .who{display:none}
   .col-a #lifter{width:auto;height:88%;max-width:90%}
   .col-a .hero #lvl{font-size:44px}
   #v-progress.on,#v-settings.on{columns:2 420px;column-gap:22px}
+  /* recovery: score and sleep on the left, what's feeding it on the right */
+  #v-recovery.on #rec-body{max-width:none;margin:0;display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:0 22px;align-items:start}
+  #v-recovery.on #rec-body>*{grid-column:1;margin-top:0;margin-bottom:14px}
+  #v-recovery.on #rec-body>*:nth-child(2){grid-column:2;grid-row:1/span 6}
   #v-progress.on>*,#v-settings.on>*{break-inside:avoid;-webkit-column-break-inside:avoid}
   #v-progress.on>.row,#v-settings.on>.row{column-span:all}
   #v-progress.on>.card,#v-settings.on>.card{display:inline-block;width:100%;margin-top:0;margin-bottom:14px}
-  #rec-body{max-width:900px;margin:0 auto}
   #sheet .sheet-in,#sheet>div{max-width:560px;margin-left:auto;margin-right:auto}
 }
 @media (min-width:1100px){ .col-a .fig-wrap{height:360px} #v-today.on{grid-template-columns:400px minmax(0,1fr)} }
@@ -182,7 +185,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* nav */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{flex:1;max-width:200px;background:none;border-radius:0;min-height:60px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
-nav button svg{width:24px;height:24px}nav button.on{color:var(--tab,var(--red))}
+nav button svg{width:24px;height:24px}nav button.on{color:var(--red)}
 .view{display:none}.view.on{display:block}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -389,10 +392,10 @@ details.sess summary::-webkit-details-marker,#meals-dd summary::-webkit-details-
 
 <nav>
   <div class="brand" aria-hidden="true"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg></span><b>Gym</b></div>
-  <button class="on" data-v="today" style="--tab:#e5482f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span class="nl">Today</span></button>
-  <button data-v="progress" style="--tab:#f0a32c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l5-5 4 3 6-7"/></svg><span class="nl">Progress</span></button>
-  <button data-v="recovery" style="--tab:#7b8cf0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="nl">Recovery</span></button>
-  <button data-v="settings" style="--tab:#2fb48a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="nl">Settings</span></button>
+  <button class="on" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span class="nl">Today</span></button>
+  <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l5-5 4 3 6-7"/></svg><span class="nl">Progress</span></button>
+  <button data-v="recovery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="nl">Recovery</span></button>
+  <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="nl">Settings</span></button>
   <button class="who" id="nav-who" data-v="settings" aria-label="Your profile"></button>
 </nav>
 <div class="toast" id="toast"></div>
