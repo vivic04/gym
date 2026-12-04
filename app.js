@@ -432,6 +432,10 @@ function prBanner(txt){const b=document.createElement("div"); b.className="pr-ba
 /* ---------- today ---------- */
 function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!inVac()&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
+  // a day you already logged sets on opens to the session those sets belong to, even if a chip was tapped later
+  if(!pick){const ids=Object.keys(D.sets||{}).filter(k=>(D.sets[k]||[]).some(x=>x&&x.done)); if(ids.length){
+    const hit=k=>{const S=P().sessions[k]; return S&&S.ex?S.ex.filter(e=>ids.includes(e[0])||Object.values(VARIANTS[e[0]]||[]).some(v=>ids.includes(v[0]))).length:0};
+    const cur=c&&c!=="REST"?hit(c):0; if(!cur){let best=null,bn=0; for(const k in P().sessions){const n=hit(k); if(n>bn){bn=n; best=k}} if(best&&bn>=2) c=best}}}
   if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
 /* ---------- extra activity (sports etc.) → feeds meal targets and recovery ---------- */
 const ACTS=[["Basketball","🏀",8],["Soccer","⚽",8],["Badminton","🏸",5.5],["Tennis","🎾",7],["Cycling","🚴",7],["Swimming","🏊",7],["Hike","🥾",6],["Long walk","🚶",3.5],["Other","✨",5]];
@@ -503,7 +507,7 @@ function renderToday(animate){
   $("#today-title").textContent=cur?P().sessions[cur].name:inVac()?"Vacation mode":pre&&!D.session&&!P().preDays?"Pick today's session":"Rest day";
   // every session you have: this plan's days in week order (Run included), then the old bro-split days
   const wk=(P().week||[]).filter(Boolean), order=k=>{const i=wk.indexOf(k); return i>=0?i:P().sessions[k].bro?100:50};
-  $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>s.kind==="run"||(s.ex&&s.ex.length)).sort((a,b)=>order(a[0])-order(b[0])).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">Rest + stretch${!sched&&(!pre||P().preDays)?" · today":""}</button>`;
+  $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>s.kind==="run"||(s.ex&&s.ex.length)).sort((a,b)=>order(a[0])-order(b[0])).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">${inVac()?"Vacation · quick workouts":"Rest + stretch"}${!sched&&!inVac()&&(!pre||P().preDays)?" · today":""}</button>`;
   $("#bw").value=D.bw||""; $$(".habit").forEach(b=>b.classList.toggle("on",!!D[b.dataset.h]));
   const avg=weekAvg(today()); $("#bw-avg").textContent=avg?`7-day avg ${fmt(avg,1)} kg`:"";
   renderHero(animate); renderCoach(); renderRecovery(); renderMeals(); renderExtra();
