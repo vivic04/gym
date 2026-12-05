@@ -460,7 +460,7 @@ const VAC=[
   {t:"10-min full body",n:"Go round 3 times, 30 s rest between rounds. Hotel room friendly.",items:["Push-ups 8–15 (knees are fine)","Bodyweight squats 15–20","Reverse lunges 10 each leg","Plank 30–45 s"]},
   {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
   {t:"10-min upper & core",n:"3 rounds. Use a backpack or a towel around a door handle for rows.",items:["Pike push-ups 6–10","Backpack or towel rows 12","Chair or bench dips 10","Dead bugs 10 each side"]},
-  {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","10 min of the rest-day stretches"]}];
+  {t:"Recovery day",n:"No workout needed. Just move.",items:["Walk 20–30 min (sightseeing counts)","The guided stretches below (stop at 10 min if you like)"]}];
 function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5), wi=D.vacAlt!=null?D.vacAlt:((n%VAC.length)+VAC.length)%VAC.length, w=VAC[wi];
   const gyms=Object.entries(P().sessions).filter(([k,x])=>x.kind!=="run"&&x.ex&&x.ex.length).sort((a,b)=>!!a[1].bro-!!b[1].bro);
   box.innerHTML=`<div class="tip new" style="margin:0 0 12px">Vacation until ${new Date(vac().to+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} · everything here is optional</div>
@@ -469,7 +469,8 @@ function renderVacation(box,D){const n=Math.round((T(AD())-T(vac().from))/864e5)
    <ul style="margin:0 0 10px;padding-left:18px">${w.items.map(i=>`<li style="margin:3px 0">${esc(i)}</li>`).join("")}</ul>
    <button id="vac-done" style="width:100%" class="${D.vacDone?"ghost":""}">${D.vacDone?"✓ Done today":"Mark done"}</button>
    <label class="fcol" style="margin-top:16px">At the gym<select id="vac-gym"><option value="">Pick a workout to log…</option>${gyms.map(([k,x])=>`<option value="${esc(k)}">${esc(x.name)}</option>`).join("")}</select></label>
-   <p class="mute small" style="margin:6px 0 0">Opens the full workout. Rename exercises to the machines there and add your own.</p>`}
+   <p class="mute small" style="margin:6px 0 0">Opens the full workout. Rename exercises to the machines there and add your own.</p>${w.t==="Recovery day"?`<div id="vac-st" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"></div>`:""}`;
+  const st=$("#vac-st"); if(st) renderStretch(st,D)}
 function cycBanner(){if(!me||me.avatar!=="f") return ""; const i=cycInfo(), D=day(), m=cycMode(); if(!i||i.late) return "";
   if(!m&&!(D.cyc==="normal")) return "";
   const txt=m==="light"?"Period day "+i.day+": about 10% lighter, one less set on the big lifts, and a bit more rest. Stop 2–3 reps short of failure."
