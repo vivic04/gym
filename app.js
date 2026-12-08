@@ -320,9 +320,11 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
   // Recovery is about what's already happened: yesterday's food, not today's half-logged day
   const y=daysAgo(1), ym=mealTot(y), yp=ym&&ym.p>0?ym.p:null, ytp=protT(y);
-  const win=[2,3].map(daysAgo).filter(d=>db.days[d]||mealTot(d)); const pro=win.filter(proteinHit).length;
-  if(yp!=null||win.length){const v=Math.round((yp!=null&&win.length?Math.min(1,yp/ytp)*0.6+(pro/win.length)*0.4:yp!=null?Math.min(1,yp/ytp):pro/win.length)*100); // days with nothing logged don't count against you
-    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday"}${win.length?` · hit ${pro} of the ${win.length} days before`:""}`,tip:"Protein at every meal, and enough total food. Recovery runs on what you ate yesterday."})}
+  // a day with no food logged still had food: assume a basic day, 60% of the way there
+  const BASE=0.6, dayV=d=>{const t=mealTot(d); return t&&t.p>0?(t.p>=protT(d)*0.9?1:0):(db.days[d]&&db.days[d].protein)?1:BASE};
+  const win=[2,3].map(daysAgo), pro=win.filter(d=>dayV(d)===1).length, wv=win.reduce((a,d)=>a+dayV(d),0)/win.length;
+  {const v=Math.round(((yp!=null?Math.min(1,yp/ytp):BASE)*0.6+wv*0.4)*100);
+    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday, counted as a basic day (60%)"} · hit ${pro} of the 2 days before`,tip:"Protein at every meal, and enough total food. Recovery runs on what you ate yesterday."})}
   const trained=d=>d&&(d.done||(d.extra||[]).some(x=>x.int==="hard"&&x.min>=30)); let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(trained(d)) streak++; else break}
   // Training load = fatigue from what you actually did over the last 4 days, with older days fading (yesterday counts most).
   // Work is measured in "hard sets": each ticked set = 1, a run ≈ 1 per 2.5 min, extra activity by minutes and intensity, a quick vacation workout = 6.
@@ -366,7 +368,7 @@ function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=read
 const SLOTS=[["breakfast","Breakfast"],["lunch","Lunch"],["pregym","Pre-gym"],["postgym","Post-gym"],["dinner","Dinner"]];
 /* meals from the cookbook, including food logged under "Other food" (day._x) */
 function mealTot(ds){const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; let k=0,p=0,n=0;
-  for(const [id] of SLOTS){const it=d[id]; if(it){k+=it.kcal||0;p+=it.p||0;n++}} for(const x of d._x||[]){k+=x.kcal||0;p+=x.p||0;n++}
+  for(const [id] of SLOTS){const it=d[id]; if(it&&!it.auto){k+=it.kcal||0;p+=it.p||0;n++}} // planner suggestions don't count until confirmed for(const x of d._x||[]){k+=x.kcal||0;p+=x.p||0;n++}
   return n?{kcal:k,p,custom:(d._x||[]).some(x=>x.s==="custom")}:null}
 const protT=ds=>(MEALS&&MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
 // protein comes from the food in the cookbook for that day (meals + anything logged); ~90% of the target counts as hit
