@@ -430,7 +430,7 @@ function confetti(power=1){if(matchMedia("(prefers-reduced-motion: reduce)").mat
 function prBanner(txt){const b=document.createElement("div"); b.className="pr-banner"; b.innerHTML=`<span>🏆</span>${esc(txt)}`; document.body.appendChild(b); setTimeout(()=>b.classList.add("out"),2400); setTimeout(()=>b.remove(),3000)}
 
 /* ---------- today ---------- */
-function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):P().week[new Date(AD()+"T12:00").getDay()]; let c=pick||D.session||sched;
+function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):schedFor(AD()); let c=pick||D.session||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!inVac()&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   // a day you already logged sets on opens to the session those sets belong to, even if a chip was tapped later
   if(!pick){const ids=Object.keys(D.sets||{}).filter(k=>(D.sets[k]||[]).some(x=>x&&x.done)); if(ids.length){
@@ -456,6 +456,15 @@ function renderExtra(){const el=$("#extra"); if(!el) return; const D=day(), xs=D
 /* ---------- vacation: plan pauses, quick anywhere workouts, rest-day meal targets ---------- */
 const vac=()=>P().vacation||null;
 const inVac=(d=AD())=>{const v=vac(); return !!(v&&v.from&&v.to&&d>=v.from&&d<=v.to)};
+/* Schedule. With plan.cycle (a start date) the week is a rotation, not weekdays: a workout stays up next
+   until you train, rest days pass on their own, vacation days are skipped. Without it, week[] is Sun..Sat. */
+const addD=(d,n)=>iso(new Date(new Date(d+"T12:00").getTime()+n*864e5));
+const trained=D=>!!D&&(!!D.done||Object.values(D.sets||{}).some(a=>(a||[]).some(x=>x&&x.done)));
+function schedFor(d){const pl=P(), wk=pl.week||[]; if(!pl.cycle||d<pl.cycle) return wk[new Date(d+"T12:00").getDay()]||null;
+  const n=wk.length||7, td=today(); let pos=0;
+  for(let k=pl.cycle;k<d;k=addD(k,1)){if(inVac(k)) continue; if(!wk[pos%n]||k>=td||trained(db.days[k])) pos++}
+  return wk[pos%n]||null}
+const dayLbl=i=>P().cycle?"D"+(i+1):DAYS[i];
 const VAC=[
   {t:"10-min full body",n:"Go round 3 times, 30 s rest between rounds. Hotel room friendly.",items:["Push-ups 8–15 (knees are fine)","Bodyweight squats 15–20","Reverse lunges 10 each leg","Plank 30–45 s"]},
   {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
@@ -689,7 +698,7 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
       for(const [id,fn,need,title,body] of R){const n=cnt(fn); if(n>=need&&out.filter(o=>o.k==="food").length<2) out.push({id:"pat-"+id,k:"food",big:`${n}/${lw.length} days`,title,body:body(),dots:dots(fn)})}}}
   // sessions behind this week (Mon start)
   const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
-  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)||inVac(k)) continue; if(P().week[d.getDay()]) planned++; if(db.days[k]&&db.days[k].done) done++}
+  for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)||inVac(k)) continue; if(schedFor(k)) planned++; if(db.days[k]&&db.days[k].done) done++}
   if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
   // bodyweight trend (Vihaan's lean bulk)
   {const g=GOAL(), a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
@@ -751,9 +760,9 @@ function stretchEditor(){const L=SL();
    <div class="row" style="margin-top:8px"><button data-st="add">Add stretch</button><span class="sp"></span><button class="ghost" data-st="reset">Reset to default</button></div></details>`}
 function ensureStretch(){if(!P().stretch||!P().stretch.length) P().stretch=JSON.parse(JSON.stringify(STRETCH)); return P().stretch}
 function renderEditor(){const pl=P();
-  $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?DAYS[i]:"").filter(Boolean).join(" ")||"no day"}</span></summary>
+  $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||"no day"}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
-    <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${d}</button>`).join("")}</div>
+    <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.cycle?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
     ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
       <div class="nums"><div><label>Start lb</label><input data-e="start" type="number" inputmode="decimal" value="${e[2]??""}" placeholder="—"></div>
       <div><label>Sets</label><input data-e="sets" type="number" inputmode="numeric" value="${e[3]}"></div>
@@ -890,7 +899,8 @@ function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run";
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
   const td=day(today()); const pre=preStart(today()); const ok=td.session&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
-  const todayKind=ok?kindOf(td.session):pre?(preDays?(preDays[today()]||{kind:"rest"}).kind:null):week[new Date().getDay()].kind;
+  const todayKind=ok?kindOf(td.session):pre?(preDays?(preDays[today()]||{kind:"rest"}).kind:null):kindOf(schedFor(today()));
+  const sched=P().cycle?Object.fromEntries([...Array(14)].map((_,i)=>{const ds=addD(today(),i), c=schedFor(ds); return [ds,{code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}]})):null;
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
   const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};
   const v7=vol(7), v28=vol(28)/4;
@@ -900,7 +910,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
   const extra={}; for(const i of [0,1,2]){const ds=daysAgo(i),xs=(db.days[ds]&&db.days[ds].extra)||[]; if(xs.length) extra[ds]={kcal:xs.reduce((a,x)=>a+x.kcal,0),label:xs.map(x=>`${x.label||x.type} ${x.min} min`).join(" + ")}}
-  return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
+  return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,sched,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
