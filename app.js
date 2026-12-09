@@ -129,7 +129,7 @@ function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
 // Exercise variants: same movement on different equipment. Each variant logs under its own id, so weights and progress stay separate.
-const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]]};
+const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]],pushdown:[["pushdown","Both hands"],["pushdown_cuff","Single-arm cuff",40]]};
 const VAR_OF={}; for(const [base,vs] of Object.entries(VARIANTS)) for(const v of vs) VAR_OF[v[0]]=[base,v];
 const varPick=base=>{const D=day(); const chosen=(D.var&&D.var[base])||((db.varPref||{})[base]); return VARIANTS[base].find(v=>v[0]===chosen)||VARIANTS[base][0]};
 function asVariant(ex){const vs=VARIANTS[ex[0]]; if(!vs) return ex; const v=varPick(ex[0]); if(v[0]===ex[0]) return ex;
