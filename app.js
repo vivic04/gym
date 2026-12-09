@@ -92,7 +92,7 @@ const rampSets0=n=>inRamp()&&n>=3?n-1:n;
 /* ---------- cycle: lighter training on period days ----------
    P().cycle = {starts:["YYYY-MM-DD",...], len:28, per:5}. Days 1-2 of a period: "light" (about 10% lighter, one less set on 3-set lifts, longer rest).
    The rest of the period and the 3 days before the next one: "easy" (about 5% lighter, no weight increases). She can override any day. */
-const cyc=()=>P().cycle||null;
+const cyc=()=>{const c=P().cycle; return c&&typeof c==="object"?c:null};
 const dDiff=(a,b)=>Math.round((T(a)-T(b))/864e5);
 function cycLen(){const c=cyc(); if(!c) return 28; const st=[...(c.starts||[])].sort(); const gaps=st.slice(1).map((d,i)=>dDiff(d,st[i])).filter(g=>g>=21&&g<=40).slice(-4);
   return gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):(c.len||28)}
@@ -458,15 +458,16 @@ function renderExtra(){const el=$("#extra"); if(!el) return; const D=day(), xs=D
 /* ---------- vacation: plan pauses, quick anywhere workouts, rest-day meal targets ---------- */
 const vac=()=>P().vacation||null;
 const inVac=(d=AD())=>{const v=vac(); return !!(v&&v.from&&v.to&&d>=v.from&&d<=v.to)};
-/* Schedule. With plan.cycle (a start date) the week is a rotation, not weekdays: a workout stays up next
+/* Schedule. With plan.rot (a start date) the week is a rotation, not weekdays: a workout stays up next
    until you train, rest days pass on their own, vacation days are skipped. Without it, week[] is Sun..Sat. */
 const addD=(d,n)=>iso(new Date(new Date(d+"T12:00").getTime()+n*864e5));
 const trained=D=>!!D&&(!!D.done||Object.values(D.sets||{}).some(a=>(a||[]).some(x=>x&&x.done)));
-function schedFor(d){const pl=P(), wk=pl.week||[]; if(!pl.cycle||d<pl.cycle) return wk[new Date(d+"T12:00").getDay()]||null;
+function schedFor(d){fixRot(); const pl=P(), wk=pl.week||[]; if(!pl.rot||d<pl.rot) return wk[new Date(d+"T12:00").getDay()]||null;
   const n=wk.length||7, td=today(); let pos=0;
-  for(let k=pl.cycle;k<d;k=addD(k,1)){if(inVac(k)) continue; if(!wk[pos%n]||k>=td||trained(db.days[k])) pos++}
+  for(let k=pl.rot;k<d;k=addD(k,1)){if(inVac(k)) continue; if(!wk[pos%n]||k>=td||trained(db.days[k])) pos++}
   return wk[pos%n]||null}
-const dayLbl=i=>P().cycle?"D"+(i+1):DAYS[i];
+const fixRot=()=>{const pl=P(); if(pl&&typeof pl.cycle==="string"){if(!pl.rot) pl.rot=pl.cycle; pl.cycle=null}};
+const dayLbl=i=>P().rot?"D"+(i+1):DAYS[i];
 const VAC=[
   {t:"10-min full body",n:"Go round 3 times, 30 s rest between rounds. Hotel room friendly.",items:["Push-ups 8–15 (knees are fine)","Bodyweight squats 15–20","Reverse lunges 10 each leg","Plank 30–45 s"]},
   {t:"10-min legs & glutes",n:"3 rounds. Slow on the way down.",items:["Split squats 10 each leg","Glute bridges 15 (squeeze 2 s at the top)","Wall sit 30–45 s","Calf raises on a step 15"]},
@@ -506,7 +507,7 @@ document.addEventListener("focusout",e=>{const t=e.target; if(t.dataset&&t.datas
 document.addEventListener("change",e=>{const t=e.target; if(t.id==="vac-pick"){const D=day(); D.vacAlt=+t.value; if(D.vacDone) D.vacW=VAC[D.vacAlt].t; touch(AD()); persist(); renderToday()}
   if(t.id==="vac-gym"&&t.value){const D=day(); D.session=t.value; D.vg=1; pick=null; touch(AD()); persist(); renderToday()}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.rnin) e.target.blur(); if(e.key==="Enter"&&e.target.id==="vex-name") $("#vex-add").click()});
-document.addEventListener("change",e=>{if(e.target.id!=="cyc-len"&&e.target.id!=="cyc-per") return; const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
+document.addEventListener("change",e=>{if(e.target.id!=="cyc-len"&&e.target.id!=="cyc-per") return; const c=P().cycle=cyc()||{starts:[],len:28,per:5};
   c.len=Math.min(40,Math.max(21,+$("#cyc-len").value||28)); c.per=Math.min(9,Math.max(2,+$("#cyc-per").value||5)); P().t=Date.now(); persist(); renderCycSettings(); renderToday()});
 function renderVacSettings(){const el=$("#vac-body"); if(!el||!me) return; const v=vac(), t=today(), on=inVac(t)||(v&&v.from>t);
   el.innerHTML=`<div class="fgrid" style="margin-top:0"><label>From<input type="date" id="vac-from" value="${v?v.from:t}"></label><label>To<input type="date" id="vac-to" min="${v?v.from:t}" value="${v?v.to:""}"></label></div>
@@ -551,9 +552,12 @@ const GOAL=()=>(typeof MEALS!=="undefined"&&MEALS&&MEALS.goal)||"maintain";
 const WU=()=>(P()&&P().wu)||"lb", KG=2.20462;
 const toU=lb=>lb==null||lb===""?lb:WU()==="kg"?Math.round(lb/KG*2)/2:+lb;   // stored lb -> shown value
 const wTxt=lb=>{const v=toU(lb); return `${fmt(v,v%1?1:0)} ${WU()}`};
-function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{};
+function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); arr[i]=arr[i]||{}; const typed=v;
   if(f==="w"&&WU()==="kg"&&v!==""){arr[i].kg=Number(v); v=Math.round(Number(v)*KG*10)/10} else if(f==="w"){delete arr[i].kg}
   arr[i][f]=v===""?undefined:Number(v);
+  // a new weight on one set carries to the sets after it that aren't ticked yet
+  if(f==="w"&&v!==""){for(const el of document.querySelectorAll(`input[data-f="w"]`)){if(el.dataset.id!==id) continue; const j=+el.dataset.i; if(j<=i||(arr[j]&&arr[j].done)) continue;
+    arr[j]=arr[j]||{}; arr[j].w=Number(v); if(WU()==="kg") arr[j].kg=Number(typed); else delete arr[j].kg; el.value=typed}}
   { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&sessEx(S).map(exFor).find(e=>e[0]===id);
     if(ex&&f==="r"&&i===rampSets(ex[3])-1){const n=rampSets(ex[3]), xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=upReps(ex,lw), lastS=arr[n-1];
       D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
@@ -764,7 +768,7 @@ function ensureStretch(){if(!P().stretch||!P().stretch.length) P().stretch=JSON.
 function renderEditor(){const pl=P();
   $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||"no day"}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
-    <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.cycle?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
+    <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.rot?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
     ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
       <div class="nums"><div><label>Start lb</label><input data-e="start" type="number" inputmode="decimal" value="${e[2]??""}" placeholder="—"></div>
       <div><label>Sets</label><input data-e="sets" type="number" inputmode="numeric" value="${e[3]}"></div>
@@ -819,7 +823,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset&&b.dataset.bk!==undefined){const D=day(); D.bk=D.bk||{}; if(b.dataset.bkid) D.bk[b.dataset.bk]=b.dataset.bkid; else delete D.bk[b.dataset.bk]; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.var){const D=day(); const has=Object.values(D.sets||{}).length; (D.var=D.var||{})[b.dataset.var]=b.dataset.varid; (db.varPref=db.varPref||{})[b.dataset.var]=b.dataset.varid; touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.cyc){const D=day(); const m=cycMode(); D.cyc=b.dataset.cyc; touch(AD()); persist(); renderToday(); toast(b.dataset.cyc==="normal"?"Normal session":"Lighter session"); return}
-  if(b.id==="cyc-today"||b.id==="cyc-add"){const d=b.id==="cyc-today"?today():$("#cyc-date").value; if(!d){toast("Pick a date");return} const c=P().cycle=P().cycle||{starts:[],len:28,per:5};
+  if(b.id==="cyc-today"||b.id==="cyc-add"){const d=b.id==="cyc-today"?today():$("#cyc-date").value; if(!d){toast("Pick a date");return} const c=P().cycle=cyc()||{starts:[],len:28,per:5};
     c.len=+$("#cyc-len").value||c.len; c.per=+$("#cyc-per").value||c.per; c.starts=[...(c.starts||[]).filter(x=>Math.abs(dDiff(x,d))>=10),d].sort(); // a start within 10 days replaces the old one (a correction)
     P().t=Date.now(); persist(); renderCycSettings(); renderToday(); toast("Saved. Workouts adjust automatically"); return}
   if(b.dataset&&b.dataset.cycdel){const c=cyc(); if(c){c.starts=c.starts.filter(x=>x!==b.dataset.cycdel); P().t=Date.now(); persist(); renderCycSettings(); renderToday()} return}
@@ -902,7 +906,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
   const td=day(today()); const pre=preStart(today()); const ok=td.session&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
   const todayKind=ok?kindOf(td.session):pre?(preDays?(preDays[today()]||{kind:"rest"}).kind:null):kindOf(schedFor(today()));
-  const sched=P().cycle?Object.fromEntries([...Array(14)].map((_,i)=>{const ds=addD(today(),i), c=schedFor(ds); return [ds,{code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}]})):null;
+  const sched=P().rot?Object.fromEntries([...Array(14)].map((_,i)=>{const ds=addD(today(),i), c=schedFor(ds); return [ds,{code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}]})):null;
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
   const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};
   const v7=vol(7), v28=vol(28)/4;
