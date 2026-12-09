@@ -789,7 +789,7 @@ $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data
   const b=e.target.closest("button[data-e]"); if(!b) return; const sd=b.closest(".sess"); const k=sd.dataset.k; const pl=P(); const S=pl.sessions[k]; const f=b.dataset.e;
   if(f==="day"){const i=+b.dataset.d; pl.week[i]=pl.week[i]===k?null:k}
   else if(f==="del"){S.ex.splice(+b.closest(".exrow").dataset.j,1)}
-  else if(f==="addex"){S.ex.push(["ex_"+Date.now().toString(36),"New exercise",null,3,8,12])}
+  else if(f==="addex"){if(S.ex.length>=7){toast("7 exercises max per session. Remove one first"); return} S.ex.push(["ex_"+Date.now().toString(36),"New exercise",null,3,8,12])}
   else if(f==="delsess"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to remove";return} delete pl.sessions[k]; pl.dead={...(pl.dead||{}),[k]:Date.now()}; pl.week=pl.week.map(w=>w===k?null:w)}
   planChanged(); const open=[...$$("#editor details[open]")].map(d=>d.dataset.k); renderEditor(); open.forEach(o=>{const d=$(`#editor details[data-k="${CSS.escape(o)}"]`); if(d) d.open=true})});
 
