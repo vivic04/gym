@@ -368,7 +368,7 @@ function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=read
 const SLOTS=[["breakfast","Breakfast"],["lunch","Lunch"],["pregym","Pre-gym"],["postgym","Post-gym"],["dinner","Dinner"]];
 /* meals from the cookbook, including food logged under "Other food" (day._x) */
 function mealTot(ds){const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; let k=0,p=0,n=0;
-  for(const [id] of SLOTS){const it=d[id]; if(it&&!it.auto){k+=it.kcal||0;p+=it.p||0;n++}} // planner suggestions don't count until confirmed for(const x of d._x||[]){k+=x.kcal||0;p+=x.p||0;n++}
+  for(const [id] of SLOTS){const it=d[id]; if(it&&!it.auto){k+=it.kcal||0;p+=it.p||0;n++}} /* planner suggestions don't count until confirmed */ for(const x of d._x||[]){k+=x.kcal||0;p+=x.p||0;n++}
   return n?{kcal:k,p,custom:(d._x||[]).some(x=>x.s==="custom")}:null}
 const protT=ds=>(MEALS&&MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].p)||(MEALS&&MEALS.targets&&MEALS.targets.p)||150;
 // protein comes from the food in the cookbook for that day (meals + anything logged); ~90% of the target counts as hit
@@ -690,7 +690,7 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
         break}}}
   // macro patterns from the food log: fiber low, carbs or fat well over, calories consistently off. Needs 4+ days logged out of the last 7.
   {const tot=ds=>{const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; const t={kcal:0,p:0,c:0,f:0,fib:0};
-      for(const [id] of SLOTS){const it=d[id]; if(it) for(const k in t) t[k]+=it[k]||0} for(const x of d._x||[]) for(const k in t) t[k]+=x[k]||0; return t.kcal>0?t:null};
+      for(const [id] of SLOTS){const it=d[id]; if(it&&!it.auto) for(const k in t) t[k]+=it[k]||0} for(const x of d._x||[]) for(const k in t) t[k]+=x[k]||0; return t.kcal>0?t:null};
     const tg=ds=>{const T=(MEALS&&MEALS.targets)||{}, kc=(MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].kcal)||T.kcal||2500, r=kc/(T.kcal||kc);
       return {kcal:kc,c:(T.c||kc*.45/4)*r,f:(T.f||kc*.3/9)*r,fib:kc*14/1000}};
     const lw=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>tot(d)&&!inVac(d));
