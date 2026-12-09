@@ -377,11 +377,11 @@ let MEALS_OPEN=false;
 document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="meals-dd"){MEALS_OPEN=e.target.open; const m=e.target.querySelector("summary .mute"); if(m) m.textContent=MEALS_OPEN?"▾":"▸"}},true);
 function renderMeals(){const el=$("#meals"); if(!el) return; const day0=MEALS&&MEALS.days&&MEALS.days[AD()];
   if(!day0){el.innerHTML=MEALS?`<div class="card"><div class="row"><h3>Nutrition</h3><span class="sp"></span><a class="mute small" href="https://vivic04.github.io/recipes/#/plan" target="_blank" rel="noopener">Nothing planned · cookbook ›</a></div></div>`:"";return}
-  let k=0,p=0; const rows=SLOTS.map(([id,l])=>{const it=day0[id]; if(!it) return ""; k+=it.kcal||0; p+=it.p||0;
+  let k=0,p=0; const rows=SLOTS.map(([id,l])=>{const it=day0[id]; if(!it||it.auto) return ""; k+=it.kcal||0; p+=it.p||0;
     const link=it.recipe?`https://vivic04.github.io/recipes/#/r/${encodeURIComponent(it.recipe)}`:null;
     return `<tr><td class="mute small" style="width:76px">${l}</td><td>${link?`<a href="${link}" target="_blank" rel="noopener" style="color:inherit">${esc(it.title)}</a>`:esc(it.title)}</td><td class="n">${it.p?Math.round(it.p)+" g":""}</td></tr>`}).join("");
   const xs=day0._x||[]; for(const x of xs){k+=x.kcal||0;p+=x.p||0}
-  const xrows=xs.map(x=>`<tr><td class="mute small" style="width:76px">${x.s==="custom"?"Other":"Add-on"}</td><td>${esc(x.t)}</td><td class="n">${x.p?Math.round(x.p)+" g":""}</td></tr>`).join(""), logged=xs.some(x=>x.s==="custom");
+  const xrows=xs.map(x=>`<tr><td class="mute small" style="width:76px">${x.s==="custom"?"Other":((SLOTS.find(z=>z[0]===x.s)||[,"Add-on"])[1])}</td><td>${esc(x.t)}</td><td class="n">${x.p?Math.round(x.p)+" g":""}</td></tr>`).join(""), logged=xs.some(x=>x.s==="custom");
   const DT=(MEALS.byDay&&MEALS.byDay[AD()])||null; const tp=(DT&&DT.p)||(MEALS.targets&&MEALS.targets.p)||150;
   // collapsed by default: one line with protein, tap to see the meals
   el.innerHTML=`<details class="card" id="meals-dd"${MEALS_OPEN?" open":""}><summary class="row" style="cursor:pointer;list-style:none"><h3>Nutrition</h3><span class="sp"></span><span class="pill" style="background:${p>=tp*0.95?"var(--ok2)":"var(--steel2)"};color:${p>=tp*0.95?"var(--ok)":"var(--steel)"}">${Math.round(p)} / ${tp} g protein</span><span class="mute" style="margin-left:6px">${MEALS_OPEN?"▾":"▸"}</span></summary>
