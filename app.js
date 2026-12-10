@@ -101,7 +101,19 @@ function cycInfo(d=AD()){const c=cyc(); if(!c||!(c.starts||[]).length) return nu
   const next=iso(new Date(T(last)+len*864e5)); const phase=day<=per?"period":day>len-3?"pre":"none"; return {day,len,per,last,next,phase}}
 function cycMode(d=AD()){if(me&&me.avatar!=="f") return null; const D=db.days[d]; if(D&&D.cyc) return D.cyc==="normal"?null:D.cyc; const i=cycInfo(d); if(!i||i.late) return null;
   return i.phase==="period"&&i.day<=2?"light":i.phase!=="none"?"easy":null}
-const rampSets=n=>{let k=rampSets0(n); if(cycMode()==="light"&&k>=3) k--; return k};
+const rampSets=n=>{let k=rampSets0(n); if((cycMode()==="light"||inDeload())&&k>=3) k--; return k};
+/* ---------- deload: one lighter week when strength stalls across the board ----------
+   P().deload = {from:"YYYY-MM-DD"}: 7 days at ~90% of your working weights and one less set on 3-set lifts.
+   The coach only suggests it when most lifts have stalled or slipped, and at most once every ~10 months
+   (rare by design). Deload sessions don't count toward progress or stalls, so the next week picks up where you were. */
+const DELOAD_DAYS=7, DELOAD_GAP=300;
+const inDeload=(d=AD())=>{const dl=P()&&P().deload; if(!dl||!dl.from) return false; const end=dl.until||iso(new Date(new Date(dl.from+"T12:00").getTime()+DELOAD_DAYS*864e5)); return d>=dl.from&&d<end};
+const deloadDay=(d=AD())=>Math.round((new Date(d+"T12:00")-new Date(P().deload.from+"T12:00"))/864e5)+1;
+function deloadDue(){const pl=P(); if(inDeload()||inRamp()) return null; const last=pl.deload&&pl.deload.from, since=last?(new Date(today()+"T12:00")-new Date(last+"T12:00"))/864e5:1e9;
+  if(since<DELOAD_GAP) return null; const st=sortedDays()[0]; if(!st||(new Date(today()+"T12:00")-new Date(st+"T12:00"))/864e5<56) return null; // 8+ weeks of training first
+  let n=0,bad=0; for(const S of Object.values(pl.sessions)) for(const e of S.ex||[]){const h=history(e[0]); if(h.length<5) continue; n++;
+    const b=x=>best(x.sets), l=h.slice(-5), down=b(l[4])<Math.max(b(l[0]),b(l[1]))*0.97; if(plateau(h)||down) bad++}
+  return n>=4&&bad/n>=0.5?{n,bad}:null}
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
   if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
     const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
@@ -178,8 +190,9 @@ function plateau(h){const PLATEAU_N=stallN()+1; if(h.length<PLATEAU_N) return fa
   // a lighter session means you dropped to rebuild (or swapped machines): the count restarts from there
   for(const x of l.slice(1)){const w=top(x), r=reps(x,w); if(w>bw||(w===bw&&r>br)||w<bw) return false}
   return true}
-function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSets(nsets0); const h=history(id,date).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)); const last=h[h.length-1];
+function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSets(nsets0); const h=history(id,date).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)); const last=h[h.length-1];
   const cm=cycMode(date||AD()); if(cm){const base=last?Math.max(...last.sets.map(s=>s.w)):start; if(base>0){const f=cm==="light"?.9:.95; return {w:Math.max(2.5,Math.round(base*f/2.5)*2.5),kind:"cycle",base,last}}}
+  if(inDeload(date||AD())){const base=last?Math.max(...last.sets.map(s=>s.w)):start; if(base>0) return {w:Math.max(2.5,Math.round(base*.9/2.5)*2.5),kind:"deload",base,last}}
   if(!last) return {w:start,kind:start?"start":"new"};
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
   const light=lw>0&&lw<=15, need=upReps(ex,lw);
@@ -534,6 +547,7 @@ function renderToday(animate){
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">No progress in ${stallN()} session${stallN()>1?"s":""}. Drop to ${wTxt(sg.w)} and build back up</span>`;
     else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(toU(s.w),toU(s.w)%1?1:0)}×${s.r}`).join(", ")} ${WU()}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
+    else if(sg.kind==="deload") tip=`<span class="tip mute" style="padding-left:0">Deload: ${wTxt(sg.w)} instead of ${wTxt(sg.base)}, leave 2–3 reps in the tank</span>`;
     else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${wTxt(sg.w)} instead of ${wTxt(sg.base)}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
     const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w!=null?(WU()==="kg"&&s.kg!=null?s.kg:toU(s.w)):(sg.w!=null?toU(sg.w):""); return `<span class="setn">${i+1}</span>
@@ -611,7 +625,7 @@ function drawBW(){const svg=$("#bw-fig svg"); const W=svg.clientWidth||320,H=svg
 function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id of Object.keys(db.days[d].sets||{})) if(history(id).length) s.add(id); return [...s]}
 /* Strength index: every lift's estimated 1-rep max relative to its own first session (100 = where it started), averaged across lifts.
    A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
-function liftSeries(id){return history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0)}
+function liftSeries(id){return history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0)}
 function strengthIndex(from){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(!h.length) continue; const pre=from?h.filter(p=>p.d<from).pop():null, inr=from?h.filter(p=>p.d>=from):h; if(!inr.length&&!pre) continue; S[id]={base:(pre||inr[0]).v,pre,h:inr}}
   const dates=[...new Set(Object.values(S).flatMap(x=>x.h.map(p=>p.d)))].sort(); const out=[];
   if(from&&Object.values(S).some(x=>x.pre)&&(!dates.length||dates[0]>from)) out.push({d:from,v:100,n:Object.values(S).filter(x=>x.pre).length});
@@ -719,6 +733,9 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   else {const s3=hAvg("sleep_h",3); if(s3&&s3<6.5) out.push({id:"sleep3",k:"behind",big:`${fmt(s3,1)} h`,title:"Sleep is running low",body:`About ${fmt(s3,1)} hours a night lately. Muscle is built while you sleep, so 7–9 hours matters as much as the gym.`})}
   const rb=hAvg("rhr",7,1); if(hN&&hN.rhr>0&&rb&&hN.rhr>=rb+6) out.push({id:"rhr",k:"stall",big:`+${Math.round(hN.rhr-rb)} bpm`,title:"Resting heart rate is up",body:"That usually means you're under-recovered or getting sick. Go lighter today, or take it as a rest day."});
   const st7=hAvg("steps",7); if(st7&&st7<5000&&Object.keys(HEALTH).length>=5) out.push({id:"steps",k:"walks",big:fmt(st7),title:"Low daily steps",body:"Under 5,000 steps a day on average. Your post-meal walks fix most of this."});
+  // deload: whole-body stall, rare by design
+  if(inDeload()) out.unshift({id:"deload-on-"+P().deload.from,k:"stall",big:`Day ${deloadDay()}/7`,title:"Deload week",body:`About 10% lighter and one less set on 3-set lifts, stopping 2–3 reps short of failure. Sleep and eat normally. Next week you go back to your usual weights, usually a little stronger.`,act:"End deload early",go:"deload-end"});
+  else {const dd=deloadDue(); if(dd) out.unshift({id:"deload-due",k:"stall",big:`${dd.bad}/${dd.n} lifts`,title:"Time for a deload week",body:`${dd.bad} of your ${dd.n} lifts have stalled or slipped lately. One lighter week (about 10% less weight, one less set) lets your body catch up, and you usually come back stronger. This comes up at most about once a year.`,act:"Start deload week",go:"deload"}); }
   // stalled lift
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(!plateau(h)) continue; const tw=[Math.max(...h[h.length-1].sets.map(s=>s.w))];
     {out.push({id:"stall-"+e[0],k:"stall",big:wTxt(tw[0]),title:`${e[1].replace(" (each arm)","")} has stalled`,
@@ -754,10 +771,14 @@ function closeSheet(){$("#sheet").classList.remove("on"); $("#sheet").setAttribu
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.id==="sheet-ok") closeSheet()});
 $("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b){const c=e.target.closest(".nudge"); if(c){c.classList.toggle("open"); c.setAttribute("aria-expanded",c.classList.contains("open"))} return}
   if(b.dataset.dismiss){const d=LS.get("gym.dismiss."+me.id,{}); d[b.dataset.dismiss]=today(); LS.set("gym.dismiss."+me.id,d); renderCoach(); return}
-  if(b.dataset.go==="bw"){$("#bw").scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>$("#bw").focus(),350)}});
+  if(b.dataset.go==="bw"){$("#bw").scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>$("#bw").focus(),350)}
+  if(b.dataset.go==="deload"){P().deload={from:today()}; planChanged(); renderCoach(); renderToday(); toast("Deload week started. Weights are ~10% lighter for 7 days")}
+  if(b.dataset.go==="deload-end"){if(b.dataset.sure!=="1"){b.dataset.sure="1"; b.textContent="Tap again to end it"; return} P().deload={from:P().deload.from,until:today()}; planChanged(); renderCoach(); renderToday(); toast("Deload ended. Back to your usual weights")}});
 
 /* ---------- plan editor ---------- */
 function planChanged(){P().t=Date.now(); persist()}
+document.addEventListener("click",e=>{const b=e.target.closest("#dl-start"); if(!b) return; if(b.dataset.sure!=="1"){b.dataset.sure="1"; b.textContent="Tap again to start it"; return}
+  P().deload={from:today()}; planChanged(); renderEditor(); renderCoach(); renderToday(); toast("Deload week started. Weights are ~10% lighter for 7 days")});
 function stretchEditor(){const L=SL();
   return `<details class="sess" data-k="__stretch"><summary>Rest day: stretch &amp; yoga<span class="sp"></span><span class="mute small">${L.length} moves</span></summary>
    ${L.map((x,j)=>`<div class="exrow" data-j="${j}"><input data-st="name" value="${esc(x[0])}" aria-label="Stretch name">
@@ -766,7 +787,10 @@ function stretchEditor(){const L=SL();
    <div class="row" style="margin-top:8px"><button data-st="add">Add stretch</button><span class="sp"></span><button class="ghost" data-st="reset">Reset to default</button></div></details>`}
 function ensureStretch(){if(!P().stretch||!P().stretch.length) P().stretch=JSON.parse(JSON.stringify(STRETCH)); return P().stretch}
 function renderEditor(){const pl=P();
-  $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||`<b style="color:var(--bad,#c0392b)">⚠ no day, won't come up</b>`}</span></summary>
+  const dl=pl.deload, fmtDl=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+  $("#editor").innerHTML=`<div class="card" style="margin-bottom:10px"><div class="row"><b>Deload week</b><span class="sp"></span><span class="mute small">${inDeload()?`On now, day ${deloadDay()} of 7`:dl&&dl.from?`Last: ${fmtDl(dl.from)}`:"Never"}</span></div>
+    <p class="mute small" style="margin:6px 0 8px">7 days at about 90% of your weights with one less set. The coach suggests one when most lifts stall, at most about once a year. You can also start one yourself.</p>
+    ${inDeload()?"":`<button class="chip" id="dl-start">Start a deload week today</button>`}</div>`+stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||`<b style="color:var(--bad,#c0392b)">⚠ no day, won't come up</b>`}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
     <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.rot?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
     ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
