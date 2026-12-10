@@ -766,7 +766,7 @@ function stretchEditor(){const L=SL();
    <div class="row" style="margin-top:8px"><button data-st="add">Add stretch</button><span class="sp"></span><button class="ghost" data-st="reset">Reset to default</button></div></details>`}
 function ensureStretch(){if(!P().stretch||!P().stretch.length) P().stretch=JSON.parse(JSON.stringify(STRETCH)); return P().stretch}
 function renderEditor(){const pl=P();
-  $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||"no day"}</span></summary>
+  $("#editor").innerHTML=stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||`<b style="color:var(--bad,#c0392b)">⚠ no day, won't come up</b>`}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
     <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.rot?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
     ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
@@ -787,7 +787,9 @@ $("#editor").addEventListener("click",e=>{const sb=e.target.closest("button[data
     if(f==="del") L.splice(+sb.closest(".exrow").dataset.j,1); else if(f==="add") L.push(["New stretch",60,"Describe the move"]); else if(f==="reset") P().stretch=JSON.parse(JSON.stringify(STRETCH));
     planChanged(); renderEditor(); const d=$('#editor details[data-k="__stretch"]'); if(d) d.open=true; return}
   const b=e.target.closest("button[data-e]"); if(!b) return; const sd=b.closest(".sess"); const k=sd.dataset.k; const pl=P(); const S=pl.sessions[k]; const f=b.dataset.e;
-  if(f==="day"){const i=+b.dataset.d; pl.week[i]=pl.week[i]===k?null:k}
+  if(f==="day"){const i=+b.dataset.d, was=pl.week[i]; pl.week[i]=was===k?null:k; const nm=s=>(pl.sessions[s]||{}).name||s;
+    if(was===k&&!pl.week.includes(k)) toast(`${nm(k)} has no day now, so it won't come up. Tap ${dayLbl(i)} again to put it back`);
+    else if(was&&was!==k&&!pl.week.includes(was)) toast(`${dayLbl(i)} was ${nm(was)}. That session has no day now`)}
   else if(f==="del"){S.ex.splice(+b.closest(".exrow").dataset.j,1)}
   else if(f==="addex"){if(S.ex.length>=7){toast("7 exercises max per session. Remove one first"); return} S.ex.push(["ex_"+Date.now().toString(36),"New exercise",null,3,8,12])}
   else if(f==="delsess"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to remove";return} delete pl.sessions[k]; pl.dead={...(pl.dead||{}),[k]:Date.now()}; pl.week=pl.week.map(w=>w===k?null:w)}
