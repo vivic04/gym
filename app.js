@@ -183,7 +183,7 @@ function upReps(ex,w){const lo=+ex[4]||8, hi=+ex[5]||12; let n=Math.min(hi,Math.
 // beginners should improve every workout and advanced lifters move over weeks.
 const STALL_BY_CLASS={Unranked:1,Rookie:1,Novice:2,Intermediate:3,Advanced:5,Elite:6,Legend:6};
 let stallMemo={t:0,who:null,n:3};
-function stallN(){if(me&&stallMemo.who===me.id&&Date.now()-stallMemo.t<3000) return stallMemo.n; let n=3; try{n=STALL_BY_CLASS[strengthClass().name]||3}catch(e){} stallMemo={t:Date.now(),who:me&&me.id,n}; return n}
+function stallN(){if(me&&stallMemo.who===me.id&&Date.now()-stallMemo.t<3000) return stallMemo.n; let n=3; try{n=(P()&&+P().stallN)||STALL_BY_CLASS[strengthClass().name]||3}catch(e){} /* plan.stallN overrides the class default */ stallMemo={t:Date.now(),who:me&&me.id,n}; return n}
 function plateau(h){const PLATEAU_N=stallN()+1; if(h.length<PLATEAU_N) return false; const l=h.slice(-PLATEAU_N);
   const top=x=>Math.max(...x.sets.map(s=>s.w||0)), reps=(x,w)=>x.sets.filter(s=>s.w===w).reduce((a,s)=>a+(s.r||0),0);
   let bw=top(l[0]), br=reps(l[0],bw); if(!(bw>0)) return false;
@@ -200,7 +200,7 @@ function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSe
   const hit=x=>{const t=x.sets.filter(s=>s.w===lw); return t.length>=2&&t.length===x.sets.length&&t[t.length-1].r>=need};
   const prev=h[h.length-2], hits=hit(last)?(prev&&hit(prev)?2:1):0;
   if(hits===2) return {w:lw+stepOf(id,lw),from:lw,need,kind:"up",last};
-  // Plateau: 4 sessions in a row with no gain in weight or reps (intermediates move slower, so 3 was too quick) → drop ~10% and build back up
+  // Plateau: stallN sessions in a row with no gain in weight or reps (class default, or plan.stallN) → drop ~10% and build back up
   if(plateau(h)&&lw>0) return {w:Math.max(2.5,Math.round(lw*0.9/2.5)*2.5),kind:"stall",last};
   return {w:lw,kind:"same",last,light,need,hits}}
 
