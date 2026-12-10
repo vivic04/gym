@@ -328,16 +328,16 @@ function tickRest(){const left=Math.max(0,Math.round((rtEnd-Date.now())/1000)); 
 function sleepOf(d){const h=HEALTH[d]; return (h&&h.sleep_h)||(db.days[d]&&db.days[d].sleep)||0}
 function hAvg(key,n,skip=0){const v=[]; for(let i=skip;i<skip+n;i++){const d=daysAgo(i),h=HEALTH[d]; const x=key==="sleep_h"?sleepOf(d):h&&h[key]; if(x>0) v.push(+x)} return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
-  if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"Aim for 7–9 hours. Same bedtime every night, screens off 30 minutes before."})}
-  const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"A resting heart rate well above your normal means you're under-recovered or getting sick. Go lighter."})}
-  const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Light walking speeds recovery. Your post-meal walks count."})}
+  if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"7–9 h, same bedtime"})}
+  const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"Well above normal? Go lighter"})}
+  const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Walks after meals count"})}
   // Recovery is about what's already happened: yesterday's food, not today's half-logged day
   const y=daysAgo(1), ym=mealTot(y), yp=ym&&ym.p>0?ym.p:null, ytp=protT(y);
   // a day with no food logged still had food: assume a basic day, 60% of the way there
   const BASE=0.6, dayV=d=>{const t=mealTot(d); return t&&t.p>0?(t.p>=protT(d)*0.9?1:0):(db.days[d]&&db.days[d].protein)?1:BASE};
   const win=[2,3].map(daysAgo), pro=win.filter(d=>dayV(d)===1).length, wv=win.reduce((a,d)=>a+dayV(d),0)/win.length;
   {const v=Math.round(((yp!=null?Math.min(1,yp/ytp):BASE)*0.6+wv*0.4)*100);
-    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday, counted as a basic day (60%)"} · hit ${pro} of the 2 days before`,tip:"Protein at every meal, and enough total food. Recovery runs on what you ate yesterday."})}
+    F.push({k:"nutrition",l:"Nutrition",w:20,v,d:`${yp!=null?`Yesterday ${Math.round(yp)} / ${ytp} g protein`:"Nothing logged yesterday (counted as 60%)"} · hit ${pro} of the 2 days before`,tip:"Protein at every meal"})}
   const trained=d=>d&&(d.done||(d.extra||[]).some(x=>x.int==="hard"&&x.min>=30)); let streak=0; for(let i=1;i<=7;i++){const d=db.days[daysAgo(i)]; if(trained(d)) streak++; else break}
   // Training load = fatigue from what you actually did over the last 4 days, with older days fading (yesterday counts most).
   // Work is measured in "hard sets": each ticked set = 1, a run ≈ 1 per 2.5 min, extra activity by minutes and intensity, a quick vacation workout = 6.
@@ -351,9 +351,9 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   const loadV=Math.round(Math.max(25,Math.min(100,100-Math.max(0,fatigue-4)*1.05-Math.max(0,streak-3)*5)));
   const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:loadV,
     d:streak?`${streak} training day${streak>1?"s":""} in a row · ${Math.round(work[0])} hard sets yesterday`:"Rested yesterday",
-    tip:loadV>=80?"Fresh. Good day to push the last set.":loadV>=60?"Some fatigue from recent sessions. Train as planned, but stop 1 rep short of failure.":"Fatigue is stacking up from several hard days. Take a rest day, or do a lighter session and walk."})}
+    tip:loadV>=80?"Fresh, push the last set":loadV>=60?"Some fatigue, stop 1 rep short":"Fatigue stacking up, go light or rest"})}
   const mob=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].stretch).length, wk=[1,2,3,4,5,6,7].map(daysAgo).reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
-  if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"One stretch session a week plus walks after meals keeps you loose and fresh."})}
+  if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"1 stretch session a week + walks"})}
   return F}
 function readiness(){const F=factors(); const tw=F.reduce((a,f)=>a+f.w,0); if(!tw) return null; const v=Math.round(F.reduce((a,f)=>a+f.v*f.w,0)/tw);
   return {v,F,label:v>=75?"Good to go":v>=55?"Train, but keep it sensible":"Take it easier today"}}
@@ -675,7 +675,7 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   const bws=all.filter(d=>db.days[d].bw); const lastBw=bws[bws.length-1];
   const since=lastBw?Math.round((T(today())-T(lastBw))/864e5):null;
   if(since===null||since>=7) out.push({id:"weigh",k:"weigh",big:since===null?"—":since+"d",title:since===null?"Start with a weigh-in":"Weigh-in due",
-    body:since===null?"Weigh yourself tomorrow morning before breakfast. Once a week is the minimum, daily is better.":`Your last weigh-in was ${since} days ago. Step on the scale tomorrow morning before breakfast.`,act:"Log weight",go:"bw"});
+    body:since===null?"Weigh in tomorrow morning, before breakfast":`Last one ${since} days ago. Weigh in tomorrow morning`,act:"Log weight",go:"bw"});
   // recent window (last 7 full days the app was in use)
   const win=[1,2,3,4,5,6,7].filter(used).map(daysAgo);
   if(win.length>=4){
@@ -683,24 +683,24 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
     const pw=win.filter(d=>{const t=mealTot(d); return (t&&t.p>0)||!!(db.days[d]&&db.days[d].protein)});
     const hits=pw.filter(proteinHit).length;
     if(pw.length>=3&&hits/pw.length<0.6) out.push({id:"protein",k:"protein",dots:pw.slice().reverse().map(d=>proteinHit(d)?1:0),title:"Protein is slipping",
-      body:`You hit your protein goal on ${hits} of the last ${pw.length} days you logged. Easiest fixes: a shake after the gym and Greek yogurt at breakfast.`});
+      body:`Hit on ${hits} of ${pw.length} days. Add a shake or Greek yogurt`});
     // walks count from the first day you ever ticked one, and need 3+ days since then
     const wf=Object.keys(db.days).filter(d=>db.days[d].walk1||db.days[d].walk2).sort()[0]; const ww=wf?win.filter(d=>d>=wf):[];
     const walks=ww.reduce((a,d)=>a+(db.days[d]?(db.days[d].walk1?1:0)+(db.days[d].walk2?1:0):0),0);
     if(ww.length>=3&&walks/(ww.length*2)<0.4) out.push({id:"walks",k:"walks",dots:ww.slice().reverse().map(d=>db.days[d]?((db.days[d].walk1?1:0)+(db.days[d].walk2?1:0))/2:0),title:"Walk after meals",
-      body:`${walks} of ${ww.length*2} post-meal walks in the last ${ww.length} days. Ten minutes after lunch and dinner keeps blood sugar steadier.`});
+      body:`${walks} of ${ww.length*2} done. 10 min after lunch and dinner`});
   }
   // food quality, estimated in the background from what you logged (sodium, saturated fat, added sugar). Only speaks up when it runs high.
   const EST=(MEALS&&MEALS.est)||{}; const ew=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>EST[d]);
   if(ew.length){const yd=daysAgo(1), Y=EST[yd];
-    const INFO={na:{t:"Sodium",u:" mg",hi:"Sodium is running high",fix:"Processed and restaurant food is where most of it comes from. Make the next meal home-cooked, go easy on sauces, and drink extra water. Bananas, potatoes and yogurt help balance it."},
-      sf:{t:"Saturated fat",u:" g",hi:"Heavy on saturated fat",fix:"Swap one rich dish (butter, cream, cheese, fried) for grilled chicken, fish or dal, and use olive oil over butter or ghee."},
-      sg:{t:"Added sugar",u:" g",hi:"Added sugar is high",fix:"Swap sweet drinks and desserts for fruit, Greek yogurt or a protein shake."}};
+    const INFO={na:{t:"Sodium",u:" mg",hi:"Sodium is running high",fix:"Home-cook the next meal, easy on sauces, extra water"},
+      sf:{t:"Saturated fat",u:" g",hi:"Heavy on saturated fat",fix:"Swap one rich or fried dish for grilled"},
+      sg:{t:"Added sugar",u:" g",hi:"Added sugar is high",fix:"Swap sweets for fruit or yogurt"}};
     for(const k of ["na","sf","sg"]){const over=d=>(EST[d].flags||[]).some(f=>f.k===k); const n=ew.filter(over).length;
       const spike=Y&&over(yd)&&Y[k]>=Y.lim[k]*1.5;
       if(n>=3||spike){const ref=spike?Y:EST[ew.find(over)]; const top=((ref.flags||[]).find(f=>f.k===k)||{}).top; const I=INFO[k];
         out.push({id:"food-"+k,k:"food",big:`~${fmt(ref[k])}${I.u}`,title:I.hi,dots:ew.slice().reverse().map(d=>over(d)?0:1),
-          body:`${spike?`About ${fmt(Y[k])}${I.u} yesterday`:`Over the limit on ${n} of the last ${ew.length} days logged`} (aim under ${fmt(ref.lim[k])}${I.u}).${top?` Biggest source: ${top}.`:""} ${I.fix} This is a rough estimate from your food log.`});
+          body:`${spike?"Yesterday":`${n} of ${ew.length} days`}, aim under ${fmt(ref.lim[k])}${I.u}${top?`. Mostly ${top}`:""}`, more:I.fix});
         break}}}
   // macro patterns from the food log: fiber low, carbs or fat well over, calories consistently off. Needs 4+ days logged out of the last 7.
   {const tot=ds=>{const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; const t={kcal:0,p:0,c:0,f:0,fib:0};
@@ -710,39 +710,39 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
     const lw=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>tot(d)&&!inVac(d));
     if(lw.length>=4){const cnt=fn=>lw.filter(d=>fn(tot(d),tg(d))).length, dots=fn=>lw.slice().reverse().map(d=>fn(tot(d),tg(d))?0:1), avg=k=>Math.round(lw.reduce((a,d)=>a+tot(d)[k],0)/lw.length);
       const R=[
-        ["fiber",(t,g)=>t.fib<g.fib*.7,4,"Fiber is low",()=>`About ${avg("fib")} g a day vs ${Math.round(tg(lw[0]).fib)} g. Add a fruit at breakfast, dal or chickpeas at lunch, and veg with dinner. Fiber keeps digestion steady on a bulk.`],
-        ["carbs",(t,g)=>t.c>g.c*1.25,3,"Carbs are running high",()=>`About ${avg("c")} g a day vs ${Math.round(tg(lw[0]).c)} g. Keep the carbs around training (before and after the gym) and trim the rice or bread at other meals.`],
-        ["fat",(t,g)=>t.f>g.f*1.3,3,"Fat is running high",()=>`About ${avg("f")} g a day vs ${Math.round(tg(lw[0]).f)} g. Usually it's oil, ghee, fried food or nuts. Measure the oil and swap one fried item for grilled.`],
-        ["kcal-hi",(t,g)=>t.kcal>g.kcal*1.15,4,"Eating well over target",()=>`About ${fmt(avg("kcal"))} kcal a day vs ${fmt(tg(lw[0]).kcal)}. ${isV?"On a lean bulk the extra turns into fat, not muscle. ":""}Trim a snack or a side.`],
-        ["kcal-lo",(t,g)=>t.kcal<g.kcal*.8,4,isV?"Under-eating for a bulk":"Eating under target",()=>`About ${fmt(avg("kcal"))} kcal a day vs ${fmt(tg(lw[0]).kcal)}. Add a shake with milk or a PB toast to close the gap.`]];
+        ["fiber",(t,g)=>t.fib<g.fib*.7,4,"Fiber is low",()=>`${avg("fib")} g vs ${Math.round(tg(lw[0]).fib)} g a day. Add fruit, beans or veg`],
+        ["carbs",(t,g)=>t.c>g.c*1.25,3,"Carbs are running high",()=>`${avg("c")} g vs ${Math.round(tg(lw[0]).c)} g a day. Trim rice or bread away from the gym`],
+        ["fat",(t,g)=>t.f>g.f*1.3,3,"Fat is running high",()=>`${avg("f")} g vs ${Math.round(tg(lw[0]).f)} g a day. Swap one fried item for grilled`],
+        ["kcal-hi",(t,g)=>t.kcal>g.kcal*1.15,4,"Eating well over target",()=>`${fmt(avg("kcal"))} vs ${fmt(tg(lw[0]).kcal)} kcal a day. Trim a snack or side`],
+        ["kcal-lo",(t,g)=>t.kcal<g.kcal*.8,4,isV?"Under-eating for a bulk":"Eating under target",()=>`${fmt(avg("kcal"))} vs ${fmt(tg(lw[0]).kcal)} kcal a day. Add a shake or PB toast`]];
       for(const [id,fn,need,title,body] of R){const n=cnt(fn); if(n>=need&&out.filter(o=>o.k==="food").length<2) out.push({id:"pat-"+id,k:"food",big:`${n}/${lw.length} days`,title,body:body(),dots:dots(fn)})}}}
   // sessions behind this week (Mon start)
   const now=new Date(); const dow=(now.getDay()+6)%7; let planned=0, done=0;
   for(let i=dow;i>=1;i--){const d=new Date(Date.now()-i*864e5); const k=iso(d); if(k<start||preStart(k)||inVac(k)) continue; if(schedFor(k)) planned++; if(db.days[k]&&db.days[k].done) done++}
-  if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} planned sessions done so far this week. Get today's in, even a shorter version counts.`});
+  if(planned-done>=2) out.push({id:"behind",k:"behind",big:`${done}/${planned}`,title:"Behind this week",body:`${done} of ${planned} done. Get today's in, even a short one`});
   // bodyweight trend (Vihaan's lean bulk)
   {const g=GOAL(), a=weekAvg(today()), b=weekAvg(daysAgo(14)); if(a&&b&&bws.filter(d=>d<=daysAgo(14)).length&&bws.filter(d=>d>daysAgo(7)).length>=3){const rate=(a-b)/2;
-    if(g==="cut"){ if(rate>-0.1) out.push({id:"cutflat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate,2)} kg/wk`,title:"Weight isn't dropping",body:"Your 7-day average is about flat. Trim about 200 kcal a day, mostly from snacks and oils, and keep protein high."});
-      else if(rate<-0.6) out.push({id:"cutfast",k:"trend",big:`${fmt(rate,2)} kg/wk`,title:"Losing a bit fast",body:"Faster than about 0.5 kg a week risks muscle. Add about 150 kcal a day."}) }
-    else if(g==="maintain"){ if(Math.abs(rate)>0.2) out.push({id:"drift",k:"trend",big:`${rate>=0?"+":""}${fmt(rate,2)} kg/wk`,title:rate>0?"Weight creeping up":"Weight drifting down",body:`Your 7-day average is moving ${fmt(Math.abs(rate),2)} kg a week. ${rate>0?"Trim":"Add"} about 150 kcal a day to hold steady.`}) }
-    else if(rate<0.03) out.push({id:"flat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate*2,1)} kg`,title:"Weight is flat",body:`Your 7-day average moved ${rate>=0?"+":""}${fmt(rate*2,1)} kg in two weeks. Add about 200 kcal a day, such as a glass of milk and a tablespoon of PB.`});
-    else if(rate>0.15) out.push({id:"fast",k:"trend",big:`+${fmt(rate,2)} kg/wk`,title:"Gaining a bit fast",body:`About ${fmt(rate,2)} kg a week. Trim about 150 kcal a day to keep the gain lean.`})}}
+    if(g==="cut"){ if(rate>-0.1) out.push({id:"cutflat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate,2)} kg/wk`,title:"Weight isn't dropping",body:"Flat this week. Trim ~200 kcal a day"});
+      else if(rate<-0.6) out.push({id:"cutfast",k:"trend",big:`${fmt(rate,2)} kg/wk`,title:"Losing a bit fast",body:"Over 0.5 kg a week. Add ~150 kcal a day"}) }
+    else if(g==="maintain"){ if(Math.abs(rate)>0.2) out.push({id:"drift",k:"trend",big:`${rate>=0?"+":""}${fmt(rate,2)} kg/wk`,title:rate>0?"Weight creeping up":"Weight drifting down",body:`${fmt(Math.abs(rate),2)} kg a week. ${rate>0?"Trim":"Add"} ~150 kcal a day`}) }
+    else if(rate<0.03) out.push({id:"flat",k:"trend",big:`${rate>=0?"+":""}${fmt(rate*2,1)} kg`,title:"Weight is flat",body:`${rate>=0?"+":""}${fmt(rate*2,1)} kg in 2 weeks. Add ~200 kcal a day`});
+    else if(rate>0.15) out.push({id:"fast",k:"trend",big:`+${fmt(rate,2)} kg/wk`,title:"Gaining a bit fast",body:`${fmt(rate,2)} kg a week. Trim ~150 kcal a day`})}}
   // recovery from Apple Health
   const hN=HEALTH[today()]||HEALTH[daysAgo(1)];
-  if(hN&&hN.sleep_h>0&&hN.sleep_h<6) out.push({id:"sleep",k:"behind",big:`${fmt(hN.sleep_h,1)} h`,title:"Short night",body:"Under 6 hours of sleep. Train, but stick to your top sets and skip anything extra. Aim for bed 30 minutes earlier tonight."});
-  else {const s3=hAvg("sleep_h",3); if(s3&&s3<6.5) out.push({id:"sleep3",k:"behind",big:`${fmt(s3,1)} h`,title:"Sleep is running low",body:`About ${fmt(s3,1)} hours a night lately. Muscle is built while you sleep, so 7–9 hours matters as much as the gym.`})}
-  const rb=hAvg("rhr",7,1); if(hN&&hN.rhr>0&&rb&&hN.rhr>=rb+6) out.push({id:"rhr",k:"stall",big:`+${Math.round(hN.rhr-rb)} bpm`,title:"Resting heart rate is up",body:"That usually means you're under-recovered or getting sick. Go lighter today, or take it as a rest day."});
-  const st7=hAvg("steps",7); if(st7&&st7<5000&&Object.keys(HEALTH).length>=5) out.push({id:"steps",k:"walks",big:fmt(st7),title:"Low daily steps",body:"Under 5,000 steps a day on average. Your post-meal walks fix most of this."});
+  if(hN&&hN.sleep_h>0&&hN.sleep_h<6) out.push({id:"sleep",k:"behind",big:`${fmt(hN.sleep_h,1)} h`,title:"Short night",body:"Under 6 h. Train lighter, bed 30 min earlier"});
+  else {const s3=hAvg("sleep_h",3); if(s3&&s3<6.5) out.push({id:"sleep3",k:"behind",big:`${fmt(s3,1)} h`,title:"Sleep is running low",body:"Aim for 7–9 h a night"})}
+  const rb=hAvg("rhr",7,1); if(hN&&hN.rhr>0&&rb&&hN.rhr>=rb+6) out.push({id:"rhr",k:"stall",big:`+${Math.round(hN.rhr-rb)} bpm`,title:"Resting heart rate is up",body:"Go lighter today or rest"});
+  const st7=hAvg("steps",7); if(st7&&st7<5000&&Object.keys(HEALTH).length>=5) out.push({id:"steps",k:"walks",big:fmt(st7),title:"Low daily steps",body:"Under 5,000 a day. Walk after meals"});
   // deload: whole-body stall, rare by design
-  if(inDeload()) out.unshift({id:"deload-on-"+P().deload.from,k:"stall",big:`Day ${deloadDay()}/7`,title:"Deload week",body:`About 10% lighter and one less set on 3-set lifts, stopping 2–3 reps short of failure. Sleep and eat normally. Next week you go back to your usual weights, usually a little stronger.`,act:"End deload early",go:"deload-end"});
-  else {const dd=deloadDue(); if(dd) out.unshift({id:"deload-due",k:"stall",big:`${dd.bad}/${dd.n} lifts`,title:"Time for a deload week",body:`${dd.bad} of your ${dd.n} lifts have stalled or slipped lately. One lighter week (about 10% less weight, one less set) lets your body catch up, and you usually come back stronger. This comes up at most about once a year.`,act:"Start deload week",go:"deload"}); }
+  if(inDeload()) out.unshift({id:"deload-on-"+P().deload.from,k:"stall",big:`Day ${deloadDay()}/7`,title:"Deload week",body:"~10% lighter, one less set, 2–3 reps in reserve",act:"End deload early",go:"deload-end"});
+  else {const dd=deloadDue(); if(dd) out.unshift({id:"deload-due",k:"stall",big:`${dd.bad}/${dd.n} lifts`,title:"Time for a deload week",body:"Most lifts stalled. One lighter week to bounce back",act:"Start deload week",go:"deload"}); }
   // stalled lift
   for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(!plateau(h)) continue; const tw=[Math.max(...h[h.length-1].sets.map(s=>s.w))];
     {out.push({id:"stall-"+e[0],k:"stall",big:wTxt(tw[0]),title:`${e[1].replace(" (each arm)","")} has stalled`,
-      body:`No heavier weight and no extra reps in ${stallN()} session${stallN()>1?"s":""} (now ${wTxt(tw[0])}). Push your last set to 0–1 reps from failure, or add one rep per set before adding weight.`}); break}
+      body:`No gain in ${stallN()} sessions. Push the last set closer to failure`}); break}
     if(out.some(o=>o.id.startsWith("stall-"))) break}
   const dd=new Date().getDate(); if(dd<=3&&all.length>=14) out.unshift({id:"monthly-"+today().slice(0,7),k:"trend",big:new Date().toLocaleDateString(undefined,{month:"short"}),title:"Monthly check-in",
-    body:"New month. Message Claude \"monthly check-in\" and it will review your logs and adjust your plan."});
+    body:"Message Claude \"monthly check-in\""});
   const dis=LS.get("gym.dismiss."+me.id,{}); return out.filter(n=>dis[n.id]!==today())}
 const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z"/><path d="M9 12.5a3 3 0 0 1 6 0M12 12.5l1.5-1.5"/>',
  protein:'<path d="M12 3c3.6 0 6.2 5.2 6.2 9.4A6.2 6.2 0 0 1 5.8 12.4C5.8 8.2 8.4 3 12 3z"/><path d="M9.5 13.5a2.6 2.6 0 0 0 2.5 2.4"/>',
@@ -753,7 +753,7 @@ const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1
  stall:'<path d="M3.5 9.5v5M6.5 7v10M17.5 7v10M20.5 9.5v5M6.5 12h11"/>'};
 const LABEL={weigh:"Weight",protein:"Protein",walks:"Walks",behind:"This week",trend:"Trend",stall:"Lifts",food:"Food"};
 // compact card: title + key number, one-line summary (first sentence) with small dots; tap to read the rest
-function nudgeHTML(n,inSheet){const body=n.body||"", cut=body.search(/\.\s/), first=cut>0?body.slice(0,cut+1):body, rest=cut>0?body.slice(cut+2):"";
+function nudgeHTML(n,inSheet){const first=n.body||"", rest=n.more||""; // one line on the card; extra detail (if any) only when tapped
   const dots=n.dots?`<span class="dots" aria-label="Last ${n.dots.length} days">${n.dots.map(v=>`<i style="--v:${v}"></i>`).join("")}</span>`:"";
   return `<div class="nudge k-${n.k}${inSheet?" open":""}" data-nid="${esc(n.id)}" aria-expanded="${inSheet?"true":"false"}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n.k]}</svg></div>
    <div class="sp"><div class="nh"><b>${esc(n.title)}</b>${n.big?`<span class="big">${esc(n.big)}</span>`:""}</div><div class="nl"><p class="sum">${esc(first)}</p>${dots}</div>
