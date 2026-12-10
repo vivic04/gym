@@ -445,7 +445,10 @@ function confetti(power=1){if(matchMedia("(prefers-reduced-motion: reduce)").mat
 function prBanner(txt){const b=document.createElement("div"); b.className="pr-banner"; b.innerHTML=`<span>🏆</span>${esc(txt)}`; document.body.appendChild(b); setTimeout(()=>b.classList.add("out"),2400); setTimeout(()=>b.remove(),3000)}
 
 /* ---------- today ---------- */
-function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):schedFor(AD()); let c=pick||D.session||sched;
+// D.session only counts if you picked it (D.pick), finished it, or logged sets or a run for it. Otherwise the schedule wins,
+// so a session that got stored while the plan was different doesn't stick after the plan is fixed.
+const sessionKept=D=>!!D&&!!D.session&&(D.done||D.pick||D.session==="REST"||!!D.run||Object.values(D.sets||{}).some(a=>(a||[]).some(x=>x&&x.done)));
+function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):schedFor(AD()); let c=pick||(sessionKept(D)?D.session:null)||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!inVac()&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   // a day you already logged sets on opens to the session those sets belong to, even if a chip was tapped later
   if(!pick){const ids=Object.keys(D.sets||{}).filter(k=>(D.sets[k]||[]).some(x=>x&&x.done)); if(ids.length){
@@ -826,7 +829,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.dataset.v){$$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===b.dataset.v&&!x.classList.contains("who"))); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v)); window.scrollTo(0,0);
     if(b.dataset.v==="progress") renderProgress(); if(b.dataset.v==="recovery") renderRecoveryTab(); if(b.dataset.v==="settings"){renderHealthGuide(); renderVacSettings(); renderCycSettings()} if(b.dataset.v==="today"){pick=null;viewDay=null;renderToday()} if(b.dataset.v==="settings") renderEditor(); return}
   if(b.dataset.day){const n=+b.dataset.day; const cur=T(AD())+n*864e5; if(cur>T(today())||cur<T(today())-14*864e5) return; viewDay=iso(new Date(cur)); if(viewDay===today()) viewDay=null; pick=null; renderToday(); return}
-  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; touch(AD()); persist()} renderToday(); return}
+  if(b.dataset.s){pick=b.dataset.s; const D=day(); if(!D.done){D.session=pick==="REST"?"REST":pick; D.pick=1; touch(AD()); persist()} renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
     if(!r){toast("Enter your reps first");return} setVal(id,i,"w",w); const S=day().sets[id][i]; S.r=Number(r); S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
@@ -930,7 +933,7 @@ function runMinutes(st){if(!st) return 30; const a=st.d.match(/About (\d+) min/)
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
-  const td=day(today()); const pre=preStart(today()); const ok=td.session&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
+  const td=day(today()); const pre=preStart(today()); const ok=sessionKept(td)&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
   const todayKind=ok?kindOf(td.session):pre?(preDays?(preDays[today()]||{kind:"rest"}).kind:null):kindOf(schedFor(today()));
   const sched=P().rot?Object.fromEntries([...Array(14)].map((_,i)=>{const ds=addD(today(),i), c=schedFor(ds); return [ds,{code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}]})):null;
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
