@@ -155,7 +155,7 @@ const BACKUP={smith_press:[["chest_machine","Chest press machine",85],["db_bench
  pulldown:[["lat_pulldown","Lat pulldown (cable)",null],["assist_pullup","Assisted pull-up",null]],pulldown_b:[["lat_pulldown","Lat pulldown (cable)",null],["assist_pullup","Assisted pull-up",null]],assist_pullup:[["pulldown","MTS pulldown",110]],
  db_ohp:[["ohp_machine","Shoulder press machine",80]],ohp_machine:[["db_ohp","DB shoulder press",60]],
  bench_curl:[["curl_machine","Bicep curl machine",100]],curl_machine:[["bench_curl","Bicep bench curl",35]],preacher:[["curl_machine","Bicep curl machine",100]],
- pushdown:[["dips","Tricep dips machine",195],["overhead_ext","Overhead cable tricep extension",40]],overhead_ext:[["pushdown","Tricep pushdown",120]],dips:[["pushdown","Tricep pushdown",120]],
+ pushdown:[["dips","Tricep dips machine",195],["overhead_ext","Overhead cable tricep extension",40]],overhead_ext:[["dips","Tricep dips machine",195],["pushdown","Tricep pushdown",120]],dips:[["pushdown","Tricep pushdown",120]],
  rev_pec:[["face_pull","Face pull",null]],face_pull:[["rev_pec","Reverse pec deck",null]],pec_fly:[["cable_fly","Cable fly",null]],lateral:[["db_lateral","DB lateral raise",null]],
  leg_press:[["smith_squat","Smith squat",null]],smith_squat:[["leg_press","Leg press",260]],rdl:[["back_ext","Back extension",140]],back_ext:[["rdl","DB Romanian deadlift",null]],
  leg_ext:[["split_squat","DB split squat",null]],leg_curl:[["rdl","DB Romanian deadlift",null]],calf:[["calf_lp","Calf press on the leg press",null]],cable_crunch:[["crunch_machine","Ab crunch machine",null]],hip_thrust:[["back_ext","Back extension",140]]};
