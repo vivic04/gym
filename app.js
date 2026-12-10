@@ -111,7 +111,7 @@ const inDeload=(d=AD())=>{const dl=P()&&P().deload; if(!dl||!dl.from) return fal
 const deloadDay=(d=AD())=>Math.round((new Date(d+"T12:00")-new Date(P().deload.from+"T12:00"))/864e5)+1;
 function deloadDue(){const pl=P(); if(inDeload()||inRamp()) return null; const last=pl.deload&&pl.deload.from, since=last?(new Date(today()+"T12:00")-new Date(last+"T12:00"))/864e5:1e9;
   if(since<DELOAD_GAP) return null; const st=sortedDays()[0]; if(!st||(new Date(today()+"T12:00")-new Date(st+"T12:00"))/864e5<56) return null; // 8+ weeks of training first
-  let n=0,bad=0; for(const S of Object.values(pl.sessions)) for(const e of S.ex||[]){const h=history(e[0]); if(h.length<5) continue; n++;
+  let n=0,bad=0; const seen=new Set(); for(const S of (pl.week||[]).filter(Boolean).map(k=>pl.sessions[k]).filter(Boolean)) for(const e of S.ex||[]){if(seen.has(e[0])) continue; seen.add(e[0]); const h=history(e[0]); if(h.length<5) continue; n++;
     const b=x=>best(x.sets), l=h.slice(-5), down=b(l[4])<Math.max(b(l[0]),b(l[1]))*0.97; if(plateau(h)||down) bad++}
   return n>=4&&bad/n>=0.5?{n,bad}:null}
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
@@ -487,9 +487,9 @@ function schedFor(d){fixRot(); const pl=P(), wk=pl.week||[]; if(!pl.rot||d<pl.ro
     if(k>=td){next(); continue}
     if(!trained(D)){if(!cur) next(); continue}
     const did=D.session&&D.session!=="REST"&&wk.includes(D.session)?D.session:cur;
-    if(!cur){if(did&&!ahead.includes(did)) ahead.push(did); next()}       // trained on a rest day: counts toward what you did, rest passes
+    if(!cur){if(did&&wk.indexOf(did)>pos%n&&!ahead.includes(did)) ahead.push(did); next()} // trained on a rest day: counts toward what you did, rest passes
     else if(did===cur) next();
-    else if(!ahead.includes(did)) ahead.push(did)}                       // did something else: it's checked off, the scheduled one waits
+    else if(wk.indexOf(did)>pos%n&&!ahead.includes(did)) ahead.push(did)} // did one that's later this lap: checked off, the scheduled one waits (an earlier one is just a repeat)
   return wk[pos%n]||null}
 const fixRot=()=>{const pl=P(); if(pl&&typeof pl.cycle==="string"){if(!pl.rot) pl.rot=pl.cycle; pl.cycle=null}};
 const dayLbl=i=>P().rot?"D"+(i+1):DAYS[i];
@@ -749,10 +749,11 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
   if(inDeload()) out.unshift({id:"deload-on-"+P().deload.from,k:"stall",big:`Day ${deloadDay()}/7`,title:"Deload week",body:"~10% lighter, one less set, 2–3 reps in reserve",act:"End deload early",go:"deload-end"});
   else {const dd=deloadDue(); if(dd) out.unshift({id:"deload-due",k:"stall",big:`${dd.bad}/${dd.n} lifts`,title:"Time for a deload week",body:"Most lifts stalled. One lighter week to bounce back",act:"Start deload week",go:"deload"}); }
   // stalled lift
-  for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(!plateau(h)) continue; const tw=[Math.max(...h[h.length-1].sets.map(s=>s.w))];
+  // one stall card at most, and none while a deload is on or due (that card covers it)
+  if(!out.some(o=>o.id.startsWith("deload"))) stallLoop: for(const S of Object.values(P().sessions)) for(const e of S.ex){const h=history(e[0]); if(!plateau(h)) continue; const tw=[Math.max(...h[h.length-1].sets.map(s=>s.w))];
     {out.push({id:"stall-"+e[0],k:"stall",big:wTxt(tw[0]),title:`${e[1].replace(" (each arm)","")} has stalled`,
-      body:`No gain in ${stallN()} sessions. Push the last set closer to failure`}); break}
-    if(out.some(o=>o.id.startsWith("stall-"))) break}
+      body:`No gain in ${stallN()} sessions. Push the last set closer to failure`}); break stallLoop}
+    if(out.some(o=>o.id.startsWith("stall-"))) break stallLoop}
   const dd=new Date().getDate(); if(dd<=3&&all.length>=14) out.unshift({id:"monthly-"+today().slice(0,7),k:"trend",big:new Date().toLocaleDateString(undefined,{month:"short"}),title:"Monthly check-in",
     body:"Message Claude \"monthly check-in\""});
   const dis=LS.get("gym.dismiss."+me.id,{}); return out.filter(n=>dis[n.id]!==today())}
@@ -801,7 +802,7 @@ function ensureStretch(){if(!P().stretch||!P().stretch.length) P().stretch=JSON.
 function renderEditor(){const pl=P();
   const dl=pl.deload, fmtDl=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
   $("#editor").innerHTML=`<div class="card" style="margin-bottom:10px"><div class="row"><b>Deload week</b><span class="sp"></span><span class="mute small">${inDeload()?`On now, day ${deloadDay()} of 7`:dl&&dl.from?`Last: ${fmtDl(dl.from)}`:"Never"}</span></div>
-    <p class="mute small" style="margin:6px 0 8px">7 days at about 90% of your weights with one less set. The coach suggests one when most lifts stall, at most about once a year. You can also start one yourself.</p>
+    <p class="mute small" style="margin:6px 0 8px">~90% weight, one less set, 7 days. Suggested at most once a year.</p>
     ${inDeload()?"":`<button class="chip" id="dl-start">Start a deload week today</button>`}</div>`+stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||`<b style="color:var(--bad,#c0392b)">⚠ no day, won't come up</b>`}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
     <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.rot?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
