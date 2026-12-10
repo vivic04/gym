@@ -181,7 +181,7 @@ function upReps(ex,w){const lo=+ex[4]||8, hi=+ex[5]||12; let n=Math.min(hi,Math.
 // A lift has plateaued after N sessions in a row that don't beat the one before them: not a heavier top weight,
 // and not more reps at that weight (total reps across sets counts). N follows your strength class, because
 // beginners should improve every workout and advanced lifters move over weeks.
-const STALL_BY_CLASS={Unranked:1,Rookie:1,Novice:2,Intermediate:3,Advanced:5,Elite:6,Legend:6};
+const STALL_BY_CLASS={Unranked:2,Rookie:2,Novice:3,Intermediate:5,Advanced:6,Elite:7,Legend:7}; // sessions with no progress before a lift counts as stalled; grows with your class
 let stallMemo={t:0,who:null,n:3};
 function stallN(){if(me&&stallMemo.who===me.id&&Date.now()-stallMemo.t<3000) return stallMemo.n; let n=3; try{n=(P()&&+P().stallN)||STALL_BY_CLASS[strengthClass().name]||3}catch(e){} /* plan.stallN overrides the class default */ stallMemo={t:Date.now(),who:me&&me.id,n}; return n}
 function plateau(h){const PLATEAU_N=stallN()+1; if(h.length<PLATEAU_N) return false; const l=h.slice(-PLATEAU_N);
