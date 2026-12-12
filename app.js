@@ -153,7 +153,9 @@ function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return nameOf(VAR_OF[id][
 
 /* ---------- backups: a different machine or lift when yours is taken ---------- */
 // base exercise -> options [id, name, start lb]; the first one not already in today's session is used. Each backup keeps its own history and targets.
-const BACKUP={smith_press:[["chest_machine","Chest press machine",85],["db_bench","DB bench press",null]],chest_machine:[["smith_press","Smith chest press",145],["db_bench","DB bench press",null]],
+const BACKUP={cable_abduction:[["abductor","Abductor machine",null]],abductor:[["cable_abduction","Cable hip abduction (each leg)",null]],
+  glute_kickback:[["glute_kick_m","Glute kickback machine",null]],adductor:[["cable_adduction","Cable hip adduction (each leg)",null]],
+  wrist_curl:[["db_wrist_curl","DB wrist curl",null]],rev_wrist_curl:[["db_rev_wrist_curl","DB reverse wrist curl",null]],smith_press:[["chest_machine","Chest press machine",85],["db_bench","DB bench press",null]],chest_machine:[["smith_press","Smith chest press",145],["db_bench","DB bench press",null]],
  mts_row:[["seated_row","Seated cable row",90],["cable_row","Cable row",null]],seated_row:[["mts_row","MTS row",100],["cable_row","Cable row",null]],cable_row:[["seated_row","Seated cable row",90]],
  pulldown:[["lat_pulldown","Lat pulldown (cable)",null],["assist_pullup","Assisted pull-up",null]],pulldown_b:[["lat_pulldown","Lat pulldown (cable)",null],["assist_pullup","Assisted pull-up",null]],assist_pullup:[["pulldown","MTS pulldown",110]],
  db_ohp:[["ohp_machine","Shoulder press machine",80]],ohp_machine:[["db_ohp","DB shoulder press",60]],
