@@ -310,10 +310,12 @@ function strengthClass(){
 }
 
 /* ---------- rest timer between sets ---------- */
-// Rest between sets: 2:00 for big compounds, 1:45 for mid-size machine work, 1:30 for small isolation
+// Rest between sets: 3:00 for squats, 2:00 for big compounds, 1:45 for mid-size machine work, 1:30 for small isolation
 const BIG=new Set(["smith_press","chest_machine","mts_row","mts_pull","seated_row","pulldown","pulldown_b","leg_press","smith_squat","rdl","hip_thrust","db_ohp","ohp_machine","cable_row","assist_pullup","bulgarian","pull_through"]);
 const MID=new Set(["leg_curl","leg_ext","pec_fly","back_ext","dips","tricep_machine","overhead_ext","adductor","abductor","rev_pec","face_pull"]);
-const restSecs=id=>BIG.has(id)?120:MID.has(id)?105:90;
+// Squats (any exercise with "squat" in its id or name, plus Bulgarian split squats): 3:00, they leave you most out of breath
+const isSquat=id=>/squat|bulgarian/i.test(id)||/squat/i.test(nameOf(id)||"");
+const restSecs=id=>isSquat(id)?180:BIG.has(id)?120:MID.has(id)?105:90;
 let rtEnd=0, rtH=null;
 function stopRest(){clearInterval(rtH); rtH=null; const el=$("#resttimer"); if(el){el.hidden=true; el.classList.remove("go")}}
 // true when every set of today's session is ticked (no rest needed after the very last set)
