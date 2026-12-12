@@ -40,7 +40,8 @@ function howtoHTML(id,name){const h=HOWTO[id]; const q=encodeURIComponent(h?h[0]
    <a class="yt" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">▶ Watch form videos on YouTube</a></div>`}
 // Rest-day mobility: about 16 minutes of light stretching and yoga. [name, seconds, cue]
 // follow-along video for rest days: full body (neck, spine, chest, hips, hamstrings), suits a push/pull/legs lifter
-const STRETCH_VIDEO={url:"https://youtu.be/DCdKTMlatYw",label:"Follow-along video · Tom Merrick, 20 min full body"};
+// rest-day videos: mobility first (shoulders, upper back, hips, ankles), then a relaxing full-body stretch
+const STRETCH_VIDEOS=[{url:"https://youtu.be/TSIbzfcnv_8",label:"1 · Mobility · Jeremy Ethier"},{url:"https://youtu.be/DCdKTMlatYw",label:"2 · Stretch · Tom Merrick, 20 min"}];
 const STRETCH=[["Cat–cow",60,"On hands and knees, arch and round your back slowly with your breath."],
  ["Child's pose",60,"Knees wide, sit back on your heels, arms long. Breathe into your back."],
  ["Downward dog",60,"Hips up and back. Bend your knees as much as you need."],
@@ -271,7 +272,7 @@ let stT=null, stI=-1, stLeft=0, stEnd=0;
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
 function renderStretch(box,D){const tot=SL().reduce((a,x)=>a+x[1],0); const done=D.stretch;
   box.innerHTML=`<h2 style="margin-bottom:2px">Rest day: stretch &amp; yoga</h2><p class="mute" style="margin:0 0 8px">~${Math.round(tot/60)} min, easy, never into pain</p>
-    <a class="chip" href="${STRETCH_VIDEO.url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;text-decoration:none">▶ ${STRETCH_VIDEO.label}</a>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px">${STRETCH_VIDEOS.map(v=>`<a class="chip" href="${v.url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none">▶ ${v.label}</a>`).join("")}</div>
    <div id="st-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${stI>=0?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
    <div class="st-list">${SL().map((x,i)=>`<div class="st-row${i===stI?" on":""}${i<stI||done?" past":""}" data-i="${i}"><span class="st-n">${i+1}</span><div class="sp"><b>${esc(x[0])}</b><span class="mute small">${esc(x[2])}</span></div><span class="st-t">${mmss(x[1])}</span></div>`).join("")}</div>
    ${done?`<div class="done-banner">Stretch logged. Your body thanks you.</div>`:`<div class="row" style="margin-top:12px"><button class="primary sp" id="st-go">${stI>=0?"Pause":"Start guided"}</button><button class="ghost" id="st-done">Mark done</button></div>`}`;
