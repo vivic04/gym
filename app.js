@@ -760,7 +760,51 @@ function nudges(){const out=[]; const all=sortedDays(); if(!all.length&&!db.star
     if(out.some(o=>o.id.startsWith("stall-"))) break stallLoop}
   const dd=new Date().getDate(); if(dd<=3&&all.length>=14) out.unshift({id:"monthly-"+today().slice(0,7),k:"trend",big:new Date().toLocaleDateString(undefined,{month:"short"}),title:"Monthly check-in",
     body:"Message Claude \"monthly check-in\""});
-  const dis=LS.get("gym.dismiss."+me.id,{}); return out.filter(n=>dis[n.id]!==today())}
+  out.push(...insights());
+  // no repeats: a card shown on an earlier day rests for a few days (dismissed ones too), so other advice gets a turn.
+  // Deload and today's sleep/heart-rate cards always show.
+  const dis=LS.get("gym.dismiss."+me.id,{}), seen=LS.get("gym.seen."+me.id,{}), seenK=new Set();
+  return out.filter(n=>{const ck=coolKey(n); if(seenK.has(ck)) return false; seenK.add(ck); if(dis[n.id]===today()) return false;
+    const last=seen[ck]; if(!last||last===today()||ALWAYS.test(ck)) return true; return (T(today())-T(last))/864e5>=coolDays(ck)})}
+const ALWAYS=/^(deload|sleep$|rhr$|monthly)/;
+const coolKey=n=>String(n.id).replace(/-\d{4}-\d{2}(-\d{2})?$/,"");
+const coolDays=ck=>/^ins-/.test(ck)?7:/^stall/.test(ck)?5:/^weigh/.test(ck)?2:3;
+function markSeen(ns){const k="gym.seen."+me.id, seen=LS.get(k,{}); let ch=false; for(const n of ns){const ck=coolKey(n); if(seen[ck]!==today()){seen[ck]=today(); ch=true}} if(ch) LS.set(k,seen)}
+
+/* ---------- insights: patterns in your own logs, one line each, only when there's enough data ---------- */
+function insights(){const out=[], all=sortedDays(); if(all.length<10) return out; const pct=x=>Math.round(x*100);
+  const mealsOn=ds=>MEALS&&MEALS.days&&MEALS.days[ds];
+  const kT=ds=>(MEALS&&MEALS.byDay&&MEALS.byDay[ds]&&MEALS.byDay[ds].kcal)||(MEALS&&MEALS.targets&&MEALS.targets.kcal)||0;
+  const last=n=>[...Array(n)].map((_,i)=>daysAgo(i+1));
+  // 1. breakfast protein
+  const bp=last(10).map(ds=>{const d=mealsOn(ds); if(!d) return null; let p=0,any=false; const sl=d.breakfast; if(sl&&!sl.auto){p+=sl.p||0; any=true}
+    for(const x of d._x||[]) if(x.s==="breakfast"){p+=x.p||0; any=true} return any?p:null}).filter(v=>v!=null);
+  if(bp.length>=4){const a=bp.reduce((x,y)=>x+y,0)/bp.length; if(a<20) out.push({id:"ins-breakfast",k:"protein",big:Math.round(a)+" g",title:"Light protein at breakfast",body:"Aim for 25–30 g: eggs, Greek yogurt or a shake"})}
+  // 2. fuel on gym days vs rest days
+  const fd=last(14).map(ds=>{const t=mealTot(ds), k=kT(ds); return t&&t.kcal>0&&k?{gym:trained(db.days[ds]),r:t.kcal/k}:null}).filter(Boolean);
+  const g=fd.filter(x=>x.gym), r=fd.filter(x=>!x.gym), av=a=>a.reduce((x,y)=>x+y.r,0)/a.length;
+  if(g.length>=3&&r.length>=2&&av(g)<0.85&&av(r)-av(g)>=0.1) out.push({id:"ins-fuel",k:"food",big:pct(av(g))+"%",title:"Under-fuelled on gym days",body:`${pct(av(g))}% of target vs ${pct(av(r))}% on rest days. Eat more around training`});
+  // 3. weekend drift
+  const wk=last(28).map(ds=>{const t=mealTot(ds); return t&&t.kcal>0?{we:[0,6].includes(new Date(ds+"T12:00").getDay()),k:t.kcal}:null}).filter(Boolean);
+  const we=wk.filter(x=>x.we), wd=wk.filter(x=>!x.we), ak=a=>a.reduce((x,y)=>x+y.k,0)/a.length;
+  if(we.length>=3&&wd.length>=6&&ak(we)-ak(wd)>=400) out.push({id:"ins-weekend",k:"food",big:"+"+fmt(Math.round(ak(we)-ak(wd))),title:"Weekends run high",body:`~${fmt(Math.round(ak(we)-ak(wd)))} kcal more than weekdays. Plan one weekend meal ahead`});
+  // 4. most-skipped session (past 4 weeks of the rotation)
+  if(P().rot){const miss={}; for(const ds of last(28)){if(ds<P().rot||inVac(ds)) continue; const c=schedFor(ds); if(c&&c!=="RUN"&&!trained(db.days[ds])) miss[c]=(miss[c]||0)+1}
+    const top=Object.entries(miss).sort((a,b)=>b[1]-a[1])[0]; if(top&&top[1]>=3) out.push({id:"ins-skip-"+top[0],k:"trend",big:top[1]+"×",title:`${(P().sessions[top[0]]||{}).name||top[0]} keeps getting pushed`,body:"It waits for you each time. Try it earlier in the week"})}
+  // 5. best and slowest lift over the last 6 weeks (this week's lifts only)
+  const ids=[...new Set((P().week||[]).filter(Boolean).flatMap(k=>((P().sessions[k]||{}).ex||[]).map(e=>e[0])))], from=daysAgo(42), ch=[];
+  for(const id of ids){const h=liftSeries(id).filter(p=>p.d>=from); if(h.length<4) continue; ch.push({id,c:h[h.length-1].v/h[0].v-1})}
+  if(ch.length>=4){ch.sort((a,b)=>b.c-a.c); const nm=id=>{for(const S of Object.values(P().sessions)) for(const e of S.ex||[]) if(e[0]===id) return e[1]; return id};
+    const top=ch[0], low=ch[ch.length-1];
+    if(top.c>=0.08) out.push({id:"ins-win-"+top.id,k:"trend",big:"+"+pct(top.c)+"%",title:`${nm(top.id)} is your best mover`,body:"Up the most in 6 weeks. Keep the same approach"});
+    if(low.c<=0.01) out.push({id:"ins-lag-"+low.id,k:"stall",big:(low.c>=0?"+":"")+pct(low.c)+"%",title:`${nm(low.id)} is lagging`,body:"Flat for 6 weeks. Try a rep range or variation swap"})}
+  // 6. sleep vs PRs
+  const bestSoFar={}, rows=[]; for(const ds of all){const D=db.days[ds]; if(!D.sets) continue; let pr=false;
+    for(const [id,ss] of Object.entries(D.sets)){const v=best((ss||[]).filter(x=>x&&x.done&&x.w)); if(!(v>0)) continue; if(bestSoFar[id]&&v>bestSoFar[id]*1.005) pr=true; bestSoFar[id]=Math.max(bestSoFar[id]||0,v)}
+    const sl=sleepOf(ds); if(sl>0&&ds>=daysAgo(90)) rows.push({good:sl>=7,pr})}
+  const gs=rows.filter(r=>r.good), bs=rows.filter(r=>!r.good), rate=a=>a.filter(r=>r.pr).length/a.length;
+  if(gs.length>=5&&bs.length>=5&&rate(gs)-rate(bs)>=0.2) out.push({id:"ins-sleep-pr",k:"sleep",big:pct(rate(gs))+"%",title:"You PR more after 7 h+ sleep",body:`${pct(rate(gs))}% of sessions vs ${pct(rate(bs))}% on short nights`});
+  return out}
 const ICONS={weigh:'<path d="M5 8h14l-1.6 11.2a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z"/><path d="M9 12.5a3 3 0 0 1 6 0M12 12.5l1.5-1.5"/>',
  protein:'<path d="M12 3c3.6 0 6.2 5.2 6.2 9.4A6.2 6.2 0 0 1 5.8 12.4C5.8 8.2 8.4 3 12 3z"/><path d="M9.5 13.5a2.6 2.6 0 0 0 2.5 2.4"/>',
  walks:'<path d="M8.2 13.5c-1.6 0-2.4-2-2.4-4.2S6.8 5 8.4 5s2.6 2.1 2.6 4.3-1.2 4.2-2.8 4.2zM7 16.2l3.2-.4.4 2.2a1.6 1.6 0 0 1-3.2.4zM15.8 10.5c1.6 0 2.4 2 2.4 4.2s-1 4.3-2.6 4.3-2.6-2.1-2.6-4.3 1.2-4.2 2.8-4.2z"/>',
@@ -780,10 +824,10 @@ function onTrack(){const st=sortedDays()[0]||today(); const win=[1,2,3,4,5,6,7].
   const dow=(new Date().getDay()+6)%7; let done=0; for(let i=dow;i>=0;i--){const k=daysAgo(i); if(db.days[k]&&db.days[k].done) done++}
   return `<div class="card coach ok"><div class="coach-h"><span class="ok-ic">✓</span><div><h3>All on track</h3><p class="mute small" style="margin:0">Nothing to fix right now. Keep stacking days.</p></div></div>
    <div class="mini"><div><b>${done}</b><span>sessions this week</span></div><div><b>${pro}/${win.length}</b><span>protein days</span></div><div><b>${wk}</b><span>walks this week</span></div></div></div>`}
-function renderCoach(){const ns=nudges(); const has=sortedDays().length>2;
+function renderCoach(){const ns=nudges(); const has=sortedDays().length>2; markSeen(ns.slice(0,3));
   $("#coach").innerHTML=ns.length?`<div class="card coach"><div class="coach-h"><h3>Coach</h3><span class="sp"></span><span class="pill">${ns.length} to look at</span></div>${ns.slice(0,3).map(n=>nudgeHTML(n,false)).join("")}${ns.length>3?`<p class="mute small" style="margin:8px 2px 0">${ns.length-3} more after these.</p>`:""}</div>`:(has?onTrack():"")}
 function maybePopup(){const ns=nudges(); const k="gym.popped."+me.id; if(!ns.length||LS.get(k,null)===today()) return;
-  $("#sheet-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}); $("#sheet-list").innerHTML=ns.slice(0,3).map(n=>nudgeHTML(n,true)).join(""); $("#sheet").classList.add("on"); $("#sheet").setAttribute("aria-hidden","false"); LS.set(k,today())}
+  $("#sheet-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}); $("#sheet-list").innerHTML=ns.slice(0,3).map(n=>nudgeHTML(n,true)).join(""); markSeen(ns.slice(0,3)); $("#sheet").classList.add("on"); $("#sheet").setAttribute("aria-hidden","false"); LS.set(k,today())}
 function closeSheet(){$("#sheet").classList.remove("on"); $("#sheet").setAttribute("aria-hidden","true")}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.id==="sheet-ok") closeSheet()});
 $("#coach").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b){const c=e.target.closest(".nudge"); if(c){c.classList.toggle("open"); c.setAttribute("aria-expanded",c.classList.contains("open"))} return}
