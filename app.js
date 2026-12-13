@@ -58,35 +58,21 @@ const STRETCH=[["Cat–cow",60,"On hands and knees, arch and round your back slo
  ["Legs up the wall",120,"Lie back with your legs resting up a wall. Slow breaths."]];
 // Saturday run progression: 5K in ~10 runs, then build to 10K. It only moves on when a run didn't feel "hard".
 // One run a week (Saturday), so each step is small: about 16 weeks to a 5K from scratch, then on to 10K
+// NHS Couch to 5K, each distinct session once (one run a week; NHS repeats each week's run 3×), then a 5K, then 10K build. iv = minutes, alternating run, walk, run…
+// Every run is wrapped in a 5 min brisk-walk warm-up and a 5 min walk cool-down.
+const C25K=[["W1",[1,1.5,1,1.5,1,1.5,1,1.5,1,1.5,1,1.5,1,1.5,1]],["W2",[1.5,2,1.5,2,1.5,2,1.5,2,1.5,2,1.5]],["W3",[1.5,1.5,3,3,1.5,1.5,3]],["W4",[3,1.5,5,2.5,3,1.5,5]]];
 const RUN_PLAN=[
- {t:"8 × (1 min run, 2 min walk)",d:"About 24 min. Run slowly enough to talk.",goal:"5K"},
- {t:"8 × (1½ min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
- {t:"6 × (2 min run, 2 min walk)",d:"About 24 min.",goal:"5K"},
- {t:"5 × (3 min run, 2 min walk)",d:"About 25 min.",goal:"5K"},
- {t:"5 × (3 min run, 1½ min walk)",d:"About 23 min.",goal:"5K"},
- {t:"4 × (4 min run, 2 min walk)",d:"About 24 min.",goal:"5K"},
- {t:"4 × (5 min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
- {t:"3 × (7 min run, 2 min walk)",d:"About 27 min.",goal:"5K"},
- {t:"3 × (8 min run, 2 min walk)",d:"About 30 min.",goal:"5K"},
- {t:"2 × (12 min run, 2 min walk)",d:"About 28 min.",goal:"5K"},
- {t:"15 min run, 2 min walk, 8 min run",d:"About 25 min.",goal:"5K"},
- {t:"20 min easy run",d:"No walking breaks. Slow is fine.",goal:"5K"},
- {t:"25 min easy run",d:"Roughly 3.5–4 km.",goal:"5K"},
- {t:"28 min easy run",d:"Roughly 4–4.5 km.",goal:"5K"},
- {t:"30 min easy run",d:"Roughly 4–5 km.",goal:"5K"},
- {t:"5K run",d:"Your first 5K. Steady pace, finish strong.",goal:"5K",km:5},
- {t:"5.5 km easy",d:"Building toward 10K. Easy, conversational pace.",goal:"10K",km:5.5},
- {t:"6 km easy",d:"Easy pace.",goal:"10K",km:6},
- {t:"6.5 km easy",d:"Easy pace.",goal:"10K",km:6.5},
- {t:"5 km easy (lighter week)",d:"A lighter week to recover.",goal:"10K",km:5},
- {t:"7 km easy",d:"Easy pace.",goal:"10K",km:7},
- {t:"7.5 km easy",d:"Easy pace.",goal:"10K",km:7.5},
- {t:"8 km easy",d:"Easy pace.",goal:"10K",km:8},
- {t:"6 km easy (lighter week)",d:"A lighter week to recover.",goal:"10K",km:6},
- {t:"8.5 km easy",d:"Easy pace.",goal:"10K",km:8.5},
- {t:"9 km easy",d:"Easy pace.",goal:"10K",km:9},
- {t:"9.5 km easy",d:"Easy pace.",goal:"10K",km:9.5},
+ ...C25K.map(([w,iv])=>({wk:`NHS week ${w.slice(1)}`,iv,goal:"5K"})),
+ {wk:"NHS week 5 · run 1",iv:[5,3,5,3,5],goal:"5K"},{wk:"NHS week 5 · run 2",iv:[8,5,8],goal:"5K"},{wk:"NHS week 5 · run 3",iv:[20],goal:"5K",d:"Your first non-stop run. Slow is fine."},
+ {wk:"NHS week 6 · run 1",iv:[5,3,8,3,5],goal:"5K"},{wk:"NHS week 6 · run 2",iv:[10,3,10],goal:"5K"},{wk:"NHS week 6 · run 3",iv:[25],goal:"5K"},
+ ...[7,8,9].map(w=>({wk:`NHS week ${w}`,iv:[w===7?25:w===8?28:30],goal:"5K"})),
+ {wk:"Graduation",t:"5K run",d:"Your first 5K. Steady pace, finish strong.",goal:"5K",km:5},
+ ...[[5.5],[6],[6.5],[5,1],[7],[7.5],[8],[6,1],[8.5],[9],[9.5]].map(([km,easy])=>({t:`${km} km easy${easy?" (lighter week)":""}`,d:easy?"A lighter week to recover.":"Easy, conversational pace.",goal:"10K",km})),
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
+const half=x=>String(x).replace(".5","½");
+for(const st of RUN_PLAN){ if(!st.iv) continue; const runs=st.iv.filter((_,i)=>i%2===0), walks=st.iv.filter((_,i)=>i%2);
+  st.t=st.iv.length===1?`${st.iv[0]} min run`:new Set(runs).size===1&&new Set(walks).size===1?`${runs.length} × ${half(runs[0])} min run, ${half(walks[0])} min walk between`:st.iv.map((x,i)=>`${half(x)} ${i%2?"walk":"run"}`).join(" · ");
+  st.runMin=runs.reduce((a,b)=>a+b,0); st.min=Math.round(10+st.iv.reduce((a,b)=>a+b,0)); st.d=st.d||(st.iv.length===1?"Non-stop, at a pace you could talk at.":"Run slowly enough to talk.")}
 const preStart=(d=AD())=>!!(P().start&&d<P().start);
 // On-ramp: the first two weeks of a new plan use one less set on 3-set lifts (going from ~3 to ~10 weekly sets per muscle in one jump is a lot)
 const rampEnd=()=>{const st=P().start; if(!st) return null; const d=new Date(st+"T12:00"); d.setDate(d.getDate()+14); return iso(d)};
@@ -226,8 +212,8 @@ function runStep(before){return Math.min(RUN_PLAN.length-1,sortedDays().filter(d
    Needs a distance and time on the run. It's an estimate from pace, so it moves with how hard you ran too: watch the trend. */
 const vdotOf=(m,minutes)=>{const v=m/minutes; const vo2=-4.6+0.182258*v+0.000104*v*v; const pct=0.8+0.1894393*Math.exp(-0.012778*minutes)+0.2989558*Math.exp(-0.1932605*minutes); return vo2/pct};
 function runVO2(D){const r=D&&D.run; if(!r||!(r.km>0)||!(r.min>0)) return null; let km=r.km, min=r.min;
-  const st=r.step!=null?RUN_PLAN[r.step]:null, m=st&&st.t.replace(/½/g,".5").match(/(\d+)\s*×\s*\(([\d.]+)\s*min run,\s*([\d.]+)\s*min walk/);
-  if(m){const runMin=+m[1]*+m[2], walkMin=Math.max(0,min-runMin); km=km-walkMin*0.1; min=runMin}
+  const st=r.step!=null?RUN_PLAN[r.step]:null;
+  if(st&&st.runMin){const walkMin=Math.max(0,min-st.runMin); km=km-walkMin*0.1; min=st.runMin}
   if(km<0.4||min<4) return null; const v=vdotOf(km*1000,min); return v>15&&v<85?Math.round(v*10)/10:null}
 // time for a distance at a given VDOT (bisection on the same formula)
 function predictMin(vdot,m){let lo=5,hi=240; for(let i=0;i<40;i++){const mid=(lo+hi)/2; if(vdotOf(m,mid)>vdot) lo=mid; else hi=mid} return (lo+hi)/2}
@@ -263,19 +249,58 @@ function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSer
    <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""}. Estimated from pace with walk breaks removed, so easy days read a little lower. Watch the trend.</p>`}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
-  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
-   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 14px">${esc(R0.d)} Warm up with 5 minutes of brisk walking.</p>
+  const segs=runSegs(R0), live=rnI>=0;
+  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
+   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} Speeds are a start: if you can't talk in short sentences while running, slow down 0.5. Outside, just run at that talking pace.</p>
+   <div id="rn-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${live?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
+   <div class="st-list" style="margin-bottom:10px">${segs.map((g,i)=>`<div class="st-row${i===rnI?" on":""}${live&&i<rnI?" past":""}" data-rn="${i}"><span class="st-n">${g[0]==="Run"?"🏃":"🚶"}</span><div class="sp"><b>${g[2]}</b><span class="mute small">${g[3]}</span></div><span class="st-t">${g[1]?mmss(g[1]):"—"}</span></div>`).join("")}</div>
+   ${D.done&&D.run?"":`<button class="${live?"ghost":"primary"}" id="rn-go" style="width:100%;margin:0 0 12px">${live?"Stop guide":"Start guided run"}</button>`}
    <div class="sets" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><span class="lab">Distance (km)</span><span class="lab">Time (min)</span>
     <input id="run-km" type="number" inputmode="decimal" step="0.1" value="${r.km??(R0.km??"")}" aria-label="Distance in km">
     <input id="run-min" type="number" inputmode="decimal" step="0.5" value="${r.min??""}" aria-label="Time in minutes"></div>
    <div class="lab" style="margin-top:12px;font-size:12px;color:var(--mute)">How did it feel?</div>
    <div class="chips" style="margin-top:6px">${["easy","good","hard"].map(f=>`<button class="chip${r.feel===f?" on":""}" data-feel="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
-   <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next Saturday instead of moving on.</p>
+   <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next time instead of moving on.</p>
    ${D.done&&D.run?`<div class="done-banner"><button class="ghost" id="reopen" style="min-height:32px;float:right;font-size:13px">Edit</button>Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
-function finishRun(){stopRest(); setTimeout(()=>confetti(1),50); const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
+function finishRun(){stopRest(); rnStopTimer(); setTimeout(()=>confetti(1),50); const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
   if(!feel){toast("Pick how it felt first");return} const before=growth();
   D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(AD())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(AD()); persist();
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
+
+/* ---------- guided run: warm-up walk, intervals, cool-down walk ---------- */
+// Treadmill starting speeds for a beginner (easy = you can still talk), nudged by how past runs felt
+function runSpeeds(){const f=me&&me.avatar==="f"; let adj=0;
+  for(const d of sortedDays()){const r=db.days[d].run; if(r&&db.days[d].done) adj+=r.feel==="easy"?.3:r.feel==="hard"?-.3:0}
+  adj=Math.max(-1.5,Math.min(2.5,adj)); const r1=x=>Math.round(x*10)/10;
+  return {run:r1((f?7.5:8.5)+adj),walk:r1((f?5.3:5.8)+adj/3),warm:f?5:5.5,cool:f?4.5:5}}
+const mph=k=>(k/1.609).toFixed(1);
+const spd=(k,inc)=>`${k} km/h (${mph(k)} mph) · ${inc}% incline`;
+function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk",spd(S.warm,1)]];
+  if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,1)]:["Run",m*60,"Run",spd(S.run,1)]));
+  else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,1)]);
+  out.push(["Walk",300,"Cool-down: walk",spd(S.cool,0)]); return out}
+let rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
+function rnCue(kind,secs,sp){try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
+   for(let k=0;k<(kind==="Run"?2:1);k++){const o=rnAC.createOscillator(), g=rnAC.createGain(); o.frequency.value=kind==="Run"?880:520; g.gain.setValueAtTime(.25,t+k*.25); g.gain.exponentialRampToValueAtTime(.001,t+k*.25+.2); o.connect(g).connect(rnAC.destination); o.start(t+k*.25); o.stop(t+k*.25+.22)}}catch(e){}
+  try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" km/h")[0]}`:"")))}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
+function rnGo(){const box=$("#run-body")||document; const st=RUN_PLAN[runStep(AD())], segs=runSegs(st);
+  if(rnI>=0){rnStopTimer(); renderToday(); return}
+  rnI=0; rnStart=Date.now(); rnEnd=Date.now()+segs[0][1]*1000; rnCue("Walk",segs[0][1],segs[0][3]);
+  try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){}
+  rnT=setInterval(rnTick,500); renderToday(); rnTick()}
+function rnStopTimer(){clearInterval(rnT); rnT=null; rnI=-1; try{rnLock&&rnLock.release()}catch(e){} rnLock=null}
+function rnTick(){const st=RUN_PLAN[runStep(AD())], segs=runSegs(st); if(rnI<0) return; let left=Math.round((rnEnd-Date.now())/1000);
+  const g=segs[rnI];
+  if(g[1]&&left<=0){rnI++; if(rnI>=segs.length){const mins=Math.round((Date.now()-rnStart)/30000)/2; rnStopTimer(); speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance("Done. Great run."));
+      renderToday(); const m=$("#run-min"); if(m&&!m.value) m.value=mins; toast("Run done. Add the distance and how it felt"); return}
+    const n=segs[rnI]; rnEnd=Date.now()+n[1]*1000; left=n[1]; rnCue(n[0],n[1],n[3])}
+  const el=$("#rn-now"); if(!el) return; const cur=segs[rnI], el2=$$("[data-rn]");
+  el.style.display="block"; el.innerHTML=`<div class="small">${rnI+1} of ${segs.length}</div><div style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums">${esc(cur[2])} · ${cur[1]?mmss(Math.max(0,left)):"until done"}</div><div class="small">${cur[3]}</div>${cur[1]?"":`<button class="ghost" data-rnnext style="margin-top:6px;min-height:32px">Finished running → cool-down</button>`}`;
+  el2.forEach(r=>{const i=+r.dataset.rn; r.classList.toggle("on",i===rnI); r.classList.toggle("past",i<rnI)})}
+document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
+  if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RUN_PLAN[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
+document.addEventListener("visibilitychange",()=>{if(rnI>=0&&document.visibilityState==="visible"){try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){} rnTick()}});
 
 /* ---------- rest-day stretching ---------- */
 const SL=()=>(P().stretch&&P().stretch.length?P().stretch:STRETCH);
@@ -877,7 +902,7 @@ function renderEditor(){const pl=P();
     <p class="mute small" style="margin:6px 0 8px">~90% weight, one less set, 7 days. Suggested at most once a year.</p>
     ${inDeload()?"":`<button class="chip" id="dl-start">Start a deload week today</button>`}</div>`+stretchEditor()+Object.entries(pl.sessions).map(([k,s])=>`<details class="sess" data-k="${esc(k)}"><summary>${esc(s.name)}<span class="sp"></span><span class="mute small">${pl.week.map((w,i)=>w===k?dayLbl(i):"").filter(Boolean).join(" ")||`<b style="color:var(--bad,#c0392b)">⚠ no day, won't come up</b>`}</span></summary>
     <label class="small mute">Session name</label><input data-e="sname" value="${esc(s.name)}">
-    <div class="days7">${DAYS.map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.rot?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: D1 to D7 repeat, and a missed workout waits for you.</p>`:""}
+    <div class="days7"${pl.rot&&pl.week.length!==7?` style="grid-template-columns:repeat(${pl.week.length},1fr)"`:""}>${(pl.rot?pl.week:DAYS).map((d,i)=>`<button data-e="day" data-d="${i}" class="${pl.week[i]===k?"on":""}">${dayLbl(i)}</button>`).join("")}</div>${pl.rot?`<p class="mute small" style="margin:4px 0 0">Rotation, not weekdays: the days repeat in order, and a missed workout waits for you.</p>`:""}
     ${s.kind==="run"?`<p class="mute small">Follows the built-in plan: run/walk up to 5K over about 10 runs, then build to 10K.</p>`:""}${s.kind==="run"?"":s.ex.map((e,j)=>`<div class="exrow" data-j="${j}"><input data-e="name" value="${esc(e[1])}" aria-label="Exercise name">
       <div class="nums"><div><label>Start lb</label><input data-e="start" type="number" inputmode="decimal" value="${e[2]??""}" placeholder="—"></div>
       <div><label>Sets</label><input data-e="sets" type="number" inputmode="numeric" value="${e[3]}"></div>
@@ -1026,7 +1051,7 @@ async function pullExtras(){ if(!cfg.token||!me) return; const pid=me.id; const 
   const mj=await getJSON(`meals/${pid}.json`); if(gone()) return; MEALS=mj; LS.set("gym.meals."+pid,MEALS); pushSignals();
   if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
-function runMinutes(st){if(!st) return 30; const a=st.d.match(/About (\d+) min/)||st.t.match(/^(\d+) min/); if(a) return +a[1]; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
+function runMinutes(st){if(!st) return 30; if(st.min) return st.min; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
