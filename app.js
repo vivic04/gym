@@ -988,8 +988,15 @@ function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
+// one day from two devices: the newer copy wins for everything else, but logged sets are combined per exercise
+// (the copy with more ticked sets wins), so a phone that only touched the day can't wipe a workout logged on the other
+function mergeDay(x,y){if(!x) return y; if(!y) return x; const nw=(y.t||0)>(x.t||0), N=nw?y:x, O=nw?x:y;
+  const cnt=a=>(a||[]).filter(s=>s&&s.done).length, sets={...(O.sets||{})};
+  for(const [id,arr] of Object.entries(N.sets||{})) if(!sets[id]||cnt(arr)>=cnt(sets[id])) sets[id]=arr;
+  const out={...O,...N,sets}; if(O.done&&!N.done&&Object.values(O.sets||{}).some(a=>cnt(a))) {out.done=O.done; if(O.session) out.session=O.session}
+  return out}
 function merge(a,b){if(!b) return a; const out={...a,wraps:{...((b&&b.wraps)||{}),...(a.wraps||{})},varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
-  for(const [d,v] of Object.entries(b.days||{})) if(!out.days[d]||(v.t||0)>(out.days[d].t||0)) out.days[d]=v;
+  for(const [d,v] of Object.entries(b.days||{})) out.days[d]=mergeDay(out.days[d],v);
   // plan: the newer one wins field by field, but anything the newer device simply doesn't have yet (a session, the vacation,
   // a setting) is kept from the other side, so an out-of-date phone or iPad can't wipe the real plan. Deleted sessions are remembered in plan.dead.
   if(b.plan&&b.plan.sessions&&a.plan&&a.plan.sessions){const nb=(b.plan.t||0)>(a.plan.t||0), N=nb?b.plan:a.plan, O=nb?a.plan:b.plan;
@@ -1065,7 +1072,7 @@ async function pushArchives(){ const cut=liveFrom(), byYear={};
     const p=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: archive ${y}`,content:b64e(body),sha})});
     if(!p.ok) throw new Error(`Archive save failed (${p.status})`); LS.set(key,sig(merged)===sg?sg:sig(days)) } }
 async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token to back up your log and share it with Claude."); return} if(syncing) return; syncing=true;
-  try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(data);
+  try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(db.days[AD()]||null);
     db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); await pullArchives(); LS.set("gym.v2."+me.id,db);
     await pushArchives(); // old years are safely saved before the live file drops them
     const cut=liveFrom(), live={}; for(const [d,v] of Object.entries(db.days)) if(d>=cut) live[d]=v;
@@ -1074,7 +1081,7 @@ async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token
       const p=await fetch(api(`logs/${me.id}.json`),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: log ${today()}`,content:b64e(body),sha:sha||undefined})});
       if(!p.ok) throw new Error(p.status===409?"Conflict, try again":`Save failed (${p.status})`)}
     setPill("ok",`Last synced ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`); if(loud) toast("Synced to GitHub"); pullExtras();
-    if($("#v-today").classList.contains("on")&&JSON.stringify(data)!==before) renderToday();
+    if(JSON.stringify(db.days[AD()]||null)!==before){renderToday(); if($("#v-progress").classList.contains("on")&&typeof renderProgress==="function") renderProgress()} // the other device logged something: show it now
   }catch(err){setPill("bad",String(err.message||err)); if(loud) toast(String(err.message||"Sync failed"))} finally{syncing=false}}
 
 /* ---------- login ---------- */
@@ -1104,6 +1111,7 @@ const who=LS.get("gym.who",null); const wp=PROFILES.find(p=>p.id===who);
 if(wp) enter(wp); else showLogin();
 window.addEventListener("online",()=>sync(false));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me){viewDay=null; pick=null; renderToday(); sync(false); setTimeout(maybePopup,700)}});
+setInterval(()=>{if(!document.hidden&&me) sync(false)},60000); // pick up the other device's logging while this one stays open
 if("serviceWorker" in navigator){
   {const had=!!navigator.serviceWorker.controller; let rl=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!rl){rl=true; location.reload()}})}
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update(); document.addEventListener("visibilitychange",()=>{if(!document.hidden) r.update()})}).catch(()=>{});
