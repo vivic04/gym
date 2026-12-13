@@ -251,9 +251,11 @@ const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
   const segs=runSegs(R0), live=rnI>=0;
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
-   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} <span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span><span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${[["voice","Voice"],["beep","Beeps only"]].map(([u,l])=>`<button class="chip${RVOICE()===u?" on":""}" data-rvoice="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${l}</button>`).join("")}</span>Tap any step to jump to it. Speeds are a start: if you can't talk in short sentences while running, slow down a notch. Outside, just run at that talking pace.</p>
-   <details class="watchr" style="margin:0 0 10px"><summary class="mute small" style="cursor:pointer">⌚ Watching something on your phone? Run it on your Apple Watch</summary>
-    <p class="small" style="margin:6px 0 2px"><b>${watchRecipe(R0)}</b></p><p class="mute small" style="margin:0">Workout → Indoor Run → ⋯ → Create Workout → Custom. All steps by Time. The watch taps you at every switch.</p></details>
+   <h2 style="margin-bottom:2px">${esc(R0.t)}</h2><p class="mute small" style="margin:0 0 8px">${R0.min?`About ${R0.min} min with the walks`:esc(R0.d)}</p>
+   <details class="ropts" style="margin:0 0 10px"${rnOpen?" open":""}><summary class="mute small" style="cursor:pointer">Options</summary>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0 6px"><span class="chips" style="display:inline-flex;gap:4px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:28px;padding:2px 12px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span><span class="chips" style="display:inline-flex;gap:4px">${[["voice","Voice"],["beep","Beeps only"]].map(([u,l])=>`<button class="chip${RVOICE()===u?" on":""}" data-rvoice="${u}" style="min-height:28px;padding:2px 12px;font-size:12px">${l}</button>`).join("")}</span></div>
+    <p class="mute small" style="margin:0 0 4px">Tap any step to jump to it. Can't talk in short sentences? Slow down a notch.</p>
+    <p class="mute small" style="margin:0">⌚ Watch: <b>${watchRecipe(R0)}</b> (Workout → Indoor Run → ⋯ → Create Workout → Custom)</p></details>
    <div id="rn-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${live?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
    <div class="st-list" style="margin-bottom:10px">${segs.map((g,i)=>`<div class="st-row${i===rnI?" on":""}${live&&i<rnI?" past":""}" data-rn="${i}" style="cursor:pointer"><span class="st-n">${g[0]==="Run"?"🏃":"🚶"}</span><div class="sp"><b>${g[2]}</b><span class="mute small">${g[3]}</span></div><span class="st-t">${g[1]?mmss(g[1]):"—"}</span></div>`).join("")}</div>
    ${D.done&&D.run?"":`<button class="${live?"ghost":"primary"}" id="rn-go" style="width:100%;margin:0 0 12px">${live?"Stop guide":"Start guided run"}</button>`}
@@ -291,7 +293,7 @@ function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk"
   if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,S.walkInc)]:["Run",m*60,"Run",spd(S.run,S.runInc)]));
   else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,S.runInc)]);
   out.push(["Walk",300,"Cool-down: walk",spd(S.cool,0)]); return out}
-let rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
+let rnOpen=false, rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
 function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSession.type="ambient"}catch(e){}  // mix with Netflix etc. instead of pausing it
   try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
    for(let k=0;k<(kind==="Run"?2:1);k++){const o=rnAC.createOscillator(), g=rnAC.createGain(); o.frequency.value=kind==="Run"?880:520; g.gain.setValueAtTime(.25,t+k*.25); g.gain.exponentialRampToValueAtTime(.001,t+k*.25+.2); o.connect(g).connect(rnAC.destination); o.start(t+k*.25); o.stop(t+k*.25+.22)}}catch(e){}
@@ -316,6 +318,7 @@ document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
   const jr=e.target.closest("[data-rn]"); if(jr&&!(day().done&&day().run)){const segs=runSegs(RUN_PLAN[runStep(AD())]), i=+jr.dataset.rn;
     if(rnI<0){rnStart=Date.now(); rnT=setInterval(rnTick,500); try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(x){}}
     rnI=i; rnEnd=Date.now()+segs[i][1]*1000; rnCue(segs[i][0],segs[i][1],segs[i][3]); renderToday(); rnTick()}
+  if(e.target.closest("[data-rvoice],[data-spu]")) rnOpen=true;
   const rv=e.target.closest("[data-rvoice]"); if(rv){try{localStorage.setItem("gym.rvoice",rv.dataset.rvoice)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   const su=e.target.closest("[data-spu]"); if(su){try{localStorage.setItem("gym.spu",su.dataset.spu)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RUN_PLAN[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
