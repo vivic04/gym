@@ -251,7 +251,7 @@ const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
   const segs=runSegs(R0), live=rnI>=0;
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
-   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} Speeds are a start: if you can't talk in short sentences while running, slow down 0.5. Outside, just run at that talking pace.</p>
+   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} <span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span>Speeds are a start: if you can't talk in short sentences while running, slow down a notch. Outside, just run at that talking pace.</p>
    <div id="rn-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${live?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
    <div class="st-list" style="margin-bottom:10px">${segs.map((g,i)=>`<div class="st-row${i===rnI?" on":""}${live&&i<rnI?" past":""}" data-rn="${i}"><span class="st-n">${g[0]==="Run"?"🏃":"🚶"}</span><div class="sp"><b>${g[2]}</b><span class="mute small">${g[3]}</span></div><span class="st-t">${g[1]?mmss(g[1]):"—"}</span></div>`).join("")}</div>
    ${D.done&&D.run?"":`<button class="${live?"ghost":"primary"}" id="rn-go" style="width:100%;margin:0 0 12px">${live?"Stop guide":"Start guided run"}</button>`}
@@ -274,7 +274,8 @@ function runSpeeds(){const f=me&&me.avatar==="f"; let adj=0;
   adj=Math.max(-1.5,Math.min(2.5,adj)); const r1=x=>Math.round(x*10)/10;
   return {run:r1((f?7.5:8.5)+adj),walk:r1((f?5.3:5.8)+adj/3),warm:f?5:5.5,cool:f?4.5:5}}
 const mph=k=>(k/1.609).toFixed(1);
-const spd=(k,inc)=>`${k} km/h (${mph(k)} mph) · ${inc}% incline`;
+const SPU=()=>{try{return localStorage.getItem("gym.spu")||"kmh"}catch(e){return "kmh"}};
+const spd=(k,inc)=>`${SPU()==="mph"?mph(k)+" mph":k+" km/h"} · ${inc}% incline`;
 function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk",spd(S.warm,1)]];
   if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,1)]:["Run",m*60,"Run",spd(S.run,1)]));
   else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,1)]);
@@ -282,7 +283,7 @@ function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk"
 let rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
 function rnCue(kind,secs,sp){try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
    for(let k=0;k<(kind==="Run"?2:1);k++){const o=rnAC.createOscillator(), g=rnAC.createGain(); o.frequency.value=kind==="Run"?880:520; g.gain.setValueAtTime(.25,t+k*.25); g.gain.exponentialRampToValueAtTime(.001,t+k*.25+.2); o.connect(g).connect(rnAC.destination); o.start(t+k*.25); o.stop(t+k*.25+.22)}}catch(e){}
-  try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" km/h")[0]}`:"")))}catch(e){}
+  try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" · ")[0].replace("km/h","kilometres an hour").replace("mph","miles an hour")}`:"")))}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
 function rnGo(){const box=$("#run-body")||document; const st=RUN_PLAN[runStep(AD())], segs=runSegs(st);
   if(rnI>=0){rnStopTimer(); renderToday(); return}
@@ -299,6 +300,7 @@ function rnTick(){const st=RUN_PLAN[runStep(AD())], segs=runSegs(st); if(rnI<0) 
   el.style.display="block"; el.innerHTML=`<div class="small">${rnI+1} of ${segs.length}</div><div style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums">${esc(cur[2])} · ${cur[1]?mmss(Math.max(0,left)):"until done"}</div><div class="small">${cur[3]}</div>${cur[1]?"":`<button class="ghost" data-rnnext style="margin-top:6px;min-height:32px">Finished running → cool-down</button>`}`;
   el2.forEach(r=>{const i=+r.dataset.rn; r.classList.toggle("on",i===rnI); r.classList.toggle("past",i<rnI)})}
 document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
+  const su=e.target.closest("[data-spu]"); if(su){try{localStorage.setItem("gym.spu",su.dataset.spu)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RUN_PLAN[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
 document.addEventListener("visibilitychange",()=>{if(rnI>=0&&document.visibilityState==="visible"){try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){} rnTick()}});
 
