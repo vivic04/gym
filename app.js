@@ -256,7 +256,8 @@ function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSer
      <path d="${line} L${X(S.length-1)},${H-pb} L${X(0)},${H-pb} Z" fill="url(#cg)"/><path d="${line}" fill="none" stroke="${bc}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
      <circle cx="${X(S.length-1)}" cy="${Y(last.v)}" r="4.5" fill="${bc}"/><text x="2" y="${H-4}" font-size="10" fill="var(--mute)">${fmtD(first.d)}</text><text x="${W-2}" y="${H-4}" text-anchor="end" font-size="10" fill="var(--mute)">${fmtD(last.d)}</text></svg></div>`:""}
    <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""}. Estimated from pace with walk breaks removed, so easy days read a little lower. Watch the trend.</p>`}
-const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
+const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const m=SPU()==="mph", s=Math.round(min*60/(m?km/1.609344:km)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/${m?"mi":"km"}`};
+const dist=km=>SPU()==="mph"?`${fmt(km/1.609344,2)} mi`:`${fmt(km,1)} km`;
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RP()[step]; const r=D.run||{};
   const segs=runSegs(R0), live=rnI>=0;
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}${(()=>{const ph=RP().filter(x=>x.goal===R0.goal), i=ph.indexOf(R0)+1; return `Run ${i} of ${ph.length} to your ${R0.goal}`})()}</div>
@@ -267,16 +268,16 @@ function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); con
    <div id="rn-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${live?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
    <div class="st-list" style="margin-bottom:10px">${segs.map((g,i)=>`<div class="st-row${i===rnI?" on":""}${live&&i<rnI?" past":""}" data-rn="${i}" style="cursor:pointer"><span class="st-n">${g[0]==="Run"?"🏃":"🚶"}</span><div class="sp"><b>${g[2]}</b><span class="mute small">${g[3]}</span></div><span class="st-t">${g[1]?mmss(g[1]):"—"}</span></div>`).join("")}</div>
    ${D.done&&D.run?"":`<button class="${live?"ghost":"primary"}" id="rn-go" style="width:100%;margin:0 0 12px">${live?"Stop guide":"Start guided run"}</button>`}
-   <div class="sets" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><span class="lab">Distance (km)</span><span class="lab">Time (min)</span>
-    <input id="run-km" type="number" inputmode="decimal" step="0.1" value="${r.km??(R0.km??"")}" aria-label="Distance in km">
+   <div class="sets" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><span class="lab">Distance (${SPU()==="mph"?"mi":"km"})</span><span class="lab">Time (min)</span>
+    <input id="run-km" type="number" inputmode="decimal" step="0.1" value="${(()=>{const k=r.km??R0.km; return k==null?"":SPU()==="mph"?(r.mi??Math.round(k/1.609344*100)/100):k})()}" aria-label="Distance">
     <input id="run-min" type="number" inputmode="decimal" step="0.5" value="${r.min??""}" aria-label="Time in minutes"></div>
    <div class="lab" style="margin-top:12px;font-size:12px;color:var(--mute)">How did it feel?</div>
    <div class="chips" style="margin-top:6px">${["easy","good","hard"].map(f=>`<button class="chip${r.feel===f?" on":""}" data-feel="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
    <p class="mute small" style="margin:8px 0 0">"Hard" repeats this run next time instead of moving on.</p>
-   ${D.done&&D.run?`<div class="done-banner"><button class="ghost" id="reopen" style="min-height:32px;float:right;font-size:13px">Edit</button>Run logged. ${r.km?`${fmt(r.km,1)} km`:""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
-function finishRun(){stopRest(); rnStopTimer(); setTimeout(()=>confetti(1),50); const D=day(); const km=parseFloat($("#run-km").value), min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
+   ${D.done&&D.run?`<div class="done-banner"><button class="ghost" id="reopen" style="min-height:32px;float:right;font-size:13px">Edit</button>Run logged. ${r.km?dist(r.km):""}${r.km&&r.min?` · ${pace(r.km,r.min)}`:""}</div>`:`<button class="primary" id="finish-run" style="width:100%;margin-top:14px">Finish run</button>`}`}
+function finishRun(){stopRest(); rnStopTimer(); setTimeout(()=>confetti(1),50); const D=day(); const dv=parseFloat($("#run-km").value), mi=SPU()==="mph"&&dv>0?dv:null, km=mi?Math.round(mi*1.609344*100)/100:dv, min=parseFloat($("#run-min").value); const feel=(D.run&&D.run.feel)||null;
   if(!feel){toast("Pick how it felt first");return} const before=growth();
-  D.run={km:km>0?km:null,min:min>0?min:null,feel,step:runStep(AD())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(AD()); persist();
+  D.run={km:km>0?km:null,...(mi?{mi}:{}),min:min>0?min:null,feel,step:runStep(AD())}; D.session=curSession().c; D.sessionName="Run"; D.done=true; touch(AD()); persist();
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
 
 /* ---------- guided run: warm-up walk, intervals, cool-down walk ---------- */
@@ -691,7 +692,7 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   const runs=runDays().reverse(); const rc=$("#run-card"); rc.hidden=!runs.length;
   if(runs.length){const longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0)); const step=runStep();
     $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RP().length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
-    $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?fmt(r.km,1)+" km":"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
+    $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?dist(r.km):"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
   const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
   $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets||{}).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
     const nm=D.sessionName||(P().sessions[D.session]||{}).name||""; return `<tr><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${n} sets</td></tr>`}).join("")
