@@ -291,7 +291,9 @@ function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk"
   else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,S.runInc)]);
   out.push(["Walk",300,"Cool-down: walk",spd(S.cool,0)]); return out}
 let rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
-function rnCue(kind,secs,sp){try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
+// "transient" = a short interruption: other audio (Netflix in picture-in-picture) dips and carries on instead of pausing (Safari 16.4+)
+function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSession.type="transient"}catch(e){}
+  try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
    for(let k=0;k<(kind==="Run"?2:1);k++){const o=rnAC.createOscillator(), g=rnAC.createGain(); o.frequency.value=kind==="Run"?880:520; g.gain.setValueAtTime(.25,t+k*.25); g.gain.exponentialRampToValueAtTime(.001,t+k*.25+.2); o.connect(g).connect(rnAC.destination); o.start(t+k*.25); o.stop(t+k*.25+.22)}}catch(e){}
   try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" · ")[0].replace("km/h","kilometres an hour").replace("mph","miles an hour")}`:"")))}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
