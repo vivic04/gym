@@ -268,17 +268,19 @@ function finishRun(){stopRest(); rnStopTimer(); setTimeout(()=>confetti(1),50); 
   const after=growth(); renderToday(true); celebrate(); toast(after.level>before.level?`Level up! You're level ${after.level}`:feel==="hard"?"Logged. Same run next time":"Run logged. Next one steps up")}
 
 /* ---------- guided run: warm-up walk, intervals, cool-down walk ---------- */
-// Treadmill starting speeds for a beginner (easy = you can still talk), nudged by how past runs felt
-function runSpeeds(){const f=me&&me.avatar==="f"; let adj=0;
-  for(const d of sortedDays()){const r=db.days[d].run; if(r&&db.days[d].done) adj+=r.feel==="easy"?.3:r.feel==="hard"?-.3:0}
-  adj=Math.max(-1.5,Math.min(2.5,adj)); const r1=x=>Math.round(x*10)/10;
-  return {run:r1((f?7.5:8.5)+adj),walk:r1((f?5.3:5.8)+adj/3),warm:f?5:5.5,cool:f?4.5:5}}
+// Treadmill speed and incline: beginner start (easy = you can still talk), progressed by how past runs felt
+function runSpeeds(){const f=me&&me.avatar==="f"; let E=0,H=0,N=0;
+  for(const d of sortedDays()){const r=db.days[d].run; if(r&&db.days[d].done){N++; if(r.feel==="easy") E++; if(r.feel==="hard") H++}}
+  // "Easy" alternates: odd ones add speed, even ones add run incline. "Hard" takes a step off both. Walk incline climbs 1% every 2 runs. Gentle caps: run 3%, walk 4%.
+  const r1=x=>Math.round(x*10)/10, sp=Math.max(-1.5,Math.min(2.5,.3*Math.ceil(E/2)-.3*H));
+  return {run:r1((f?7.5:8.5)+sp),walk:r1((f?5.3:5.8)+sp/3),warm:f?5:5.5,cool:f?4.5:5,
+    runInc:Math.max(1,Math.min(3,1+.5*Math.floor(E/2)-.5*H)),walkInc:Math.max(1,Math.min(4,2+Math.floor(N/2)-H))}}
 const mph=k=>(k/1.609).toFixed(1);
 const SPU=()=>{try{return localStorage.getItem("gym.spu")||"kmh"}catch(e){return "kmh"}};
 const spd=(k,inc)=>`${SPU()==="mph"?mph(k)+" mph":k+" km/h"} · ${inc}% incline`;
 function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk",spd(S.warm,1)]];
-  if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,1)]:["Run",m*60,"Run",spd(S.run,1)]));
-  else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,1)]);
+  if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,S.walkInc)]:["Run",m*60,"Run",spd(S.run,S.runInc)]));
+  else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,S.runInc)]);
   out.push(["Walk",300,"Cool-down: walk",spd(S.cool,0)]); return out}
 let rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
 function rnCue(kind,secs,sp){try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
