@@ -617,7 +617,8 @@ function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
   D.session=cur; D.sessionName=P().sessions[cur].name; D.done=true;
   { let ch=false; if(!D.vg&&!inVac(AD())) for(const S of Object.values(P().sessions)) for(const e of S.ex){const xs=(D.sets[e[0]]||[]).filter(x=>x&&x.done&&x.w>0); if(!xs.length) continue; const top=Math.max(...xs.map(x=>x.w)); if(e[2]!==top){e[2]=top; ch=true}}
-    if(ch) P().t=Date.now();
+    // start weights follow your logs, so they don't bump the plan's clock: an old copy of the plan on another phone
+    // must never win a sync (and replace the real plan) just because a workout was finished there
     for(const [vid,[base,v]] of Object.entries(VAR_OF)){ if(vid===base) continue; const xs=(D.sets[vid]||[]).filter(x=>x&&x.done&&x.w>0); if(xs.length) v[2]=Math.max(...xs.map(x=>x.w)); } }
   touch(AD()); persist();
   const c0=strengthClass(); const after=growth(); renderToday(true); celebrate(); const n=after.prs-before.prs; const c1=strengthClass();
