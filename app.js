@@ -348,7 +348,11 @@ function sleepOf(d){const h=HEALTH[d]; return (h&&h.sleep_h)||(db.days[d]&&db.da
 function hAvg(key,n,skip=0){const v=[]; for(let i=skip;i<skip+n;i++){const d=daysAgo(i),h=HEALTH[d]; const x=key==="sleep_h"?sleepOf(d):h&&h[key]; if(x>0) v.push(+x)} return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   if(h.sleep_h>0){const a7=hAvg("sleep_h",7); F.push({k:"sleep",l:"Sleep",w:30,v:Math.round(Math.min(1,h.sleep_h/8)*100),d:`${fmt(h.sleep_h,1)} h last night${a7?` · ${fmt(a7,1)} h avg`:""}`,tip:"7–9 h, same bedtime"})}
-  const rb=hAvg("rhr",7,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"Well above normal? Go lighter"})}
+  // HRV: last night vs your own normal (log scale, last 30 days); needs 5 nights before it counts
+  {const hb=[]; for(let i=1;i<30;i++){const x=(HEALTH[daysAgo(i)]||{}).hrv; if(x>0) hb.push(Math.log(x))}
+   if(h.hrv>0&&hb.length>=5){const m=hb.reduce((a,b)=>a+b,0)/hb.length, sd=Math.max(.08,Math.sqrt(hb.reduce((a,b)=>a+(b-m)**2,0)/hb.length)), z=(Math.log(h.hrv)-m)/sd;
+     F.push({k:"hrv",l:"HRV",w:25,v:Math.round(Math.max(0,Math.min(100,70+30*z))),d:`${Math.round(h.hrv)} ms · your normal ${Math.round(Math.exp(m))}`,tip:"Below normal? Sleep, eat, go lighter"})}}
+  const rb=hAvg("rhr",29,1); if(h.rhr>0&&rb){F.push({k:"heart",l:"Resting heart rate",w:15,v:Math.round(Math.max(0,Math.min(1,1-(h.rhr-rb)/10))*100),d:`${Math.round(h.rhr)} bpm · baseline ${Math.round(rb)}`,tip:"Well above normal? Go lighter"})}
   const st=hAvg("steps",3,1); if(st){F.push({k:"activity",l:"Daily movement",w:10,v:Math.round(Math.min(1,st/8000)*100),d:`${fmt(st)} steps a day (3-day avg)`,tip:"Walks after meals count"})}
   // Recovery is about what's already happened: yesterday's food, not today's half-logged day
   const y=daysAgo(1), ym=mealTot(y), yp=ym&&ym.p>0?ym.p:null, ytp=protT(y);
@@ -366,7 +370,8 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
     if(D.run&&D.done) w+=Math.min(30,(D.run.min||runMinutes(D.run.step!=null?RUN_PLAN[D.run.step]:null)||30)/2.5);
     for(const x of D.extra||[]) w+=(x.min||0)/6*({easy:.4,moderate:.8,hard:1.2}[x.int]||.8);
     if(D.vacDone) w+=6; return w};
-  const FADE=[1,.6,.35,.2], work=[1,2,3,4].map(i=>workOf(daysAgo(i))), fatigue=work.reduce((a,w,i)=>a+w*FADE[i],0);
+  const workAll=ds=>{const w=workOf(ds), ex=(HEALTH[addD(ds,1)]||{}).exercise_min; return w>0?w:ex>=20?ex/6*.8:0};
+  const FADE=[1,.6,.35,.2], work=[1,2,3,4].map(i=>workAll(daysAgo(i))), fatigue=work.reduce((a,w,i)=>a+w*FADE[i],0);
   const loadV=Math.round(Math.max(25,Math.min(100,100-Math.max(0,fatigue-4)*1.05-Math.max(0,streak-3)*5)));
   const any=sortedDays().length; if(any){F.push({k:"load",l:"Training load",w:15,v:loadV,
     d:streak?`${streak} training day${streak>1?"s":""} in a row · ${Math.round(work[0])} hard sets yesterday`:"Rested yesterday",
@@ -375,7 +380,7 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   if(any){F.push({k:"mobility",l:"Mobility & walks",w:10,v:Math.round(Math.min(1,mob/1)*60+Math.min(1,wk/10)*40),d:`${mob} stretch session${mob===1?"":"s"} · ${wk} walks this week`,tip:"1 stretch session a week + walks"})}
   return F}
 function readiness(){const F=factors(); const tw=F.reduce((a,f)=>a+f.w,0); if(!tw) return null; const v=Math.round(F.reduce((a,f)=>a+f.v*f.w,0)/tw);
-  return {v,F,label:v>=75?"Good to go":v>=55?"Train, but keep it sensible":"Take it easier today"}}
+  return {v,F,label:v>=75?"Good to go":v>=55?"Train, but keep it sensible":"Take it easier today",call:v>=75?"Push today: aim for the top of the rep range":v>=55?"Train normally: stop 1 rep short":"Go lighter today: drop a set, or rest"}}
 const tone=v=>v>=75?["var(--ok2)","var(--ok)"]:v>=55?["var(--steel2)","var(--steel)"]:["var(--red2)","var(--red)"];
 function renderRecoveryTab(){const R0=readiness(); const el=$("#rec-body"); const hasH=Object.keys(HEALTH).length;
   if(!R0){el.innerHTML=`<div class="card"><p class="mute">Log a few days, and set up the Apple Health shortcut, to see your recovery.</p></div>`+shortcutCard();return}
@@ -394,9 +399,9 @@ function renderRecovery(){const el=$("#recovery"); if(!el) return; const R0=read
   const ask=!sl&&AD()===today()?`<div class="card"><div class="row"><h3>How did you sleep?</h3><span class="sp"></span><span class="mute small">one tap</span></div>
     <div class="row" style="gap:6px;margin-top:8px">${[[5,"5 h or less"],[6,"6 h"],[7,"7 h"],[8,"8 h"],[9,"9 h+"]].map(([v,l])=>`<button class="ghost" data-sleep="${v}" style="flex:1;min-height:40px;padding:0 4px;font-size:13px">${l}</button>`).join("")}</div></div>`:"";
   if(!R0){el.innerHTML=ask;return}
-  const [bg,fg]=tone(R0.v); const h={sleep_h:sl};
+  const [bg,fg]=tone(R0.v); const h={sleep_h:sl}, hv=HEALTH[today()]||{};
   el.innerHTML=ask+`<button class="card recmini" data-v2="recovery"><div class="ring sm" style="--p:${R0.v};--c:${fg}"><div><b class="num">${R0.v}</b></div></div>
-   <div class="sp" style="text-align:left"><div class="mute small">Recovery</div><b>${esc(R0.label)}</b><div class="mute small">${h.sleep_h?`${fmt(h.sleep_h,1)} h sleep · `:""}${R0.F.length} factors</div></div><span class="mute">›</span></button>`}
+   <div class="sp" style="text-align:left"><div class="mute small">Recovery</div><b>${esc(R0.call)}</b><div class="mute small">${[h.sleep_h?`${fmt(h.sleep_h,1)} h sleep`:"",hv.hrv?`HRV ${Math.round(hv.hrv)} ms`:"",hv.rhr?`${Math.round(hv.rhr)} bpm`:""].filter(Boolean).join(" · ")||`${R0.F.length} factors`}</div></div><span class="mute">›</span></button>`}
 const SLOTS=[["breakfast","Breakfast"],["lunch","Lunch"],["pregym","Pre-gym"],["postgym","Post-gym"],["dinner","Dinner"]];
 /* meals from the cookbook, including food logged under "Other food" (day._x) */
 function mealTot(ds){const d=MEALS&&MEALS.days&&MEALS.days[ds]; if(!d) return null; let k=0,p=0,n=0;
@@ -974,18 +979,12 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     try{db=merge(db,JSON.parse(ta.value)); persist(); ta.value=""; ta.hidden=true; toast("Imported"); renderToday()}catch(err){toast("That doesn't look like exported data")} return}
 });
 function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
-  el.innerHTML=`<p class="mute small">One iPhone Shortcut runs every morning and sends last night's sleep, your steps and resting heart rate here. The app and the daily planner do all the maths. Sleep and heart rate need an Apple Watch. Leave out anything you don't have.</p>
+  el.innerHTML=`<p class="mute small">The <b>Gym Health</b> shortcut sends last night's sleep, HRV, resting heart rate, steps and exercise minutes here once a day. Needs an Apple Watch.</p>
   <ol class="guide">
-   <li><b>Shortcuts → Automation → + → Time of Day</b>: 9:00 AM, Daily, <b>Run Immediately</b> → New Blank Automation.</li>
-   <li><b>Find Health Samples</b>: Type <i>Steps</i>, Start Date <i>is in the last 1 days</i>. Add <b>Calculate Statistics</b> → <i>Sum</i>.</li>
-   <li><b>Find Health Samples</b>: Type <i>Sleep Analysis</i>, Start Date <i>is in the last 1 days</i>, plus filters Value <i>is not In Bed</i> and <i>is not Awake</i>. Add <b>Get Details of Health Samples → Duration</b>, then <b>Calculate Statistics → Sum</b>.</li>
-   <li><b>Find Health Samples</b>: Type <i>Resting Heart Rate</i>, Sort by <i>Start Date</i>, Order <i>Latest First</i>, Limit <i>1</i>.</li>
-   <li><b>Format Date</b>: Current Date, Date Format <i>Custom</i>, <code>yyyy-MM-dd</code>.</li>
-   <li><b>Text</b>: <code>{"date":"<u>Formatted Date</u>","steps":"<u>Statistics</u>","sleep_h":"<u>Statistics</u>","rhr":"<u>Health Samples</u>"}</code>. Tap each underlined spot and insert the matching result: the first Statistics (steps), the second Statistics (sleep), and the heart-rate samples.</li>
-   <li><b>Base64 Encode</b> the Text.</li>
-   <li><b>Get Contents of URL</b>: <code>https://api.github.com/repos/vivic04/gym-data/contents/health/${esc(me.id)}/<u>Formatted Date</u>.json</code>. Method <b>PUT</b>. Headers <code>Authorization</code> = <code>Bearer YOUR_TOKEN</code> and <code>Accept</code> = <code>application/vnd.github+json</code>. Request Body <b>JSON</b>: <code>message</code> = <i>health</i>, <code>content</code> = <u>Base64 Encoded</u>.</li>
-   <li>Tap ▶ once. Then open this app; the Recovery tab should fill in.</li></ol>
-  <p class="mute small">Runs once a day, so each file is new and needs nothing else. If you tap ▶ twice on the same day, the second run fails harmlessly.</p>`}
+   <li>Add the <b>Gym Health</b> shortcut file (signed on the Mac, AirDropped). Paste your GitHub token when it asks.</li>
+   <li>Tap it once and allow Health access.</li>
+   <li><b>Shortcuts → Automation → + → Time of Day</b>: 9:00 AM, Daily, <b>Run Immediately</b> → <b>Gym Health</b>.</li></ol>
+  <p class="mute small">Health is only readable while the phone is unlocked; if 9 AM misses, iOS notifies you and one tap runs it.</p>`}
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
@@ -1014,10 +1013,13 @@ async function getFile(pid){const r=await fetch(api(`logs/${pid}.json`),{headers
 let HEALTH={}, MEALS=null;
 async function getJSON(path){try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return null}}
 async function pullExtras(){ if(!cfg.token||!me) return; const pid=me.id; const gone=()=>!me||me.id!==pid;
-  const ds=[0,1,2,3,4,5,6,7,8,9,10,11,12,13].map(daysAgo);
-  const got=await Promise.all(ds.map(d=>getJSON(`health/${pid}/${d}.json`)));
-  const num=v=>{const n=parseFloat(String(Array.isArray(v)?v[0]:v??"").replace(/,/g,"")); return isFinite(n)?n:null};
-  if(gone()) return; HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal"]){let n=num(h[k]); if(k==="sleep_h"&&n>24) n=n>1440?n/3600:n/60; if(n!=null&&n>0) o[k]=k==="sleep_h"?Math.round(n*10)/10:Math.round(n*10)/10} HEALTH[ds[i]]=o}}); LS.set("gym.health."+pid,HEALTH);
+  const ds=[...Array(30)].map((_,i)=>daysAgo(i)), cache=LS.get("gym.hraw."+pid,{})||{};
+  // 0 = no file that day (cached), undefined = network trouble (not cached, retried next time)
+  const getH=async p=>{try{const r=await fetch(api(p),{headers:HDR(),cache:"no-store"}); if(r.status===404) return 0; if(!r.ok) return undefined; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return undefined}};
+  const got=await Promise.all(ds.map((d,i)=>i>=2&&d in cache?Promise.resolve(cache[d]):getH(`health/${pid}/${d}.json`).then(h=>{if(i>=2&&h!==undefined) cache[d]=h; return h})));
+  LS.set("gym.hraw."+pid,Object.fromEntries(Object.entries(cache).filter(([d])=>d>=daysAgo(40))));
+  const num=v=>{const t=String(Array.isArray(v)?v[0]:v??"").trim(), hm=t.match(/^(\d+):(\d{2})(?::(\d{2}))?$/); if(hm) return (+hm[1])+(+hm[2])/60+(+(hm[3]||0))/3600; const n=parseFloat(t.replace(/,/g,"")); return isFinite(n)?n:null};
+  if(gone()) return; HEALTH={}; got.forEach((h,i)=>{if(h){const o={}; for(const k of ["sleep_h","steps","rhr","weight_kg","active_kcal","hrv","exercise_min"]){let n=num(h[k]); if(k==="sleep_h"&&n>24) n=n>1440?n/3600:n/60; if(n!=null&&n>0) o[k]=k==="sleep_h"?Math.round(n*10)/10:Math.round(n*10)/10} HEALTH[ds[i]]=o}}); LS.set("gym.health."+pid,HEALTH);
   // weight from a smart scale fills in a missing weigh-in
   let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
   if(changed) persist();
