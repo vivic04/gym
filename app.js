@@ -251,7 +251,7 @@ const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
   const segs=runSegs(R0), live=rnI>=0;
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
-   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} <span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span>Tap any step to jump to it. Speeds are a start: if you can't talk in short sentences while running, slow down a notch. Outside, just run at that talking pace.</p>
+   <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} <span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span><span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${[["voice","Voice"],["beep","Beeps only"]].map(([u,l])=>`<button class="chip${RVOICE()===u?" on":""}" data-rvoice="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${l}</button>`).join("")}</span>Tap any step to jump to it. Speeds are a start: if you can't talk in short sentences while running, slow down a notch. Outside, just run at that talking pace.</p>
    <details class="watchr" style="margin:0 0 10px"><summary class="mute small" style="cursor:pointer">⌚ Watching something on your phone? Run it on your Apple Watch</summary>
     <p class="small" style="margin:6px 0 2px"><b>${watchRecipe(R0)}</b></p><p class="mute small" style="margin:0">Workout → Indoor Run → ⋯ → Create Workout → Custom. All steps by Time. The watch taps you at every switch.</p></details>
    <div id="rn-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${live?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
@@ -278,6 +278,7 @@ function runSpeeds(){const f=me&&me.avatar==="f"; let E=0,H=0,N=0;
   return {run:r1((f?7.5:8.5)+sp),walk:r1((f?5.3:5.8)+sp/3),warm:f?5:5.5,cool:f?4.5:5,
     runInc:Math.max(1,Math.min(3,1+.5*Math.floor(E/2)-.5*H)),walkInc:Math.max(1,Math.min(4,2+Math.floor(N/2)-H))}}
 const mph=k=>(k/1.609).toFixed(1);
+const RVOICE=()=>{try{return localStorage.getItem("gym.rvoice")||"voice"}catch(e){return "voice"}};
 const SPU=()=>{try{return localStorage.getItem("gym.spu")||"kmh"}catch(e){return "kmh"}};
 const spd=(k,inc)=>`${SPU()==="mph"?mph(k)+" mph":k+" km/h"} · ${inc}% incline`;
 // Apple Watch custom workout recipe for this run (Workout → Indoor Run → ⋯ → Create Workout → Custom)
@@ -291,10 +292,10 @@ function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk"
   else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,S.runInc)]);
   out.push(["Walk",300,"Cool-down: walk",spd(S.cool,0)]); return out}
 let rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
-// "transient" = a short interruption: other audio (Netflix in picture-in-picture) dips and carries on instead of pausing (Safari 16.4+)
-function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSession.type="transient"}catch(e){}
+function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSession.type="ambient"}catch(e){}  // mix with Netflix etc. instead of pausing it
   try{rnAC=rnAC||new (window.AudioContext||window.webkitAudioContext)(); const t=rnAC.currentTime;
    for(let k=0;k<(kind==="Run"?2:1);k++){const o=rnAC.createOscillator(), g=rnAC.createGain(); o.frequency.value=kind==="Run"?880:520; g.gain.setValueAtTime(.25,t+k*.25); g.gain.exponentialRampToValueAtTime(.001,t+k*.25+.2); o.connect(g).connect(rnAC.destination); o.start(t+k*.25); o.stop(t+k*.25+.22)}}catch(e){}
+  if(RVOICE()==="beep") return;
   try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" · ")[0].replace("km/h","kilometres an hour").replace("mph","miles an hour")}`:"")))}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
 function rnGo(){const box=$("#run-body")||document; const st=RUN_PLAN[runStep(AD())], segs=runSegs(st);
@@ -305,7 +306,7 @@ function rnGo(){const box=$("#run-body")||document; const st=RUN_PLAN[runStep(AD
 function rnStopTimer(){clearInterval(rnT); rnT=null; rnI=-1; try{rnLock&&rnLock.release()}catch(e){} rnLock=null}
 function rnTick(){const st=RUN_PLAN[runStep(AD())], segs=runSegs(st); if(rnI<0) return; let left=Math.round((rnEnd-Date.now())/1000);
   const g=segs[rnI];
-  if(g[1]&&left<=0){rnI++; if(rnI>=segs.length){const mins=Math.round((Date.now()-rnStart)/30000)/2; rnStopTimer(); speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance("Done. Great run."));
+  if(g[1]&&left<=0){rnI++; if(rnI>=segs.length){const mins=Math.round((Date.now()-rnStart)/30000)/2; rnStopTimer(); if(RVOICE()!=="beep") try{speechSynthesis.speak(new SpeechSynthesisUtterance("Done. Great run."))}catch(x){} else rnCue("Walk",0,"");
       renderToday(); const m=$("#run-min"); if(m&&!m.value) m.value=mins; toast("Run done. Add the distance and how it felt"); return}
     const n=segs[rnI]; rnEnd=Date.now()+n[1]*1000; left=n[1]; rnCue(n[0],n[1],n[3])}
   const el=$("#rn-now"); if(!el) return; const cur=segs[rnI], el2=$$("[data-rn]");
@@ -315,6 +316,7 @@ document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
   const jr=e.target.closest("[data-rn]"); if(jr&&!(day().done&&day().run)){const segs=runSegs(RUN_PLAN[runStep(AD())]), i=+jr.dataset.rn;
     if(rnI<0){rnStart=Date.now(); rnT=setInterval(rnTick,500); try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(x){}}
     rnI=i; rnEnd=Date.now()+segs[i][1]*1000; rnCue(segs[i][0],segs[i][1],segs[i][3]); renderToday(); rnTick()}
+  const rv=e.target.closest("[data-rvoice]"); if(rv){try{localStorage.setItem("gym.rvoice",rv.dataset.rvoice)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   const su=e.target.closest("[data-spu]"); if(su){try{localStorage.setItem("gym.spu",su.dataset.spu)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RUN_PLAN[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
 document.addEventListener("visibilitychange",()=>{if(rnI>=0&&document.visibilityState==="visible"){try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){} rnTick()}});
