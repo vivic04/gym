@@ -252,6 +252,8 @@ function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); con
   const segs=runSegs(R0), live=rnI>=0;
   box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}Run ${step+1} of ${RUN_PLAN.length} · building to ${R0.goal}</div>
    <h2 style="margin-bottom:4px">${esc(R0.t)}</h2><p class="mute" style="margin:0 0 10px">${esc(R0.d)}${R0.min?` About ${R0.min} min with the walks.`:""} <span class="chips" style="display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:26px;padding:2px 10px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span>Tap any step to jump to it. Speeds are a start: if you can't talk in short sentences while running, slow down a notch. Outside, just run at that talking pace.</p>
+   <details class="watchr" style="margin:0 0 10px"><summary class="mute small" style="cursor:pointer">⌚ Watching something on your phone? Run it on your Apple Watch</summary>
+    <p class="small" style="margin:6px 0 2px"><b>${watchRecipe(R0)}</b></p><p class="mute small" style="margin:0">Workout → Indoor Run → ⋯ → Create Workout → Custom. All steps by Time. The watch taps you at every switch.</p></details>
    <div id="rn-now" class="done-banner" style="position:sticky;top:8px;z-index:2;display:${live?"block":"none"};background:var(--steel2);color:var(--steel);text-align:left"></div>
    <div class="st-list" style="margin-bottom:10px">${segs.map((g,i)=>`<div class="st-row${i===rnI?" on":""}${live&&i<rnI?" past":""}" data-rn="${i}" style="cursor:pointer"><span class="st-n">${g[0]==="Run"?"🏃":"🚶"}</span><div class="sp"><b>${g[2]}</b><span class="mute small">${g[3]}</span></div><span class="st-t">${g[1]?mmss(g[1]):"—"}</span></div>`).join("")}</div>
    ${D.done&&D.run?"":`<button class="${live?"ghost":"primary"}" id="rn-go" style="width:100%;margin:0 0 12px">${live?"Stop guide":"Start guided run"}</button>`}
@@ -278,6 +280,12 @@ function runSpeeds(){const f=me&&me.avatar==="f"; let E=0,H=0,N=0;
 const mph=k=>(k/1.609).toFixed(1);
 const SPU=()=>{try{return localStorage.getItem("gym.spu")||"kmh"}catch(e){return "kmh"}};
 const spd=(k,inc)=>`${SPU()==="mph"?mph(k)+" mph":k+" km/h"} · ${inc}% incline`;
+// Apple Watch custom workout recipe for this run (Workout → Indoor Run → ⋯ → Create Workout → Custom)
+function watchRecipe(st){const t=m=>{const s=Math.round(m*60); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`};
+  if(!st.iv) return `Warm-up 5:00 · Work ${st.km?st.km+" km (Distance)":"open"} · Cool-down 5:00`;
+  const runs=st.iv.filter((_,i)=>i%2===0), walks=st.iv.filter((_,i)=>i%2);
+  const mid=st.iv.length===1?`Work ${t(st.iv[0])}`:new Set(runs).size===1&&new Set(walks).size===1?`Work ${t(runs[0])} + Recovery ${t(walks[0])} × ${runs.length}`:st.iv.map((m,i)=>`${i%2?"Recovery":"Work"} ${t(m)}`).join(" · ");
+  return `Warm-up 5:00 · ${mid} · Cool-down 5:00`}
 function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk",spd(S.warm,1)]];
   if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,S.walkInc)]:["Run",m*60,"Run",spd(S.run,S.runInc)]));
   else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,S.runInc)]);
