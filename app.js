@@ -70,9 +70,18 @@ const RUN_PLAN=[
  ...[[5.5],[6],[6.5],[5,1],[7],[7.5],[8],[6,1],[8.5],[9],[9.5]].map(([km,easy])=>({t:`${km} km easy${easy?" (lighter week)":""}`,d:easy?"A lighter week to recover.":"Easy, conversational pace.",goal:"10K",km})),
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
 const half=x=>String(x).replace(".5","½");
-for(const st of RUN_PLAN){ if(!st.iv) continue; const runs=st.iv.filter((_,i)=>i%2===0), walks=st.iv.filter((_,i)=>i%2);
+function decoRun(st){ if(!st.iv) return st; const runs=st.iv.filter((_,i)=>i%2===0), walks=st.iv.filter((_,i)=>i%2);
   st.t=st.iv.length===1?`${st.iv[0]} min run`:new Set(runs).size===1&&new Set(walks).size===1?`${runs.length} × ${half(runs[0])} min run, ${half(walks[0])} min walk between`:st.iv.map((x,i)=>`${half(x)} ${i%2?"walk":"run"}`).join(" · ");
-  st.runMin=runs.reduce((a,b)=>a+b,0); st.min=Math.round(10+st.iv.reduce((a,b)=>a+b,0)); st.d=st.d||(st.iv.length===1?"Non-stop, at a pace you could talk at.":"Run slowly enough to talk.")}
+  st.runMin=runs.reduce((a,b)=>a+b,0); st.min=Math.round(10+st.iv.reduce((a,b)=>a+b,0)); st.d=st.d||(st.iv.length===1?"Non-stop, at a pace you could talk at.":"Run slowly enough to talk."); return st}
+RUN_PLAN.forEach(decoRun);
+// Gentler version for a newer runner (P().runBridge): bridge steps before the two big jumps and one early on
+const RUN_PLAN_B=(()=>{const out=[];
+  for(const st of RUN_PLAN){
+    if(st.wk==="NHS week 5 · run 2") out.push(decoRun({wk:"Bridge",iv:[6,2,6,2,6],goal:"5K"}));
+    if(st.wk==="NHS week 5 · run 3") out.push(decoRun({wk:"Bridge",iv:[12,2,8],goal:"5K"}));
+    if(st.wk==="Graduation") out.push({wk:"Bridge",t:"4 km easy",d:"Easy, conversational pace.",goal:"5K",km:4});
+    out.push(st)} return out})();
+const RP=()=>P()&&P().runBridge?RUN_PLAN_B:RUN_PLAN;
 const preStart=(d=AD())=>!!(P().start&&d<P().start);
 // On-ramp: the first two weeks of a new plan use one less set on 3-set lifts (going from ~3 to ~10 weekly sets per muscle in one jump is a lot)
 const rampEnd=()=>{const st=P().start; if(!st) return null; const d=new Date(st+"T12:00"); d.setDate(d.getDate()+14); return iso(d)};
@@ -206,13 +215,13 @@ function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSe
 
 /* ---------- runs ---------- */
 const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
-function runStep(before){return Math.min(RUN_PLAN.length-1,sortedDays().filter(d=>(!before||d<before)&&db.days[d].run&&db.days[d].done&&db.days[d].run.feel!=="hard").length)}
+function runStep(before){return Math.min(RP().length-1,sortedDays().filter(d=>(!before||d<before)&&db.days[d].run&&db.days[d].done&&db.days[d].run.feel!=="hard").length)}
 /* ---------- cardio fitness: estimated VO2 max from your runs (Daniels' VDOT formula) ----------
    For run/walk days, the walking minutes are taken out first (walking at ~6 km/h), so walk breaks don't drag it down.
    Needs a distance and time on the run. It's an estimate from pace, so it moves with how hard you ran too: watch the trend. */
 const vdotOf=(m,minutes)=>{const v=m/minutes; const vo2=-4.6+0.182258*v+0.000104*v*v; const pct=0.8+0.1894393*Math.exp(-0.012778*minutes)+0.2989558*Math.exp(-0.1932605*minutes); return vo2/pct};
 function runVO2(D){const r=D&&D.run; if(!r||!(r.km>0)||!(r.min>0)) return null; let km=r.km, min=r.min;
-  const st=r.step!=null?RUN_PLAN[r.step]:null;
+  const st=r.step!=null?RP()[r.step]:null;
   if(st&&st.runMin){const walkMin=Math.max(0,min-st.runMin); km=km-walkMin*0.1; min=st.runMin}
   if(km<0.4||min<4) return null; const v=vdotOf(km*1000,min); return v>15&&v<85?Math.round(v*10)/10:null}
 // time for a distance at a given VDOT (bisection on the same formula)
@@ -248,9 +257,9 @@ function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSer
      <circle cx="${X(S.length-1)}" cy="${Y(last.v)}" r="4.5" fill="${bc}"/><text x="2" y="${H-4}" font-size="10" fill="var(--mute)">${fmtD(first.d)}</text><text x="${W-2}" y="${H-4}" text-anchor="end" font-size="10" fill="var(--mute)">${fmtD(last.d)}</text></svg></div>`:""}
    <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""}. Estimated from pace with walk breaks removed, so easy days read a little lower. Watch the trend.</p>`}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const s=Math.round(min*60/km); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/km`};
-function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RUN_PLAN[step]; const r=D.run||{};
+function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RP()[step]; const r=D.run||{};
   const segs=runSegs(R0), live=rnI>=0;
-  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}${(()=>{const ph=RUN_PLAN.filter(x=>x.goal===R0.goal), i=ph.indexOf(R0)+1; return `Run ${i} of ${ph.length} to your ${R0.goal}`})()}</div>
+  box.innerHTML=`<div class="tip new" style="margin:0 0 10px">${R0.wk?esc(R0.wk)+" · ":""}${(()=>{const ph=RP().filter(x=>x.goal===R0.goal), i=ph.indexOf(R0)+1; return `Run ${i} of ${ph.length} to your ${R0.goal}`})()}</div>
    <h2 style="margin-bottom:2px">${esc(R0.t)}</h2><p class="mute small" style="margin:0 0 8px">${R0.min?`About ${R0.min} min with the walks`:esc(R0.d)}</p>
    <details class="ropts" style="margin:0 0 10px"${rnOpen?" open":""}><summary class="mute small" style="cursor:pointer">Options</summary>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0 6px"><span class="chips" style="display:inline-flex;gap:4px">${["kmh","mph"].map(u=>`<button class="chip${SPU()===u?" on":""}" data-spu="${u}" style="min-height:28px;padding:2px 12px;font-size:12px">${u==="kmh"?"km/h":"mph"}</button>`).join("")}</span><span class="chips" style="display:inline-flex;gap:4px">${[["voice","Voice"],["beep","Beeps only"]].map(([u,l])=>`<button class="chip${RVOICE()===u?" on":""}" data-rvoice="${u}" style="min-height:28px;padding:2px 12px;font-size:12px">${l}</button>`).join("")}</span></div>
@@ -276,7 +285,7 @@ function runSpeeds(){const f=me&&me.avatar==="f"; let E=0,H=0,N=0;
   for(const d of sortedDays()){const r=db.days[d].run; if(r&&db.days[d].done){N++; if(r.feel==="easy") E++; if(r.feel==="hard") H++}}
   // "Easy" alternates: odd ones add speed, even ones add run incline. "Hard" takes a step off both. Walk incline climbs 1% every 2 runs. Gentle caps: run 3%, walk 4%.
   const r1=x=>Math.round(x*10)/10, sp=Math.max(-1.5,Math.min(2.5,.3*Math.ceil(E/2)-.3*H));
-  return {run:r1((f?7.5:8.5)+sp),walk:r1((f?5.3:5.8)+sp/3),warm:f?5:5.5,cool:f?4.5:5,
+  const g=P()&&P().runBridge; return {run:r1((g?7:f?7.5:8.5)+sp),walk:r1((g?5:f?5.3:5.8)+sp/3),warm:f?5:5.5,cool:f?4.5:5,
     runInc:Math.max(1,Math.min(3,1+.5*Math.floor(E/2)-.5*H)),walkInc:Math.max(1,Math.min(4,2+Math.floor(N/2)-H))}}
 const mph=k=>(k/1.609).toFixed(1);
 const RVOICE=()=>{try{return localStorage.getItem("gym.rvoice")||"voice"}catch(e){return "voice"}};
@@ -293,13 +302,13 @@ function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSessi
   if(RVOICE()==="beep") return;
   try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" · ")[0].replace("km/h","kilometres an hour").replace("mph","miles an hour")}`:"")))}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
-function rnGo(){const box=$("#run-body")||document; const st=RUN_PLAN[runStep(AD())], segs=runSegs(st);
+function rnGo(){const box=$("#run-body")||document; const st=RP()[runStep(AD())], segs=runSegs(st);
   if(rnI>=0){rnStopTimer(); renderToday(); return}
   rnI=0; rnStart=Date.now(); rnEnd=Date.now()+segs[0][1]*1000; rnCue("Walk",segs[0][1],segs[0][3]);
   try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){}
   rnT=setInterval(rnTick,500); renderToday(); rnTick()}
 function rnStopTimer(){clearInterval(rnT); rnT=null; rnI=-1; try{rnLock&&rnLock.release()}catch(e){} rnLock=null}
-function rnTick(){const st=RUN_PLAN[runStep(AD())], segs=runSegs(st); if(rnI<0) return; let left=Math.round((rnEnd-Date.now())/1000);
+function rnTick(){const st=RP()[runStep(AD())], segs=runSegs(st); if(rnI<0) return; let left=Math.round((rnEnd-Date.now())/1000);
   const g=segs[rnI];
   if(g[1]&&left<=0){rnI++; if(rnI>=segs.length){const mins=Math.round((Date.now()-rnStart)/30000)/2; rnStopTimer(); if(RVOICE()!=="beep") try{speechSynthesis.speak(new SpeechSynthesisUtterance("Done. Great run."))}catch(x){} else rnCue("Walk",0,"");
       renderToday(); const m=$("#run-min"); if(m&&!m.value) m.value=mins; toast("Run done. Add the distance and how it felt"); return}
@@ -308,13 +317,13 @@ function rnTick(){const st=RUN_PLAN[runStep(AD())], segs=runSegs(st); if(rnI<0) 
   el.style.display="block"; el.innerHTML=`<div class="small">${rnI+1} of ${segs.length}</div><div style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums">${esc(cur[2])} · ${cur[1]?mmss(Math.max(0,left)):"until done"}</div><div class="small">${cur[3]}</div>${cur[1]?"":`<button class="ghost" data-rnnext style="margin-top:6px;min-height:32px">Finished running → cool-down</button>`}`;
   el2.forEach(r=>{const i=+r.dataset.rn; r.classList.toggle("on",i===rnI); r.classList.toggle("past",i<rnI)})}
 document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
-  const jr=e.target.closest("[data-rn]"); if(jr&&!(day().done&&day().run)){const segs=runSegs(RUN_PLAN[runStep(AD())]), i=+jr.dataset.rn;
+  const jr=e.target.closest("[data-rn]"); if(jr&&!(day().done&&day().run)){const segs=runSegs(RP()[runStep(AD())]), i=+jr.dataset.rn;
     if(rnI<0){rnStart=Date.now(); rnT=setInterval(rnTick,500); try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(x){}}
     rnI=i; rnEnd=Date.now()+segs[i][1]*1000; rnCue(segs[i][0],segs[i][1],segs[i][3]); renderToday(); rnTick()}
   if(e.target.closest("[data-rvoice],[data-spu]")) rnOpen=true;
   const rv=e.target.closest("[data-rvoice]"); if(rv){try{localStorage.setItem("gym.rvoice",rv.dataset.rvoice)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   const su=e.target.closest("[data-spu]"); if(su){try{localStorage.setItem("gym.spu",su.dataset.spu)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
-  if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RUN_PLAN[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
+  if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RP()[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
 document.addEventListener("visibilitychange",()=>{if(rnI>=0&&document.visibilityState==="visible"){try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){} rnTick()}});
 
 /* ---------- rest-day stretching ---------- */
@@ -407,7 +416,7 @@ function factors(){const F=[]; const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]|
   // One normal session the day before costs ~15 points; a few heavy days stack up; a rest day lets it recover.
   const workOf=ds=>{const D=db.days[ds]; if(!D) return 0; let w=0;
     for(const a of Object.values(D.sets||{})) for(const x of a||[]) if(x&&x.done) w++;
-    if(D.run&&D.done) w+=Math.min(30,(D.run.min||runMinutes(D.run.step!=null?RUN_PLAN[D.run.step]:null)||30)/2.5);
+    if(D.run&&D.done) w+=Math.min(30,(D.run.min||runMinutes(D.run.step!=null?RP()[D.run.step]:null)||30)/2.5);
     for(const x of D.extra||[]) w+=(x.min||0)/6*({easy:.4,moderate:.8,hard:1.2}[x.int]||.8);
     if(D.vacDone) w+=6; return w};
   const workAll=ds=>{const w=workOf(ds), ex=(HEALTH[addD(ds,1)]||{}).exercise_min; return w>0?w:ex>=20?ex/6*.8:0};
@@ -681,7 +690,7 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   drawBW(); renderLiftChips(); drawLift(); renderCardio();
   const runs=runDays().reverse(); const rc=$("#run-card"); rc.hidden=!runs.length;
   if(runs.length){const longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0)); const step=runStep();
-    $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RUN_PLAN.length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
+    $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RP().length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
     $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?fmt(r.km,1)+" km":"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
   const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
   $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets||{}).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
@@ -1080,7 +1089,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
   if(bws.length){const last=bws[bws.length-1]; kg=+(weekAvg(last)||db.days[last].bw).toFixed(1);
     const old=bws.filter(d=>d<=iso(new Date(new Date(last+"T12:00")-21*864e5))); const ref=old.length?old[old.length-1]:bws[0];
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
-  const st=RUN_PLAN[runStep()]; const runMin=runMinutes(st);
+  const st=RP()[runStep()]; const runMin=runMinutes(st);
   const extra={}; for(const i of [0,1,2]){const ds=daysAgo(i),xs=(db.days[ds]&&db.days[ds].extra)||[]; if(xs.length) extra[ds]={kcal:xs.reduce((a,x)=>a+x.kcal,0),label:xs.map(x=>`${x.label||x.type} ${x.min} min`).join(" + ")}}
   return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,sched,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
@@ -1143,7 +1152,7 @@ async function pinStep(p){let local=loadUser(p.id);
   enter(p)}
 // derived from the app's own run plan, so it's the same on every device: never bump the plan's timestamp for it
 // (a stale iPad once used that bump to win a sync and replace the real plan)
-function syncRunMin(){if(!me||!P()) return; const rm=RUN_PLAN.map(runMinutes); if(JSON.stringify(P().runMin||[])!==JSON.stringify(rm)){P().runMin=rm; persist()}}
+function syncRunMin(){if(!me||!P()) return; const rm=RP().map(runMinutes); if(JSON.stringify(P().runMin||[])!==JSON.stringify(rm)){P().runMin=rm; persist()}}
 function navWho(){const w=$("#nav-who"); if(w&&me) w.innerHTML=`<i>${esc(me.name[0])}</i><span class="nl">${esc(me.name)}</span>`}
 function enter(p){if(av&&av.destroy) av.destroy(); av=null; viewDay=null; me=p; HEALTH=LS.get("gym.health."+p.id,{})||{}; MEALS=LS.get("gym.meals."+p.id,null); db=loadUser(p.id); LS.set("gym.who",p.id); pick=null; $("#login").classList.remove("on");
   $$("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v==="today")); $$(".view").forEach(v=>v.classList.toggle("on",v.id==="v-today"));
