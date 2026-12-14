@@ -143,12 +143,17 @@ function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
 // Exercise variants: same movement on different equipment. Each variant logs under its own id, so weights and progress stay separate.
-const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]],pushdown:[["pushdown","Both hands"],["pushdown_cuff","Single-arm cuff",40]]};
+const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]],pushdown:[["pushdown","Both hands"],["pushdown_cuff","Single-arm cuff",40]],
+  // [id, chip label, start weight, full name]. The first entry is the plan's own exercise; its chip says what kind it is
+  lateral:[["lateral",""],["lateral_db","Dumbbell",null,"Dumbbell lateral raise"],["lateral_cable","Cable",null,"Cable lateral raise (each arm)"]]};
+// the chips for an exercise: the plan's own version is labelled by what it is, and a duplicate of it (a dumbbell option when the plan's is already dumbbells) is left out
+const varChips=(base,baseName)=>{const own=/machine/i.test(baseName)?"Machine":/cable/i.test(baseName)?"Cable":/dumbbell|\bdb\b|flies/i.test(baseName)?"Dumbbell":"Usual";
+  return VARIANTS[base].map((v,i)=>i===0&&!v[1]?[v[0],own]:v).filter((v,i,a)=>i===0||v[1]!==a[0][1])};
 const VAR_OF={}; for(const [base,vs] of Object.entries(VARIANTS)) for(const v of vs) VAR_OF[v[0]]=[base,v];
 const varPick=base=>{const D=day(); const chosen=(D.var&&D.var[base])||((db.varPref||{})[base]); return VARIANTS[base].find(v=>v[0]===chosen)||VARIANTS[base][0]};
 function asVariant(ex){const vs=VARIANTS[ex[0]]; if(!vs) return ex; const v=varPick(ex[0]); if(v[0]===ex[0]) return ex;
-  const e=ex.slice(); e[0]=v[0]; e[1]=ex[1].replace(/\s*\(each arm\)/,"")+` (${v[1].toLowerCase()})`; e[2]=v[2]??null; return e}
-function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return nameOf(VAR_OF[id][0])+` (${VAR_OF[id][1][1].toLowerCase()})`;for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return swapName(id)||db.names[id]||id}
+  const e=ex.slice(); e[0]=v[0]; e[1]=v[3]||ex[1].replace(/\s*\(each arm\)/,"")+` (${v[1].toLowerCase()})`; e[2]=v[2]??null; return e}
+function nameOf(id){if(VAR_OF[id]&&VAR_OF[id][0]!==id) return VAR_OF[id][1][3]||nameOf(VAR_OF[id][0])+` (${VAR_OF[id][1][1].toLowerCase()})`;for(const s of Object.values(P().sessions)) for(const e of s.ex) if(e[0]===id) return e[1].replace(" (each arm)",""); return swapName(id)||db.names[id]||id}
 
 /* ---------- backups: a different machine or lift when yours is taken ---------- */
 // base exercise -> options [id, name, start lb]; the first one not already in today's session is used. Each backup keeps its own history and targets.
@@ -652,7 +657,7 @@ function renderToday(animate){
       <input type="number" inputmode="decimal" step="${WU()==="kg"?1:2.5}" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
       <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${isFail(id)?"opt.":est(i)??`${lo}–${hi}`}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
-    const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
+    const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${varChips(base,ex0[1]).map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
     return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span style="display:flex;align-items:center;gap:8px;flex:none"><span class="mute small" style="white-space:nowrap;display:inline-flex;align-items:center;gap:2px"><button class="ghost" data-nset="${esc(id)}" data-d="-1" aria-label="One less set" style="min-height:26px;padding:0 7px">−</button><b style="min-width:14px;text-align:center">${nsets}</b><button class="ghost" data-nset="${esc(id)}" data-d="1" aria-label="One more set" style="min-height:26px;padding:0 7px">+</button></span><button class="ghost bin" data-skip="${esc(base)}" aria-label="Skip ${esc(name)} today" title="Skip today" style="min-height:32px;width:32px;min-width:32px;padding:0;line-height:0"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="lid"><path d="M4 7h16"/><path d="M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7"/></g><path d="M6 7l.9 11.6c.1 1 .9 1.9 2 1.9h6.2c1 0 1.9-.8 2-1.9L18 7"/><path class="ln" d="M10 11v5.5M14 11v5.5"/></svg></button></span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px">${bkOpt.map(o=>`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(o[0])}" style="min-height:30px;padding:0 12px">⇄ ${esc(o[1])}</button>`).join("")}</div>`:""}
       <button class="howbtn" data-how="${esc(id)}">How to</button>${howtoHTML(id,name)}${tip}
       
