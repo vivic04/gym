@@ -539,7 +539,8 @@ const sessionKept=D=>!!D&&!!D.session&&(D.done||D.pick||D.session==="REST"||!!D.
 function curSession(){const D=day(), pre=preStart(); const sched=inVac()?null:pre?((P().preDays||{})[AD()]||null):schedFor(AD()); let c=pick||(sessionKept(D)?D.session:null)||sched;
   if(c&&c!=="REST"&&P().sessions[c]&&!D.done&&c!==pick&&!inVac()&&!!P().sessions[c].bro!==pre) c=sched; // a session from the other plan, picked by mistake
   // a day you already logged sets on opens to the session those sets belong to, even if a chip was tapped later
-  if(!pick){const ids=Object.keys(D.sets||{}).filter(k=>(D.sets[k]||[]).some(x=>x&&x.done)); if(ids.length){
+  // only when no session was saved for the day: a swap (DB shoulder press on Accessory Day) can look like another session's exercises
+  if(!pick&&!(D.session&&P().sessions[D.session])){const ids=Object.keys(D.sets||{}).filter(k=>(D.sets[k]||[]).some(x=>x&&x.done)); if(ids.length){
     const hit=k=>{const S=P().sessions[k]; return S&&S.ex?S.ex.filter(e=>ids.includes(e[0])||Object.values(VARIANTS[e[0]]||[]).some(v=>ids.includes(v[0]))).length:0};
     const cur=c&&c!=="REST"?hit(c):0; if(!cur){let best=null,bn=0; for(const k in P().sessions){const n=hit(k); if(n>bn){bn=n; best=k}} if(best&&bn>=2) c=best}}}
   if(c==="REST"||(c&&!P().sessions[c])) c=null; return {c,sched,pre}}
