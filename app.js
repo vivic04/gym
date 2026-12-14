@@ -626,7 +626,11 @@ function renderVacSettings(){const el=$("#vac-body"); if(!el||!me) return; const
   el.innerHTML=`<div class="fgrid" style="margin-top:0"><label>From<input type="date" id="vac-from" value="${v?v.from:t}"></label><label>To<input type="date" id="vac-to" min="${v?v.from:t}" value="${v?v.to:""}"></label></div>
    <div class="row" style="gap:8px;margin-top:12px"><button id="vac-save" style="flex:1">${on?"Update dates":"Start vacation"}</button>${v?`<button class="ghost" id="vac-end" style="flex:1">${inVac(t)?"End vacation now":"Cancel"}</button>`:""}</div>
    ${v&&on?`<p class="mute small" style="margin:8px 0 0">${inVac(t)?"On vacation now":"Scheduled"}: ${v.from} to ${v.to}</p>`:""}`}
-function renderToday(animate){
+let shownSession=null, pendingRender=false;
+// typing in a set box: hold redraws until the box is left, so the page doesn't jump or switch under your fingers
+const typing=()=>{const a=document.activeElement; return !!(a&&a.tagName==="INPUT"&&a.closest&&a.closest("#session"))};
+document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender&&!typing()){pendingRender=false; renderToday()}},150));
+function renderToday(animate){if(typing()){pendingRender=true; return}
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
@@ -641,7 +645,7 @@ function renderToday(animate){
   if(!cur&&pre&&!D.session&&!P().preDays){box.innerHTML=`<div class="card"><h3>What are you training today?</h3><p class="mute small" style="margin:6px 0 0">This week you're on your current split. Tap the session you're doing above. Your new plan starts Monday ${new Date(P().start+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})} with a rest day.</p></div>`;return}
   if(!cur&&inVac()){renderVacation(box,D);return}
   if(!cur){renderStretch(box,D);return}
-  const S=P().sessions[cur];
+  const S=P().sessions[cur]; shownSession=cur;
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
   box.innerHTML=`<div class="row" style="justify-content:flex-end;gap:6px;margin:0 0 8px"><span class="mute small">Weights in</span>${["lb","kg"].map(u=>`<button class="chip${WU()===u?" on":""}" data-wu="${u}" style="min-height:30px;padding:0 14px">${u}</button>`).join("")}</div>`+cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())||VARIANTS[base]?[]:bkOptions(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=setsToday(ex,D); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need}. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
@@ -990,7 +994,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
     const fl=isFail(id); if(!r&&!fl){toast("Enter your reps first");return} if(!(+w>0)&&fl){toast("Enter the weight first");return}
-    setVal(id,i,"w",w); const S=day().sets[id][i]; if(r) S.r=Number(r); else delete S.r; if(fl) S.fail=1; else delete S.fail; S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
+    setVal(id,i,"w",w); if(shownSession&&!inVac()) day().session=shownSession; const S=day().sets[id][i]; if(r) S.r=Number(r); else delete S.r; if(fl) S.fail=1; else delete S.fail; S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(AD()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.dataset.how){const el=document.querySelector(`.howto[data-howto="${CSS.escape(b.dataset.how)}"]`); if(el){el.hidden=!el.hidden; b.classList.toggle("on",!el.hidden)} return}
   if(b.id==="rt-skip"){stopRest(); return}
@@ -1089,7 +1093,7 @@ async function pullExtras(){ if(!cfg.token||!me) return; const pid=me.id; const 
   let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
   if(changed) persist();
   const mj=await getJSON(`meals/${pid}.json`); if(gone()) return; MEALS=mj; LS.set("gym.meals."+pid,MEALS); pushSignals();
-  if($("#v-today").classList.contains("on")) {renderRecovery(); renderMeals(); renderCoach()} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
+  if($("#v-today").classList.contains("on")) {if(typing()) pendingRender=true; else {renderRecovery(); renderMeals(); renderCoach()}} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
 function runMinutes(st){if(!st) return 30; if(st.min) return st.min; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
@@ -1141,7 +1145,7 @@ async function pushArchives(){ const cut=liveFrom(), byYear={};
     if(!p.ok) throw new Error(`Archive save failed (${p.status})`); LS.set(key,sig(merged)===sg?sg:sig(days)) } }
 async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token to back up your log and share it with Claude."); return} if(syncing) return; syncing=true;
   try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(db.days[AD()]||null);
-    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); await pullArchives(); LS.set("gym.v2."+me.id,db);
+    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); const fromOther=JSON.stringify(db.days[AD()]||null)!==before;  // only what the merge itself changed await pullArchives(); LS.set("gym.v2."+me.id,db);
     await pushArchives(); // old years are safely saved before the live file drops them
     const cut=liveFrom(), live={}; for(const [d,v] of Object.entries(db.days)) if(d>=cut) live[d]=v;
     const body=JSON.stringify({...db,days:live,units:{bodyweight:"kg",lifts:"lb"},archive:"older years in logs/"+me.id+"-YYYY.json",updated:new Date().toISOString()},null,1);
@@ -1149,7 +1153,7 @@ async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token
       const p=await fetch(api(`logs/${me.id}.json`),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: log ${today()}`,content:b64e(body),sha:sha||undefined})});
       if(!p.ok) throw new Error(p.status===409?"Conflict, try again":`Save failed (${p.status})`)}
     setPill("ok",`Last synced ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`); if(loud) toast("Synced to GitHub"); pullExtras();
-    if(JSON.stringify(db.days[AD()]||null)!==before){renderToday(); if($("#v-progress").classList.contains("on")&&typeof renderProgress==="function") renderProgress()} // the other device logged something: show it now
+    if(fromOther){renderToday(); if($("#v-progress").classList.contains("on")&&typeof renderProgress==="function") renderProgress()} // the other device logged something: show it now
   }catch(err){setPill("bad",String(err.message||err)); if(loud) toast(String(err.message||"Sync failed"))} finally{syncing=false}}
 
 /* ---------- login ---------- */
