@@ -202,16 +202,25 @@ function suggestion(ex,date){const [id,,start,nsets0,,hi]=ex; const nsets=rampSe
   if(inDeload(date||AD())){const base=last?Math.max(...last.sets.map(s=>s.w)):start; if(base>0) return {w:Math.max(2.5,Math.round(base*.9/2.5)*2.5),kind:"deload",base,last}}
   if(!last) return {w:start,kind:start?"start":"new"};
   if(isFail(id)){const lw=Math.max(...last.sets.map(s=>s.w)), prev=h[h.length-2], pw=prev?Math.max(...prev.sets.map(s=>s.w)):null, step=lw<=40?2.5:5;
-    return pw!=null&&pw>=lw&&last.sets.length>=nsets?{w:lw+step,kind:"failup",last}:{w:lw,kind:"failsame",last}} // 2 sessions to failure at a weight → go up
+    return last.sets.length>=nsets?{w:lw+step,kind:"failup",last}:{w:lw,kind:"failsame",last}} // a full session to failure at a weight → go up
   const lw=Math.max(...last.sets.map(s=>s.w)); const top=last.sets.filter(s=>s.w===lw);
   const light=lw>0&&lw<=15, need=upReps(ex,lw);
-  // go up after the LAST set at the same weight reaches the target in two workouts in a row (sets go to failure, so the last one is the hardest)
+  // go up once the LAST set at that weight reaches the target (sets go to failure, so the last one is the hardest). Once is enough.
   const hit=x=>{const t=x.sets.filter(s=>s.w===lw); return t.length>=2&&t.length===x.sets.length&&t[t.length-1].r>=need};
-  const prev=h[h.length-2], hits=hit(last)?(prev&&hit(prev)?2:1):0;
-  if(hits===2) return {w:lw+stepOf(id,lw),from:lw,need,kind:"up",last};
+  const hits=hit(last)?1:0;
+  if(hits) return {w:lw+stepOf(id,lw),from:lw,need,kind:"up",last,h};
   // Plateau: stallN sessions in a row with no gain in weight or reps (class default, or plan.stallN) → drop ~10% and build back up
   if(plateau(h)&&lw>0) return {w:Math.max(2.5,Math.round(lw*0.9/2.5)*2.5),kind:"stall",last};
-  return {w:lw,kind:"same",last,light,need,hits}}
+  return {w:lw,kind:"same",last,light,need,hits,h}}
+/* Predicted reps for each set. Same weight: last time's reps plus your recent gain per session (1–2), capped at the top of the range.
+   New weight (up, deload, cycle, plateau drop): Epley 1-rep max from last session, reps at the new weight,
+   and later sets drop by as much as they dropped last time. It's ghost text in the reps box: you type what you actually did. */
+function estReps(ex,sg,i){const [id,,,,lo,hi]=ex; if(isFail(id)||!sg||!sg.last||!(sg.w>0)) return null;
+  const L=sg.last.sets.filter(x=>x.r>0&&x.w>0); if(!L.length) return null; const lw=Math.max(...L.map(x=>x.w)), at=L.filter(x=>x.w===lw), ri=(at[i]||at[at.length-1]).r;
+  if(sg.w===lw){const H=(sg.h||[]).slice(-4).map(x=>{const t=x.sets.filter(y=>y.w===lw&&y.r>0); return t.length?t.reduce((a,y)=>a+y.r,0)/t.length:null}).filter(v=>v!=null);
+    const g=H.length>=2?Math.max(1,Math.min(2,Math.round((H[H.length-1]-H[0])/(H.length-1)))):1; return Math.max(1,Math.min(hi,ri+g))}
+  const e1=Math.max(...L.map(x=>x.w*(1+x.r/30))), r0=Math.round(30*(e1/sg.w-1)), drop=Math.max(0,at[0].r-ri);
+  return Math.max(1,Math.min(hi+(sg.w<lw?0:2),r0-drop))}
 
 /* ---------- runs ---------- */
 const runDays=()=>sortedDays().filter(d=>db.days[d].run&&db.days[d].done);
@@ -630,17 +639,18 @@ function renderToday(animate){
   const S=P().sessions[cur];
   if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
   box.innerHTML=`<div class="row" style="justify-content:flex-end;gap:6px;margin:0 0 8px"><span class="mute small">Weights in</span>${["lb","kg"].map(u=>`<button class="chip${WU()===u?" on":""}" data-wu="${u}" style="min-height:30px;padding:0 14px">${u}</button>`).join("")}</div>`+cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())?[]:bkOptions(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=setsToday(ex,D); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
-    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need} two workouts in a row. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
+    let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need}. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">No progress in ${stallN()} session${stallN()>1?"s":""}. Drop to ${wTxt(sg.w)} and build back up</span>`;
-    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(toU(s.w),toU(s.w)%1?1:0)}×${s.r}`).join(", ")} ${WU()}${sg.hits===1?` · hit ${sg.need} once, do it again to move up`:sg.need?` · last set needs ${sg.need}, two workouts in a row, to go up`:""}</span>`;
-    else if(sg.kind==="failup") tip=`<span class="tip up">2 sessions at ${wTxt(sg.last?Math.max(...sg.last.sets.map(s=>s.w)):sg.w)}. Try ${wTxt(sg.w)}</span>`;
+    else if(sg.kind==="same") tip=`<span class="tip mute" style="padding-left:0">Last: ${sg.last.sets.map(s=>`${fmt(toU(s.w),toU(s.w)%1?1:0)}×${s.r}`).join(", ")} ${WU()}${sg.need?` · last set needs ${sg.need} to go up`:""}</span>`;
+    else if(sg.kind==="failup") tip=`<span class="tip up">Full session at ${wTxt(sg.last?Math.max(...sg.last.sets.map(s=>s.w)):sg.w)}. Try ${wTxt(sg.w)}</span>`;
     else if(sg.kind==="failsame") tip=`<span class="tip mute" style="padding-left:0">Same weight, reps don't matter</span>`;
     else if(sg.kind==="deload") tip=`<span class="tip mute" style="padding-left:0">Deload: ${wTxt(sg.w)} instead of ${wTxt(sg.base)}, leave 2–3 reps in the tank</span>`;
     else if(sg.kind==="cycle") tip=`<span class="tip mute" style="padding-left:0">Lighter today: ${wTxt(sg.w)} instead of ${wTxt(sg.base)}</span>`;
     else if(sg.kind==="new") tip=`<span class="tip new">New lift. Find a weight where the last reps are hard</span>`;
+    const est=i=>estReps(ex,sg,i);
     const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w!=null?(WU()==="kg"&&s.kg!=null?s.kg:toU(s.w)):(sg.w!=null?toU(sg.w):""); return `<span class="setn">${i+1}</span>
       <input type="number" inputmode="decimal" step="${WU()==="kg"?1:2.5}" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
-      <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${isFail(id)?"opt.":`${lo}–${hi}`}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
+      <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${isFail(id)?"opt.":est(i)??`${lo}–${hi}`}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${VARIANTS[base].map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
     return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span style="display:flex;align-items:center;gap:8px;flex:none"><span class="mute small" style="white-space:nowrap;display:inline-flex;align-items:center;gap:2px"><button class="ghost" data-nset="${esc(id)}" data-d="-1" aria-label="One less set" style="min-height:26px;padding:0 7px">−</button><b style="min-width:14px;text-align:center">${nsets}</b><button class="ghost" data-nset="${esc(id)}" data-d="1" aria-label="One more set" style="min-height:26px;padding:0 7px">+</button></span><button class="ghost bin" data-skip="${esc(base)}" aria-label="Skip ${esc(name)} today" title="Skip today" style="min-height:32px;width:32px;min-width:32px;padding:0;line-height:0"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="lid"><path d="M4 7h16"/><path d="M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7"/></g><path d="M6 7l.9 11.6c.1 1 .9 1.9 2 1.9h6.2c1 0 1.9-.8 2-1.9L18 7"/><path class="ln" d="M10 11v5.5M14 11v5.5"/></svg></button></span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px">${bkOpt.map(o=>`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(o[0])}" style="min-height:30px;padding:0 12px">⇄ ${esc(o[1])}</button>`).join("")}</div>`:""}
