@@ -47,6 +47,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}
 .chips.wrap{flex-wrap:wrap;overflow:visible;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
 html,body{overflow-x:clip;max-width:100%}
+html{touch-action:manipulation}
 .card{min-width:0}
 select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 38px 0 12px;width:100%;
   -webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat}
@@ -192,7 +193,7 @@ nav button svg{width:24px;height:24px}nav button.on{color:var(--red)}
 .sync{font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
 .dot.ok{background:var(--ok)}.dot.bad{background:var(--red)}
 .done-banner{background:var(--ok2);color:var(--ok);font-weight:600;border-radius:12px;padding:12px;text-align:center;margin-top:10px}
-textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+textarea{width:100%;min-height:120px;font:16px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
 .spark{position:absolute;font-size:18px;animation:spark 1.2s ease-out forwards;pointer-events:none}
 @keyframes spark{to{transform:translate(var(--dx),var(--dy));opacity:0}}
 

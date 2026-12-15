@@ -631,11 +631,13 @@ let shownSession=null, pendingRender=false;
 // typing in a set box: hold redraws until the box is left, so the page doesn't jump or switch under your fingers
 const typing=()=>{const a=document.activeElement; return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")&&a.closest&&a.closest("#v-today"))};
 // Safari has no scroll anchoring: when Today is redrawn, keep the set row you were looking at in the same place on screen
-function scrollAnchor(){const vh=innerHeight; let best=null,bd=1e9;
+function scrollAnchor(){if(!$("#v-today").classList.contains("on")||scrollY<=0) return null; const vh=innerHeight, f=document.activeElement; let best=null,bd=1e9;
+  if(f&&f!==document.body&&f.closest&&f.closest("#v-today")&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return {el:f,top:f.getBoundingClientRect().top};
   for(const el of document.querySelectorAll("#session input[data-f]")){const r=el.getBoundingClientRect(); if(!r.height||r.bottom<0||r.top>vh) continue; const d=Math.abs(r.top-vh*0.35); if(d<bd){bd=d; best=el}}
   if(!best) return null; const k=`#session input[data-id="${best.dataset.id}"][data-i="${best.dataset.i}"][data-f="${best.dataset.f}"]`;
   return {k,top:best.getBoundingClientRect().top}}
-function keepAnchor(a){if(!a) return; const el=document.querySelector(a.k); if(!el) return; const d=el.getBoundingClientRect().top-a.top; if(Math.abs(d)>1) window.scrollBy(0,d)}
+function keepAnchor(a){if(!a) return; const el=a.el?(a.el.isConnected?a.el:null):document.querySelector(a.k); if(!el) return; const d=el.getBoundingClientRect().top-a.top; if(Math.abs(d)>1) window.scrollBy(0,d)}
+const anchored=fn=>{const a=scrollAnchor(); try{fn()}finally{keepAnchor(a)}};
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender&&!typing()){pendingRender=false; renderToday()}},150));
 function renderToday(animate){if(typing()){pendingRender=true; return} const anc=$("#v-today").classList.contains("on")?scrollAnchor():null; try{renderTodayIn(animate)}finally{keepAnchor(anc)}}
 function renderTodayIn(animate){
@@ -693,7 +695,7 @@ function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); 
       D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
         const ph=history(id,AD()).filter(x=>x.date<AD()), pv=ph[ph.length-1], pt=pv&&pv.sets.filter(s=>s.w===lw), twice=pv&&pt.length>=2&&pt.length===pv.sets.length&&pt[pt.length-1].r>=need;
         toast(twice?`Last set hit ${need}+ twice in a row. Next time try ${fmt(lw+stepOf(id,lw))} lb`:`Last set hit ${lastS.r}. Do it again next workout and you'll move up`)} } }
-  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>renderHero(false),400)}
+  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>anchored(()=>renderHero(false)),400)}
 let heroT=null;
 function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
@@ -1104,7 +1106,7 @@ async function pullExtras(){ if(!cfg.token||!me) return; const pid=me.id; const 
   let changed=false; for(const [d,h] of Object.entries(HEALTH)){ if(h.weight_kg>30&&h.weight_kg<200&&!(db.days[d]&&db.days[d].bw)){ day(d).bw=+(+h.weight_kg).toFixed(1); day(d).t=Date.now(); changed=true } }
   if(changed) persist();
   const mj=await getJSON(`meals/${pid}.json`); if(gone()) return; MEALS=mj; LS.set("gym.meals."+pid,MEALS); pushSignals();
-  if($("#v-today").classList.contains("on")) {if(typing()) pendingRender=true; else {renderRecovery(); renderMeals(); renderCoach()}} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
+  if($("#v-today").classList.contains("on")) {if(typing()) pendingRender=true; else anchored(()=>{renderRecovery(); renderMeals(); renderCoach()})} if($("#v-recovery").classList.contains("on")) renderRecoveryTab()}
 /* ---------- signals for the cookbook: what you're training, how recovered you are, weight trend ---------- */
 function runMinutes(st){if(!st) return 30; if(st.min) return st.min; const k=st.t.match(/([\d.]+)\s*(?:km|K)\b/); return k?Math.round(+k[1]*7):30}
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
