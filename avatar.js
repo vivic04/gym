@@ -26,9 +26,9 @@ const upperPath=(d,s,flex)=>tube([[0,0,d.arm],[s*0.3,7,d.bi*(1+flex*0.16)],[0,16
 function build(o){
   const {p,sex,id}=o; const f=sex==="f"; const d=dims(p,f); const {q,sw,delt,chest,rib,waist,hips,arm,fore,thigh,calf,neck,hx}=d;
   const cx=55, G="c"+id;
-  const skin=f?"#c98a6a":"#cf8f6c", skinS=f?"#b4775a":"#b97b5b";
+  const skin=f?"#bd8461":"#b67c58", skinS=f?"#a26c4d":"#9c6646";
   const top=f?"#7b5cc4":"#e0442b", topS=f?"#6548ad":"#c3361f";
-  const bot=f?"#2b2d33":"#2d5d7b", botS=f?"#1e2024":"#244c66", hair="#2b2421", ink="#2b2421";
+  const bot=f?"#2b2d33":"#2d5d7b", botS=f?"#1e2024":"#244c66", hair="#1d1816", ink="#241d1a";
   // cel shading: flat base with a soft-edged shade on the right
   const cel=(id2,a,b)=>`<linearGradient id="${G}${id2}" x1="0" x2="1"><stop offset=".5" stop-color="${a}"/><stop offset=".78" stop-color="${b}"/></linearGradient>`;
   const defs=`<defs>${cel("s",skin,skinS)}${cel("t",top,topS)}${cel("b",bot,botS)}
@@ -51,15 +51,24 @@ function build(o){
     <path d="${tube([[cx,26,neck],[cx,35,neck]])}" fill="${skinS}"/>
     <circle cx="${cx-9.6}" cy="21" r="2.1" fill="${skin}"/><circle cx="${cx+9.6}" cy="21" r="2.1" fill="${skinS}"/>
     <ellipse cx="${cx}" cy="19.5" rx="10.2" ry="11" fill="url(#${G}s)"/>
-    ${f?`<path d="M${cx-10.6},21 C${cx-11.8},8.8 ${cx-5},6 ${cx+0.5},6.2 C${cx+6.6},6 ${cx+11.8},9.4 ${cx+10.6},19 C${cx+8.4},13.6 ${cx+3},11.6 ${cx-2.6},12.6 C${cx-6.4},13.4 ${cx-9.2},16.4 ${cx-10.6},21Z" fill="${hair}"/><circle cx="${cx+8.2}" cy="9.6" r="2.1" fill="${top}"/>`
-       :`<path d="M${cx-10.2},18.6 C${cx-10.8},9.4 ${cx-5},6.4 ${cx},6.6 C${cx+5.6},6.4 ${cx+11},9.4 ${cx+10.2},18 C${cx+8.6},13.2 ${cx+4},11.8 ${cx-1},12.2 C${cx-5.6},12.6 ${cx-8.8},14.8 ${cx-10.2},18.6Z" fill="${hair}"/>`}
+    ${f?`<path d="M${cx-10.8},22 C${cx-12.2},9 ${cx-6},5.4 ${cx-1},5.6 C${cx+6},5.6 ${cx+11.8},9.4 ${cx+10.8},21 C${cx+9.4},15.6 ${cx+6.4},12.4 ${cx+1.4},11.4 C${cx-2.4},12 ${cx-5.4},12.4 ${cx-7.6},14.6 C${cx-9.2},16.4 ${cx-10.2},19 ${cx-10.8},22Z" fill="${hair}"/>
+         <path d="M${cx+1.4},11.4 C${cx-1.6},8.8 ${cx-5.6},8.6 ${cx-8.6},10.6" stroke="#3a302b" stroke-width=".5" fill="none" opacity=".6"/>
+         <circle cx="${cx-9.7}" cy="24.6" r="1.15" stroke="#d4a63a" stroke-width=".55" fill="none"/><circle cx="${cx+9.7}" cy="24.6" r="1.15" stroke="#c4962c" stroke-width=".55" fill="none"/>`
+       :`<path d="M${cx-10.2},18.6 C${cx-10.8},9.4 ${cx-5},6.4 ${cx},6.6 C${cx+5.6},6.4 ${cx+11},9.4 ${cx+10.2},18 C${cx+8.6},13.2 ${cx+4},11.8 ${cx-1},12.2 C${cx-5.6},12.6 ${cx-8.8},14.8 ${cx-10.2},18.6Z" fill="${hair}"/><circle cx="${cx-9.6}" cy="14.2" r="2.9" fill="${hair}"/><circle cx="${cx-9.2}" cy="9.6" r="3.2" fill="${hair}"/><circle cx="${cx-6.4}" cy="6" r="3.4" fill="${hair}"/><circle cx="${cx-2.4}" cy="4.2" r="3.5" fill="${hair}"/><circle cx="${cx+1.8}" cy="4" r="3.5" fill="${hair}"/><circle cx="${cx+5.8}" cy="5.6" r="3.4" fill="${hair}"/><circle cx="${cx+8.9}" cy="9" r="3.2" fill="${hair}"/><circle cx="${cx+9.8}" cy="13.6" r="2.8" fill="${hair}"/><circle cx="${cx-4.6}" cy="9.2" r="3.2" fill="${hair}"/><circle cx="${cx+0}" cy="8.2" r="3.4" fill="${hair}"/><circle cx="${cx+4.6}" cy="8.8" r="3.2" fill="${hair}"/><circle cx="${cx-7.6}" cy="12.6" r="2.6" fill="${hair}"/><circle cx="${cx+7.6}" cy="12.2" r="2.6" fill="${hair}"/>
+         <path d="M${cx-6.4},26.2 Q${cx},31.6 ${cx+6.4},26.2 Q${cx+7.8},23 ${cx+8.6},20.6 L${cx+9.4},22.6 Q${cx+7.6},30.4 ${cx},31.2 Q${cx-7.6},30.4 ${cx-9.4},22.6 L${cx-8.6},20.6 Q${cx-7.8},23 ${cx-6.4},26.2Z" fill="${ink}" opacity=".16"/>
+         <path d="M${cx-3.2},24.4 Q${cx},23.4 ${cx+3.2},24.4" stroke="${ink}" stroke-width="1" opacity=".18" fill="none" stroke-linecap="round"/>`}
     <g data-part="eyes"><ellipse cx="${cx-3.7}" cy="20" rx="1.25" ry="1.5" fill="${ink}"/><ellipse cx="${cx+3.7}" cy="20" rx="1.25" ry="1.5" fill="${ink}"/>
       <circle cx="${cx-3.3}" cy="19.5" r=".4" fill="#fff"/><circle cx="${cx+4.1}" cy="19.5" r=".4" fill="#fff"/></g>
-    ${f?`<path d="M${cx-5.3},18.2 l-.9,-.7 M${cx+5.3},18.2 l.9,-.7" stroke="${ink}" stroke-width=".7" stroke-linecap="round"/>`:""}
-    <path d="M${cx-5.6},16.6 Q${cx-3.7},15.6 ${cx-1.9},16.4 M${cx+1.9},16.4 Q${cx+3.7},15.6 ${cx+5.6},16.6" stroke="${ink}" stroke-width="${f?0.7:0.95}" fill="none" stroke-linecap="round"/>
+    ${f?`<path d="M${cx-5.3},18.2 l-.9,-.7 M${cx+5.3},18.2 l.9,-.7" stroke="${ink}" stroke-width=".7" stroke-linecap="round"/>`
+       :`<g data-part="glasses" fill="#ffffff" fill-opacity=".1" stroke="#ece7df" stroke-opacity=".95" stroke-width=".6">
+          <rect x="${cx-7.4}" y="16.9" width="6.8" height="5.4" rx="1.3"/><rect x="${cx+0.6}" y="16.9" width="6.8" height="5.4" rx="1.3"/>
+          <path d="M${cx-0.6},18.4 Q${cx},17.8 ${cx+0.6},18.4 M${cx-7.4},18 L${cx-9.8},18.8 M${cx+7.4},18 L${cx+9.8},18.8" fill="none"/></g>`}
+    <path d="M${cx-5.6},16.6 Q${cx-3.7},15.6 ${cx-1.9},16.4 M${cx+1.9},16.4 Q${cx+3.7},15.6 ${cx+5.6},16.6" stroke="${ink}" stroke-width="${f?0.95:1.1}" fill="none" stroke-linecap="round"/>
     <circle cx="${cx-6}" cy="23.4" r="1.6" fill="#e86a5a" opacity=".22"/><circle cx="${cx+6}" cy="23.4" r="1.6" fill="#e86a5a" opacity=".22"/>
     <path data-part="mouth" d="${mouth(0)}" fill="#7a2f2a"/>`;
-  const ponytail=f?`<g data-part="pony"><path d="M${cx+6},11.4 C${cx+16},9.8 ${cx+18},21 ${cx+15},33.4 C${cx+13.6},28 ${cx+11.6},23.6 ${cx+9},20 C${cx+7.6},18 ${cx+6.2},15.6 ${cx+5},14Z" fill="${hair}"/></g>`:"";
+  const ponytail=f?`<g data-part="pony"><path d="M${cx-10.4},12 C${cx-14.6},20 ${cx-13},28 ${cx-15.6},36 C${cx-17.8},43 ${cx-14},48 ${cx-16.4},55 C${cx-13},57.4 ${cx-9},55.6 ${cx-7.6},52 L${cx+7.6},52 C${cx+9},55.6 ${cx+13},57.4 ${cx+16.4},55 C${cx+14},48 ${cx+17.8},43 ${cx+15.6},36 C${cx+13},28 ${cx+14.6},20 ${cx+10.4},12 C${cx+6},6 ${cx-6},6 ${cx-10.4},12Z" fill="${hair}"/></g>`:"";
+  // a lock of her hair falls in front of one shoulder
+  const lock=f?`<path d="M${cx+10.4},23 C${cx+13.4},28 ${cx+11.6},33 ${cx+13.6},38 C${cx+15},42 ${cx+13},47 ${cx+14},51 C${cx+11.6},49 ${cx+10.6},45 ${cx+11.2},41 C${cx+9.8},36 ${cx+10.6},31 ${cx+9.4},27Z" fill="${hair}"/>`:"";
   const armG=s=>{const K=s<0?"L":"R"; const lower=tube([[0,0,arm*0.8],[0,6,fore],[0,15,2.4]]);
     return `<g data-part="sh${K}" transform="translate(${F(cx+s*sw)} 39.5)"><g data-part="arm${K}" transform="rotate(${F(-s*d.base)})">
       <path data-part="up${K}" d="${upperPath(d,s,0)}" fill="${S}"/>
@@ -71,7 +80,7 @@ function build(o){
     <path d="${legs}" fill="${S}"/>${shoe(-1)}${shoe(1)}
     <g data-part="torso"><path d="${torso}" fill="${S}"/>${shorts}${tee}</g>
     ${armG(-1)}${armG(1)}
-    <g data-part="head">${head}</g>
+    <g data-part="head">${head}</g>${lock}
    </g>`;
 }
 function mouth(flex,cx=55){const w=2.8+flex*0.8,dp=1.2+flex*2.2; return `M${F(cx-w)},25.2 Q${cx},${F(25.2+dp*1.9)} ${F(cx+w)},25.2 Q${cx},${F(25.2+dp*0.55)} ${F(cx-w)},25.2Z`}
@@ -94,7 +103,7 @@ window.Avatar={
       parts.head.setAttribute("transform",`translate(0 ${F(-m.breath*0.3-m.flex*0.5)}) rotate(${F(m.head*1.5-m.flex*2)} ${cx} 30)`);
       parts.eyes.setAttribute("transform",`translate(0 20) scale(1 ${F(1-m.blink*0.9)}) translate(0 -20)`);
       parts.mouth.setAttribute("d",mouth(m.flex));
-      if(parts.pony) parts.pony.setAttribute("transform",`rotate(${F(m.pony*6+m.sway*3-m.flex*4)} ${cx+6} 12)`);
+      if(parts.pony) parts.pony.setAttribute("transform",`rotate(${F((m.pony*6+m.sway*3-m.flex*4)*0.25)} ${cx} 10)`);
     };
     draw();
     const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches, g=window.gsap;
