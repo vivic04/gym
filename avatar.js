@@ -17,7 +17,7 @@ function tube(pts){const L=[],R=[];
 function dims(p,f){const q=Math.max(0,Math.min(1,p));return {q,
   sw:f?lerp(13,16.5,q):lerp(14,22,q), delt:f?lerp(4.2,6.2,q):lerp(4.4,8.4,q),
   chest:f?lerp(12,14,q):lerp(12.5,20,q), rib:f?lerp(10.8,12,q):lerp(11.8,16.5,q),
-  waist:f?10.2:lerp(11,13,q), hips:f?lerp(14,15.4,q):lerp(12,13.5,q),
+  waist:f?10.2:lerp(10.4,12.4,q), hips:f?lerp(14,15.4,q):lerp(11.2,12.8,q),
   arm:f?lerp(3.3,4.2,q):lerp(3.4,5.4,q), bi:f?lerp(3.6,4.8,q):lerp(3.7,6.8,q), fore:f?lerp(3,3.5,q):lerp(3.1,4.6,q),
   thigh:f?lerp(7,8.6,q):lerp(6.6,8.8,q), calf:f?lerp(4.5,5.3,q):lerp(4.4,5.8,q), neck:f?3.6:lerp(3.8,5.4,q),
   base:f?7:lerp(7,13,q), hx:f?6.6:5.6}}
@@ -38,7 +38,7 @@ function build(o){
   const torso=tube([[cx,33,neck],[cx,38.5,sw*0.92],[cx,47,chest],[cx,60,rib],[cx,72,waist],[cx,82,hips]]);
   const legPts=s=>[[cx+s*hx,80,thigh],[cx+s*(hx+0.6),95,thigh*0.86],[cx+s*(hx+0.4),106,4.4],[cx+s*(hx+0.4),113,calf],[cx+s*(hx+0.2),124,3],[cx+s*(hx+0.2),127.5,2.8]];
   const legs=tube(legPts(-1))+tube(legPts(1));
-  const shoe=s=>{const x=cx+s*(hx+0.2);return `<g transform="translate(${F(x)} 0) scale(${s} 1)"><path d="M-3.8,130.8 C-4,128 -2.6,126.4 -0.5,126.3 C2,126.2 4,127.6 5.8,129.4 C6.6,130.2 6.2,131 5.4,131 Z" fill="#2b2d31"/><path d="M-3.9,130.2 L6.1,130.2 C6.2,130.7 5.9,131.1 5.3,131.1 L-3.7,131.1Z" fill="#f2f0ec"/></g>`};
+  const shoe=s=>{const x=cx+s*(hx+0.2);return `<g transform="translate(${F(x)} 0) scale(${s} 1)"><path d="M-3.8,130.8 C-4,128 -2.6,126.4 -0.5,126.3 C2,126.2 4,127.6 5.8,129.4 C6.6,130.2 6.2,131 5.4,131 Z" fill="#f4f3f0" stroke="#c9c6c0" stroke-width=".35"/><path d="M-3.9,130.2 L6.1,130.2 C6.2,130.7 5.9,131.1 5.3,131.1 L-3.7,131.1Z" fill="#d9d6d0"/><path d="M-3.7,129.9 C-3.9,128.6 -3.4,127.6 -2.4,127.2 L-2,129.9Z" fill="${f?"#f0a6b4":"#d9d6d0"}"/></g>`};
   const tee=f?`<g clip-path="url(#${G}c1)"><path d="${torso}" fill="url(#${G}t)"/></g>
       <path d="M${F(cx-chest*0.6)},40.4 L${F(cx-sw*0.6)},36.9 M${F(cx+chest*0.6)},40.4 L${F(cx+sw*0.6)},36.9" stroke="${top}" stroke-width="1.9" stroke-linecap="round"/>`
     :`<g clip-path="url(#${G}c1)"><path d="${torso}" fill="url(#${G}t)"/></g>
@@ -76,12 +76,12 @@ function build(o){
       <ellipse cx="0" cy="1" rx="${F(delt)}" ry="${F(delt*1.06)}" fill="${S}"/>
     </g></g>`};
   return `${defs}<ellipse cx="${cx}" cy="131.2" rx="${F(18+q*6)}" ry="2.8" fill="#000" opacity=".1"/>
-   <g data-part="root">${ponytail}
-    <path d="${legs}" fill="${S}"/>${shoe(-1)}${shoe(1)}
-    <g data-part="torso"><path d="${torso}" fill="${S}"/>${shorts}${tee}</g>
+   <g transform="${f?`translate(${cx} 131) scale(.92) translate(${-cx} -131)`:""}"><g data-part="root">${ponytail}
+    <path d="${legs}" fill="${S}"/>
+    <g data-part="torso"><path d="${torso}" fill="${S}"/>${shorts}${tee}</g>${shoe(-1)}${shoe(1)}
     ${armG(-1)}${armG(1)}
     <g data-part="head">${head}</g>${lock}
-   </g>`;
+   </g></g>`;
 }
 function mouth(flex,cx=55){const w=2.8+flex*0.8,dp=1.2+flex*2.2; return `M${F(cx-w)},25.2 Q${cx},${F(25.2+dp*1.9)} ${F(cx+w)},25.2 Q${cx},${F(25.2+dp*0.55)} ${F(cx-w)},25.2Z`}
 
