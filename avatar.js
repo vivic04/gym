@@ -26,7 +26,7 @@ const upperPath=(d,s,flex)=>tube([[0,0,d.arm],[s*0.3,7,d.bi*(1+flex*0.16)],[0,16
 function build(o){
   const {p,sex,id}=o; const f=sex==="f"; const d=dims(p,f); const {q,sw,delt,chest,rib,waist,hips,arm,fore,thigh,calf,neck,hx}=d;
   const cx=55, G="c"+id;
-  const skin=f?"#bd8461":"#b67c58", skinS=f?"#a26c4d":"#9c6646";
+  const skin=f?"#bd8461":"#c48d69", skinS=f?"#a26c4d":"#a97552";
   const top=f?"#7b5cc4":"#e0442b", topS=f?"#6548ad":"#c3361f";
   const bot=f?"#2b2d33":"#2d5d7b", botS=f?"#1e2024":"#244c66", hair="#1d1816", ink="#241d1a";
   // cel shading: flat base with a soft-edged shade on the right
@@ -60,9 +60,9 @@ function build(o){
     <g data-part="eyes"><ellipse cx="${cx-3.7}" cy="20" rx="1.25" ry="1.5" fill="${ink}"/><ellipse cx="${cx+3.7}" cy="20" rx="1.25" ry="1.5" fill="${ink}"/>
       <circle cx="${cx-3.3}" cy="19.5" r=".4" fill="#fff"/><circle cx="${cx+4.1}" cy="19.5" r=".4" fill="#fff"/></g>
     ${f?`<path d="M${cx-5.3},18.2 l-.9,-.7 M${cx+5.3},18.2 l.9,-.7" stroke="${ink}" stroke-width=".7" stroke-linecap="round"/>`
-       :`<g data-part="glasses" fill="#9cc4e4" fill-opacity=".22" stroke="#7fa9d6" stroke-opacity=".95" stroke-width=".65">
-          <rect x="${cx-7.4}" y="16.9" width="6.8" height="5.4" rx="1.3"/><rect x="${cx+0.6}" y="16.9" width="6.8" height="5.4" rx="1.3"/>
-          <path d="M${cx-0.6},18.4 Q${cx},17.8 ${cx+0.6},18.4 M${cx-7.4},18 L${cx-9.8},18.8 M${cx+7.4},18 L${cx+9.8},18.8" fill="none"/></g>`}
+       :`<g data-part="glasses" fill="#b8d3ee" fill-opacity=".2" stroke="#5e5a5c" stroke-opacity=".88" stroke-width=".95">
+          <rect x="${cx-7.9}" y="16.4" width="7.3" height="6.4" rx="2.3"/><rect x="${cx+0.6}" y="16.4" width="7.3" height="6.4" rx="2.3"/>
+          <path d="M${cx-0.6},18.4 Q${cx},17.8 ${cx+0.6},18.4 M${cx-7.9},17.6 L${cx-9.9},18.4 M${cx+7.9},17.6 L${cx+9.9},18.4" fill="none"/></g>`}
     <path d="M${cx-5.6},16.6 Q${cx-3.7},15.6 ${cx-1.9},16.4 M${cx+1.9},16.4 Q${cx+3.7},15.6 ${cx+5.6},16.6" stroke="${ink}" stroke-width="${f?0.95:1.1}" fill="none" stroke-linecap="round"/>
     <circle cx="${cx-6}" cy="23.4" r="1.6" fill="#e86a5a" opacity=".22"/><circle cx="${cx+6}" cy="23.4" r="1.6" fill="#e86a5a" opacity=".22"/>
     <path data-part="mouth" d="${mouth(0)}" fill="#7a2f2a"/>`;
