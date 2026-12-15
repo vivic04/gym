@@ -629,9 +629,16 @@ function renderVacSettings(){const el=$("#vac-body"); if(!el||!me) return; const
    ${v&&on?`<p class="mute small" style="margin:8px 0 0">${inVac(t)?"On vacation now":"Scheduled"}: ${v.from} to ${v.to}</p>`:""}`}
 let shownSession=null, pendingRender=false;
 // typing in a set box: hold redraws until the box is left, so the page doesn't jump or switch under your fingers
-const typing=()=>{const a=document.activeElement; return !!(a&&a.tagName==="INPUT"&&a.closest&&a.closest("#session"))};
+const typing=()=>{const a=document.activeElement; return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")&&a.closest&&a.closest("#v-today"))};
+// Safari has no scroll anchoring: when Today is redrawn, keep the set row you were looking at in the same place on screen
+function scrollAnchor(){const vh=innerHeight; let best=null,bd=1e9;
+  for(const el of document.querySelectorAll("#session input[data-f]")){const r=el.getBoundingClientRect(); if(!r.height||r.bottom<0||r.top>vh) continue; const d=Math.abs(r.top-vh*0.35); if(d<bd){bd=d; best=el}}
+  if(!best) return null; const k=`#session input[data-id="${best.dataset.id}"][data-i="${best.dataset.i}"][data-f="${best.dataset.f}"]`;
+  return {k,top:best.getBoundingClientRect().top}}
+function keepAnchor(a){if(!a) return; const el=document.querySelector(a.k); if(!el) return; const d=el.getBoundingClientRect().top-a.top; if(Math.abs(d)>1) window.scrollBy(0,d)}
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender&&!typing()){pendingRender=false; renderToday()}},150));
-function renderToday(animate){if(typing()){pendingRender=true; return}
+function renderToday(animate){if(typing()){pendingRender=true; return} const anc=$("#v-today").classList.contains("on")?scrollAnchor():null; try{renderTodayIn(animate)}finally{keepAnchor(anc)}}
+function renderTodayIn(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
@@ -994,8 +1001,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     if(D.sets[id]&&D.sets[id].length>n&&!D.sets[id].slice(n).some(x=>x&&x.done)) D.sets[id].length=n; touch(AD()); persist(); renderToday(); return}
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
-    const fl=isFail(id); if(!r&&!fl){toast("Enter your reps first");return} if(!(+w>0)&&fl){toast("Enter the weight first");return}
-    setVal(id,i,"w",w); if(shownSession&&!inVac()) day().session=shownSession; const S=day().sets[id][i]; if(r) S.r=Number(r); else delete S.r; if(fl) S.fail=1; else delete S.fail; S.done=!S.done; touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
+    const fl=isFail(id), was=!!((day().sets[id]||[])[i]||{}).done; if(!was&&!r&&!fl){toast("Enter your reps first");return} if(!was&&!(+w>0)&&fl){toast("Enter the weight first");return}
+    setVal(id,i,"w",w); if(shownSession&&!inVac()) day().session=shownSession; const S=day().sets[id][i]; if(r) S.r=Number(r); else delete S.r; if(fl) S.fail=1; else delete S.fail; S.done=!was; S.t=Date.now(); touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(AD()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.dataset.how){const el=document.querySelector(`.howto[data-howto="${CSS.escape(b.dataset.how)}"]`); if(el){el.hidden=!el.hidden; b.classList.toggle("on",!el.hidden)} return}
   if(b.id==="rt-skip"){stopRest(); return}
@@ -1058,11 +1065,14 @@ function renderHealthGuide(){const el=$("#health-guide"); if(!el||!me) return;
 function saveTok(){cfg.token=$("#tok").value.trim(); cfg.repo=$("#repo").value.trim()||"vivic04/gym-data"; LS.set("gym.cfg",cfg)}
 
 /* ---------- GitHub sync ---------- */
-// one day from two devices: the newer copy wins for everything else, but logged sets are combined per exercise
-// (the copy with more ticked sets wins), so a phone that only touched the day can't wipe a workout logged on the other
+// one day from two devices: the newer copy wins for everything else, but logged sets are combined set by set:
+// each tick/untick stamps the set (t), so the later tap wins either way (an untick sticks); unstamped sets keep the ticked one,
+// so a phone that only touched the day can't wipe a workout logged on the other
+function mergeSets(a,b){if(!Array.isArray(b)) return a; if(!Array.isArray(a)) return b; let n=a.length; for(let j=a.length;j<b.length;j++) if(b[j]&&b[j].done) n=j+1;
+  const out=[]; for(let i=0;i<n;i++){const x=a[i],y=b[i]; const tx=(x&&x.t)||0, ty=(y&&y.t)||0; out[i]=!y?x:!x?y:tx!==ty?(tx>ty?x:y):(y.done&&!x.done&&!tx?y:x)} return out}
 function mergeDay(x,y){if(!x) return y; if(!y) return x; const nw=(y.t||0)>(x.t||0), N=nw?y:x, O=nw?x:y;
   const cnt=a=>(a||[]).filter(s=>s&&s.done).length, sets={...(O.sets||{})};
-  for(const [id,arr] of Object.entries(N.sets||{})) if(!sets[id]||cnt(arr)>=cnt(sets[id])) sets[id]=arr;
+  for(const [id,arr] of Object.entries(N.sets||{})) sets[id]=mergeSets(arr,sets[id]);
   const out={...O,...N,sets}; if(O.done&&!N.done&&Object.values(O.sets||{}).some(a=>cnt(a))) {out.done=O.done; if(O.session) out.session=O.session}
   return out}
 function merge(a,b){if(!b) return a; const out={...a,wraps:{...((b&&b.wraps)||{}),...(a.wraps||{})},varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
@@ -1146,7 +1156,7 @@ async function pushArchives(){ const cut=liveFrom(), byYear={};
     if(!p.ok) throw new Error(`Archive save failed (${p.status})`); LS.set(key,sig(merged)===sg?sg:sig(days)) } }
 async function sync(loud){if(!me) return; if(!cfg.token){setPill("","Add a token to back up your log and share it with Claude."); return} if(syncing) return; syncing=true;
   try{const {sha,data}=await getFile(me.id); const before=JSON.stringify(db.days[AD()]||null);
-    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); const fromOther=JSON.stringify(db.days[AD()]||null)!==before;  // only what the merge itself changed await pullArchives(); LS.set("gym.v2."+me.id,db);
+    db=merge(merge(blank(me.id),data||{}),db); db=merge(db,data); migrate(db); const fromOther=JSON.stringify(db.days[AD()]||null)!==before; await pullArchives(); LS.set("gym.v2."+me.id,db); // fromOther: only what the merge itself changed
     await pushArchives(); // old years are safely saved before the live file drops them
     const cut=liveFrom(), live={}; for(const [d,v] of Object.entries(db.days)) if(d>=cut) live[d]=v;
     const body=JSON.stringify({...db,days:live,units:{bodyweight:"kg",lifts:"lb"},archive:"older years in logs/"+me.id+"-YYYY.json",updated:new Date().toISOString()},null,1);
