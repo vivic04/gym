@@ -60,7 +60,7 @@ function build(o){
     <g data-part="eyes"><ellipse cx="${cx-3.7}" cy="20" rx="1.25" ry="1.5" fill="${ink}"/><ellipse cx="${cx+3.7}" cy="20" rx="1.25" ry="1.5" fill="${ink}"/>
       <circle cx="${cx-3.3}" cy="19.5" r=".4" fill="#fff"/><circle cx="${cx+4.1}" cy="19.5" r=".4" fill="#fff"/></g>
     ${f?`<path d="M${cx-5.3},18.2 l-.9,-.7 M${cx+5.3},18.2 l.9,-.7" stroke="${ink}" stroke-width=".7" stroke-linecap="round"/>`
-       :`<g data-part="glasses" fill="#ffffff" fill-opacity=".1" stroke="#ece7df" stroke-opacity=".95" stroke-width=".6">
+       :`<g data-part="glasses" fill="#9cc4e4" fill-opacity=".22" stroke="#7fa9d6" stroke-opacity=".95" stroke-width=".65">
           <rect x="${cx-7.4}" y="16.9" width="6.8" height="5.4" rx="1.3"/><rect x="${cx+0.6}" y="16.9" width="6.8" height="5.4" rx="1.3"/>
           <path d="M${cx-0.6},18.4 Q${cx},17.8 ${cx+0.6},18.4 M${cx-7.4},18 L${cx-9.8},18.8 M${cx+7.4},18 L${cx+9.8},18.8" fill="none"/></g>`}
     <path d="M${cx-5.6},16.6 Q${cx-3.7},15.6 ${cx-1.9},16.4 M${cx+1.9},16.4 Q${cx+3.7},15.6 ${cx+5.6},16.6" stroke="${ink}" stroke-width="${f?0.95:1.1}" fill="none" stroke-linecap="round"/>
