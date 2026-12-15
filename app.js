@@ -1113,7 +1113,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
   const st=RP()[runStep()]; const runMin=runMinutes(st);
   const extra={}; for(const i of [0,1,2]){const ds=daysAgo(i),xs=(db.days[ds]&&db.days[ds].extra)||[]; if(xs.length) extra[ds]={kcal:xs.reduce((a,x)=>a+x.kcal,0),label:xs.map(x=>`${x.label||x.type} ${x.min} min`).join(" + ")}}
   return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,sched,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
-    readiness:R0?{v:R0.v,label:R0.label}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
+    readiness:R0?{v:R0.v,label:R0.label,f:Object.fromEntries(R0.F.filter(x=>x.w>0).map(x=>[x.k,x.v]))}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
   if(LS.get(key,"")===body) return; const path=`signals/${me.id}.json`;
