@@ -27,8 +27,8 @@ function build(o){
   const {p,sex,id}=o; const f=sex==="f"; const d=dims(p,f); const {q,sw,delt,chest,rib,waist,hips,arm,fore,thigh,calf,neck,hx}=d;
   const cx=55, G="c"+id;
   const skin=f?"#bd8461":"#c48d69", skinS=f?"#a26c4d":"#a97552";
-  const top=f?"#7b5cc4":"#e0442b", topS=f?"#6548ad":"#c3361f";
-  const bot=f?"#2b2d33":"#2d5d7b", botS=f?"#1e2024":"#244c66", hair="#1d1816", ink="#241d1a";
+  const top=f?"#b87786":"#3a3e45", topS=f?"#9f6170":"#2b2e34";
+  const bot=f?"#a46676":"#1f2125", botS=f?"#8a5262":"#151618", hair="#1d1816", ink="#241d1a";
   // cel shading: flat base with a soft-edged shade on the right
   const cel=(id2,a,b)=>`<linearGradient id="${G}${id2}" x1="0" x2="1"><stop offset=".5" stop-color="${a}"/><stop offset=".78" stop-color="${b}"/></linearGradient>`;
   const defs=`<defs>${cel("s",skin,skinS)}${cel("t",top,topS)}${cel("b",bot,botS)}
@@ -46,7 +46,7 @@ function build(o){
       <path d="M${F(cx-sw*0.6)},37 Q${F(cx-sw*0.96)},46 ${F(cx-chest*0.84)},55 M${F(cx+sw*0.6)},37 Q${F(cx+sw*0.96)},46 ${F(cx+chest*0.84)},55" stroke="${skin}" stroke-width="${F(1.2+q*0.7)}" fill="none"/>
       ${q>0.3?`<path d="M${F(cx-chest*0.6)},${F(50+q*2)} Q${F(cx-chest*0.3)},${F(53+q*2.5)} ${cx},${F(51+q*1.2)} Q${F(cx+chest*0.3)},${F(53+q*2.5)} ${F(cx+chest*0.6)},${F(50+q*2)}" stroke="${topS}" stroke-opacity="${F((q-0.3)*1.1)}" stroke-width="1" fill="none" stroke-linecap="round"/>`:""}`;
   const shorts=`<g clip-path="url(#${G}c2)"><path d="${torso}" fill="url(#${G}b)"/><path d="${legs}" fill="url(#${G}b)"/></g>
-    ${f?"":`<path d="M${F(cx-hx-thigh*0.86)},84 L${F(cx-hx-thigh*0.95)},99.4 M${F(cx+hx+thigh*0.86)},84 L${F(cx+hx+thigh*0.95)},99.4" stroke="#fff" stroke-opacity=".75" stroke-width=".8"/>`}`;
+    ${f?"":`<path d="M${F(cx-hx-thigh*0.86)},84 L${F(cx-hx-thigh*0.95)},99.4 M${F(cx+hx+thigh*0.86)},84 L${F(cx+hx+thigh*0.95)},99.4" stroke="#5a5e66" stroke-opacity=".9" stroke-width=".6"/>`}${f?`<path d="M${F(cx-hx-thigh*0.8)},86 Q${F(cx-hx-thigh*0.55)},100 ${F(cx-hx-3.2)},112 M${F(cx+hx+thigh*0.8)},86 Q${F(cx+hx+thigh*0.55)},100 ${F(cx+hx+3.2)},112 M${cx-9},76 Q${cx},79.5 ${cx+9},76" stroke="${top}" stroke-opacity=".8" stroke-width=".6" fill="none"/>`:""}`;
   const head=`
     <path d="${tube([[cx,26,neck],[cx,35,neck]])}" fill="${skinS}"/>
     <circle cx="${cx-9.6}" cy="21" r="2.1" fill="${skin}"/><circle cx="${cx+9.6}" cy="21" r="2.1" fill="${skinS}"/>
