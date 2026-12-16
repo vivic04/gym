@@ -141,9 +141,18 @@ const P=()=>db.plan;
 let viewDay=null; const AD=()=>viewDay||today();
 function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
+// iOS 26 bug: after the keyboard closes Safari can leave fixed bars (tab bar, rest timer) at the old keyboard line. Pin them to what's on screen.
+(function vvPin(){const vv=window.visualViewport; if(!vv) return; const R=document.documentElement.style;
+  const edit=()=>{const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
+  const fix=()=>{let b=0,t=0; if(!edit()){b=Math.round(vv.offsetTop+vv.height-innerHeight); t=Math.round(vv.offsetTop); if(Math.abs(b)<2) b=0; if(Math.abs(t)<2) t=0} R.setProperty("--vvb",b+"px"); R.setProperty("--vvt",t+"px")};
+  let q=0; const soon=()=>{cancelAnimationFrame(q); q=requestAnimationFrame(fix)};
+  vv.addEventListener("resize",soon); vv.addEventListener("scroll",soon); addEventListener("scroll",soon,{passive:true});
+  document.addEventListener("focusin",soon); document.addEventListener("focusout",()=>{soon(); setTimeout(fix,350); setTimeout(fix,800)});
+  addEventListener("pageshow",soon); document.addEventListener("visibilitychange",soon)})();
 function watchNudge(){const D=day(); if(D.watchNudged||AD()!==today()) return; D.watchNudged=1; persist();
-  let n=$("#watch-nudge"); if(!n){n=document.createElement("div"); n.id="watch-nudge"; n.setAttribute("role","status"); document.body.appendChild(n); n.addEventListener("click",()=>n.classList.remove("on"))}
-  n.innerHTML=`<span>⌚ Start your Watch workout</span><button aria-label="Dismiss">Started</button>`; requestAnimationFrame(()=>n.classList.add("on")); clearTimeout(n._h); n._h=setTimeout(()=>n.classList.remove("on"),12000)}
+  setTimeout(()=>{const el=$("#resttimer"); if(!el) return; const tmp=el.hidden; if(tmp) el.hidden=false;
+    const done=()=>{el.classList.remove("watch"); el.removeEventListener("click",done,true); if(tmp) setTimeout(()=>{if(!el.classList.contains("watch")&&tmp&&!rtEnd) el.hidden=true},450)};
+    el.classList.add("watch"); el.addEventListener("click",done,true); clearTimeout(el._wh); el._wh=setTimeout(done,4200)},60)}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
 // Exercise variants: same movement on different equipment. Each variant logs under its own id, so weights and progress stay separate.
 const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]],pushdown:[["pushdown","Both hands"],["pushdown_cuff","Single-arm cuff",40]],
