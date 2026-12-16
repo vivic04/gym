@@ -144,7 +144,7 @@ function touch(d){day(d).t=Date.now()}
 // iOS 26 bug: after the keyboard closes Safari can leave fixed bars (tab bar, rest timer) at the old keyboard line. Pin them to what's on screen.
 (function vvPin(){const vv=window.visualViewport; if(!vv) return; const R=document.documentElement.style;
   const edit=()=>{const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
-  const fix=()=>{let b=0,t=0; if(!edit()){b=Math.round(vv.offsetTop+vv.height-innerHeight); t=Math.round(vv.offsetTop); if(Math.abs(b)<2) b=0; if(Math.abs(t)<2) t=0} R.setProperty("--vvb",b+"px"); R.setProperty("--vvt",t+"px")};
+  const fix=()=>{let b=0,t=0; document.documentElement.classList.toggle("kb",edit()); if(!edit()){b=Math.round(vv.offsetTop+vv.height-innerHeight); t=Math.round(vv.offsetTop); if(Math.abs(b)<2) b=0; if(Math.abs(t)<2) t=0} R.setProperty("--vvb",b+"px"); R.setProperty("--vvt",t+"px")};
   let q=0; const soon=()=>{cancelAnimationFrame(q); q=requestAnimationFrame(fix)};
   vv.addEventListener("resize",soon); vv.addEventListener("scroll",soon); addEventListener("scroll",soon,{passive:true});
   document.addEventListener("focusin",soon); document.addEventListener("focusout",()=>{soon(); setTimeout(fix,350); setTimeout(fix,800)});
