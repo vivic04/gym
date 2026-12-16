@@ -141,6 +141,9 @@ const P=()=>db.plan;
 let viewDay=null; const AD=()=>viewDay||today();
 function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
+function watchNudge(){const D=day(); if(D.watchNudged||AD()!==today()) return; D.watchNudged=1; persist();
+  let n=$("#watch-nudge"); if(!n){n=document.createElement("div"); n.id="watch-nudge"; n.setAttribute("role","status"); document.body.appendChild(n); n.addEventListener("click",()=>n.classList.remove("on"))}
+  n.innerHTML=`<span>⌚ Start your Watch workout</span><button aria-label="Dismiss">Started</button>`; requestAnimationFrame(()=>n.classList.add("on")); clearTimeout(n._h); n._h=setTimeout(()=>n.classList.remove("on"),12000)}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
 // Exercise variants: same movement on different equipment. Each variant logs under its own id, so weights and progress stay separate.
 const VARIANTS={conc_curl:[["conc_curl","Dumbbell"],["conc_curl_m","Machine",55]],pushdown:[["pushdown","Both hands"],["pushdown_cuff","Single-arm cuff",40]],
@@ -317,7 +320,7 @@ function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSessi
   if(RVOICE()==="beep") return;
   try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" · ")[0].replace("km/h","kilometres an hour").replace("mph","miles an hour")}`:"")))}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
-function rnGo(){const box=$("#run-body")||document; const st=RP()[runStep(AD())], segs=runSegs(st);
+function rnGo(){watchNudge(); const box=$("#run-body")||document; const st=RP()[runStep(AD())], segs=runSegs(st);
   if(rnI>=0){rnStopTimer(); renderToday(); return}
   rnI=0; rnStart=Date.now(); rnEnd=Date.now()+segs[0][1]*1000; rnCue("Walk",segs[0][1],segs[0][3]);
   try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){}
@@ -1004,7 +1007,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
   if(b.classList.contains("tick")&&b.closest("#session")){const id=b.dataset.id,i=+b.dataset.i,sets=b.parentElement;
     const q=f=>sets.querySelector(`input[data-id="${CSS.escape(id)}"][data-i="${i}"][data-f="${f}"]`); const w=q("w").value,r=q("r").value;
     const fl=isFail(id), was=!!((day().sets[id]||[])[i]||{}).done; if(!was&&!r&&!fl){toast("Enter your reps first");return} if(!was&&!(+w>0)&&fl){toast("Enter the weight first");return}
-    setVal(id,i,"w",w); if(shownSession&&!inVac()) day().session=shownSession; const S=day().sets[id][i]; if(r) S.r=Number(r); else delete S.r; if(fl) S.fail=1; else delete S.fail; S.done=!was; S.t=Date.now(); touch(AD()); persist(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
+    setVal(id,i,"w",w); if(shownSession&&!inVac()) day().session=shownSession; const S=day().sets[id][i]; if(r) S.r=Number(r); else delete S.r; if(fl) S.fail=1; else delete S.fail; S.done=!was; S.t=Date.now(); touch(AD()); persist(); if(S.done) watchNudge(); b.classList.toggle("on",S.done); if(S.done&&!viewDay){ if(allSetsDone()){stopRest(); toast("Last set done. Tap Finish workout")} else startRest(id) } else if(!S.done) stopRest(); return}
   if(b.dataset.h){const D=day(); D[b.dataset.h]=!D[b.dataset.h]; touch(AD()); persist(); b.classList.toggle("on",D[b.dataset.h]); renderHero(); renderCoach(); return}
   if(b.dataset.how){const el=document.querySelector(`.howto[data-howto="${CSS.escape(b.dataset.how)}"]`); if(el){el.hidden=!el.hidden; b.classList.toggle("on",!el.hidden)} return}
   if(b.id==="rt-skip"){stopRest(); return}
