@@ -375,7 +375,7 @@ function rnTick(){const st=RP()[runStep(AD())], segs=runSegs(st); if(rnI<0) retu
 document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
   const jr=e.target.closest("[data-rn]"); if(jr&&!(day().done&&day().run)){const segs=runSegs(RP()[runStep(AD())]), i=+jr.dataset.rn;
     if(rnI<0){rnStart=Date.now(); rnT=setInterval(rnTick,500); try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(x){}}
-    rnI=i; rnEnd=Date.now()+segs[i][1]*1000; rnCue(segs[i][0],segs[i][1],segs[i][3]); renderToday(); rnTick()}
+    rnI=i; rnEnd=Date.now()+segs[i][1]*1000; rnCue(segs[i][0],segs[i][1],segs[i][3]); pushArm(segs.slice(i),Date.now()); renderToday(); rnTick()} // jumping to an interval re-times the pop-ups from here
   if(e.target.closest("[data-rvoice],[data-spu]")) rnOpen=true;
   const rv=e.target.closest("[data-rvoice]"); if(rv){try{localStorage.setItem("gym.rvoice",rv.dataset.rvoice)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   const su=e.target.closest("[data-spu]"); if(su){try{localStorage.setItem("gym.spu",su.dataset.spu)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
