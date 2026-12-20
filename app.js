@@ -310,7 +310,7 @@ function finishRun(){stopRest(); rnStopTimer(); setTimeout(()=>confetti(1),50); 
 // Treadmill speed and incline: beginner start (easy = you can still talk), progressed by how past runs felt
 function runSpeeds(){const f=me&&me.avatar==="f"; let E=0,H=0,N=0;
   for(const d of sortedDays()){const r=db.days[d].run; if(r&&db.days[d].done){N++; if(r.feel==="easy") E++; if(r.feel==="hard") H++}}
-  // "Easy" alternates: odd ones add speed, even ones add run incline. "Hard" takes a step off both. Walk incline climbs 1% every 2 runs. Gentle caps: run 3%, walk 4%.
+  // "Easy" alternates: odd ones add speed, even ones add incline. "Hard" takes a step off both. Incline caps at 3% and stays the same all workout.
   const r1=x=>Math.round(x*10)/10, sp=Math.max(-1.5,Math.min(2.5,.3*Math.ceil(E/2)-.3*H));
   const g=P()&&P().runBridge; return {run:r1((g?7:f?7.5:8.5)+sp),walk:r1((g?5:f?5.3:5.8)+sp/3),warm:f?5:5.5,cool:f?4.5:5,
     runInc:Math.max(1,Math.min(3,1+.5*Math.floor(E/2)-.5*H)),walkInc:Math.max(1,Math.min(4,2+Math.floor(N/2)-H))}}
@@ -318,9 +318,10 @@ const mph=k=>(k/1.609).toFixed(1);
 const RVOICE=()=>{try{return localStorage.getItem("gym.rvoice")||"voice"}catch(e){return "voice"}};
 const SPU=()=>{try{return localStorage.getItem("gym.spu")||"kmh"}catch(e){return "kmh"}};
 const spd=(k,inc)=>`${SPU()==="mph"?mph(k)+" mph":k+" km/h"} · ${inc}% incline`;
-function runSegs(st){const S=runSpeeds(), out=[["Walk",300,"Warm-up: brisk walk",spd(S.warm,1)]];
-  if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,S.walkInc)]:["Run",m*60,"Run",spd(S.run,S.runInc)]));
-  else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,S.runInc)]);
+// One incline for the whole workout (set it once in the warm-up); only the speed changes between run and walk
+function runSegs(st){const S=runSpeeds(), inc=S.runInc, out=[["Walk",300,"Warm-up: brisk walk",spd(S.warm,inc)]];
+  if(st.iv) st.iv.forEach((m,i)=>out.push(i%2?["Walk",m*60,"Walk",spd(S.walk,inc)]:["Run",m*60,"Run",spd(S.run,inc)]));
+  else out.push(["Run",0,`Run ${st.km?st.km+" km":""} at an easy pace`,spd(S.run,inc)]);
   out.push(["Walk",300,"Cool-down: walk",spd(S.cool,0)]); return out}
 let rnOpen=false, rnT=null, rnI=-1, rnEnd=0, rnStart=0, rnLock=null, rnAC=null;
 function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSession.type="ambient"}catch(e){}  // mix with Netflix etc. instead of pausing it
