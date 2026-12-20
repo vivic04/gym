@@ -330,17 +330,38 @@ function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSessi
   if(RVOICE()==="beep") return;
   try{const m=Math.round(secs/60*2)/2; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance((secs?`${kind} for ${m===1?"1 minute":String(m).replace(".5"," and a half")+" minutes"}`:`${kind}`)+(sp?`. Speed ${sp.split(" · ")[0].replace("km/h","kilometres an hour").replace("mph","miles an hour")}`:"")))}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(kind==="Run"?[150,80,150]:200)}catch(e){}}
+/* Run pop-ups: on Start the switch times go to push/<id>.json; a GitHub job sends each one as a notification,
+   so the cues show over Netflix etc. even with the app closed. Needs the app on the home screen and notifications allowed. */
+const PUSH_KEY="BAVigSfO2Ji1rsaF01n7UvcHkPsW2MIGQjXOyO4sISKMLPoulXIT8Eh2bExf9pPlixZmSFjO0VhhLCLhbWK0ZmU";
+const u8=b=>{const s=atob((b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(s,c=>c.charCodeAt(0))};
+async function pushWrite(fn){if(!cfg||!cfg.token) return; const path=`push/${me.id}.json`;
+  for(let k=0;k<3;k++){let sha=null,cur={subs:[]}; try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(r.ok){const j=await r.json(); sha=j.sha; cur=JSON.parse(b64d(j.content))}}catch(e){}
+    const next=fn(cur); const p=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.id}: run pop-ups`,content:b64e(JSON.stringify({...next,t:Date.now()},null,1)),...(sha?{sha}:{})})});
+    if(p.ok) return true; if(p.status!==409&&p.status!==422) return false}}
+function pushArm(segs,t0){
+  if(!("Notification" in window)||!("serviceWorker" in navigator)||!window.PushManager){toast("Pop-ups need the app added to your home screen"); return}
+  const ask=Notification.permission==="default"?Notification.requestPermission():Promise.resolve(Notification.permission); // asked inside the Start tap
+  ask.then(async perm=>{if(perm!=="granted") return;
+    const reg=await navigator.serviceWorker.ready; let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(PUSH_KEY)});
+    const out=[]; let at=t0;
+    for(let i=0;i<segs.length;i++){const g=segs[i]; if(!g[1]) break; /* open-ended run: no more timed switches */ at+=g[1]*1000;
+      const n=segs[i+1]; out.push(n?{at,title:`${n[2]}${n[1]?" · "+(n[1]>=60?Math.round(n[1]/30)/2+" min":n[1]+" s"):""}`,body:n[3]}:{at,title:"Done. Great run 🎉",body:"Log the distance and how it felt"})}
+    const sj=sub.toJSON(); await pushWrite(cur=>({subs:[sj,...(cur.subs||[]).filter(x=>x.endpoint!==sj.endpoint)].slice(0,4),run:{id:t0,segs:out}}))
+  }).catch(()=>{})}
+const pushStop=()=>{pushWrite(cur=>({...cur,run:null})).catch(()=>{})};
 function rnGo(){watchNudge(); const box=$("#run-body")||document; const st=RP()[runStep(AD())], segs=runSegs(st);
-  if(rnI>=0){rnStopTimer(); renderToday(); return}
-  rnI=0; rnStart=Date.now(); rnEnd=Date.now()+segs[0][1]*1000; rnCue("Walk",segs[0][1],segs[0][3]);
+  if(rnI>=0){rnStopTimer(); pushStop(); renderToday(); return}
+  rnI=0; rnStart=Date.now(); rnEnd=Date.now()+segs[0][1]*1000; rnCue("Walk",segs[0][1],segs[0][3]); pushArm(segs,rnStart);
   try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){}
   rnT=setInterval(rnTick,500); renderToday(); rnTick()}
 function rnStopTimer(){clearInterval(rnT); rnT=null; rnI=-1; try{rnLock&&rnLock.release()}catch(e){} rnLock=null}
 function rnTick(){const st=RP()[runStep(AD())], segs=runSegs(st); if(rnI<0) return; let left=Math.round((rnEnd-Date.now())/1000);
   const g=segs[rnI];
-  if(g[1]&&left<=0){rnI++; if(rnI>=segs.length){const mins=Math.round((Date.now()-rnStart)/30000)/2; rnStopTimer(); if(RVOICE()!=="beep") try{speechSynthesis.speak(new SpeechSynthesisUtterance("Done. Great run."))}catch(x){} else rnCue("Walk",0,"");
+  while(segs[rnI][1]&&left<=0&&rnI+1<segs.length&&segs[rnI+1][1]&&rnEnd+segs[rnI+1][1]*1000<=Date.now()){rnEnd+=segs[rnI+1][1]*1000; rnI++; left=Math.round((rnEnd-Date.now())/1000)} // skip what passed while the app was in the background
+  if(segs[rnI][1]&&left<=0){rnI++; if(rnI>=segs.length){const mins=Math.round((Date.now()-rnStart)/30000)/2; rnStopTimer(); if(RVOICE()!=="beep") try{speechSynthesis.speak(new SpeechSynthesisUtterance("Done. Great run."))}catch(x){} else rnCue("Walk",0,"");
       renderToday(); const m=$("#run-min"); if(m&&!m.value) m.value=mins; toast("Run done. Add the distance and how it felt"); return}
-    const n=segs[rnI]; rnEnd=Date.now()+n[1]*1000; left=n[1]; rnCue(n[0],n[1],n[3])}
+    const n=segs[rnI]; rnEnd+=n[1]*1000; left=Math.round((rnEnd-Date.now())/1000); if(!document.hidden) rnCue(n[0],n[1],n[3])}
   const el=$("#rn-now"); if(!el) return; const cur=segs[rnI], el2=$$("[data-rn]");
   el.style.display="block"; el.innerHTML=`<div class="small">${rnI+1} of ${segs.length}</div><div style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums">${esc(cur[2])} · ${cur[1]?mmss(Math.max(0,left)):"until done"}</div><div class="small">${cur[3]}</div>${cur[1]?"":`<button class="ghost" data-rnnext style="margin-top:6px;min-height:32px">Finished running → cool-down</button>`}`;
   el2.forEach(r=>{const i=+r.dataset.rn; r.classList.toggle("on",i===rnI); r.classList.toggle("past",i<rnI)})}
@@ -351,7 +372,7 @@ document.addEventListener("click",e=>{if(e.target.closest("#rn-go")) rnGo();
   if(e.target.closest("[data-rvoice],[data-spu]")) rnOpen=true;
   const rv=e.target.closest("[data-rvoice]"); if(rv){try{localStorage.setItem("gym.rvoice",rv.dataset.rvoice)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
   const su=e.target.closest("[data-spu]"); if(su){try{localStorage.setItem("gym.spu",su.dataset.spu)}catch(x){} renderToday(); if(rnI>=0) rnTick()}
-  if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RP()[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); rnTick()}});
+  if(e.target.closest("[data-rnnext]")){rnI++; const n=runSegs(RP()[runStep(AD())])[rnI]; rnEnd=Date.now()+n[1]*1000; rnCue(n[0],n[1],n[3]); if(window.Notification&&Notification.permission==="granted") pushArm(runSegs(RP()[runStep(AD())]).slice(rnI),Date.now()); rnTick()}});
 document.addEventListener("visibilitychange",()=>{if(rnI>=0&&document.visibilityState==="visible"){try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>rnLock=l).catch(()=>{})}catch(e){} rnTick()}});
 
 /* ---------- rest-day stretching ---------- */
