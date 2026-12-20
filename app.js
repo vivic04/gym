@@ -334,22 +334,29 @@ function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSessi
    so the cues show over Netflix etc. even with the app closed. Needs the app on the home screen and notifications allowed. */
 const PUSH_KEY="BAVigSfO2Ji1rsaF01n7UvcHkPsW2MIGQjXOyO4sISKMLPoulXIT8Eh2bExf9pPlixZmSFjO0VhhLCLhbWK0ZmU";
 const u8=b=>{const s=atob((b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(s,c=>c.charCodeAt(0))};
-async function pushWrite(fn){if(!cfg||!cfg.token) return; const path=`push/${me.id}.json`;
+async function pushWrite(fn,file){if(!cfg||!cfg.token) return; const path=`push/${file||me.id}.json`;
   for(let k=0;k<3;k++){let sha=null,cur={subs:[]}; try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(r.ok){const j=await r.json(); sha=j.sha; cur=JSON.parse(b64d(j.content))}}catch(e){}
     const next=fn(cur); const p=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.id}: run pop-ups`,content:b64e(JSON.stringify({...next,t:Date.now()},null,1)),...(sha?{sha}:{})})});
     if(p.ok) return true; if(p.status!==409&&p.status!==422) return false}}
+// Standby: opening a run day starts the GitHub job early (it takes a minute or two to spin up), so it's already
+// waiting when you tap Start. Start only writes push/<id>-run.json, which the waiting job checks every few seconds.
+const SBY=()=>{try{return +localStorage.getItem("gym.sby."+me.id)||0}catch(e){return 0}};
+async function pushStandby(sj){if(!sj&&Date.now()-SBY()<45*60e3) return; try{localStorage.setItem("gym.sby."+me.id,Date.now())}catch(e){}
+  await pushWrite(cur=>({subs:sj?[sj,...(cur.subs||[]).filter(x=>x.endpoint!==sj.endpoint)].slice(0,4):(cur.subs||[]),standby:Date.now()}))}
+function pushReady(){try{if(rnI<0&&window.Notification&&Notification.permission==="granted"&&window.PushManager) pushStandby().catch(()=>{})}catch(e){}}
 function pushArm(segs,t0){
   if(!("Notification" in window)||!("serviceWorker" in navigator)||!window.PushManager){toast("Pop-ups need the app added to your home screen"); return}
   const ask=Notification.permission==="default"?Notification.requestPermission():Promise.resolve(Notification.permission); // asked inside the Start tap
   ask.then(async perm=>{if(perm!=="granted") return;
-    const reg=await navigator.serviceWorker.ready; let sub=await reg.pushManager.getSubscription();
-    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(PUSH_KEY)});
+    const reg=await navigator.serviceWorker.ready; let sub=await reg.pushManager.getSubscription(), fresh=false;
+    if(!sub){sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(PUSH_KEY)}); fresh=true}
     const out=[]; let at=t0;
     for(let i=0;i<segs.length;i++){const g=segs[i]; if(!g[1]) break; /* open-ended run: no more timed switches */ at+=g[1]*1000;
       const n=segs[i+1]; out.push(n?{at,title:`${n[2]}${n[1]?" · "+(n[1]>=60?Math.round(n[1]/30)/2+" min":n[1]+" s"):""}`,body:n[3]}:{at,title:"Done. Great run 🎉",body:"Log the distance and how it felt"})}
-    const sj=sub.toJSON(); await pushWrite(cur=>({subs:[sj,...(cur.subs||[]).filter(x=>x.endpoint!==sj.endpoint)].slice(0,4),run:{id:t0,segs:out}}))
+    await pushWrite(()=>({run:{id:t0,segs:out}}),me.id+"-run");
+    if(fresh||Date.now()-SBY()>45*60e3) await pushStandby(sub.toJSON()) // no job waiting yet: start one now (slower the first time)
   }).catch(()=>{})}
-const pushStop=()=>{pushWrite(cur=>({...cur,run:null})).catch(()=>{})};
+const pushStop=()=>{pushWrite(()=>({run:null}),me.id+"-run").catch(()=>{})};
 function rnGo(){watchNudge(); const box=$("#run-body")||document; const st=RP()[runStep(AD())], segs=runSegs(st);
   if(rnI>=0){rnStopTimer(); pushStop(); renderToday(); return}
   rnI=0; rnStart=Date.now(); rnEnd=Date.now()+segs[0][1]*1000; rnCue("Walk",segs[0][1],segs[0][3]); pushArm(segs,rnStart);
@@ -690,7 +697,7 @@ function renderTodayIn(animate){
   if(!cur&&inVac()){renderVacation(box,D);return}
   if(!cur){renderStretch(box,D);return}
   const S=P().sessions[cur]; shownSession=cur;
-  if(S.kind==="run"){renderRun(box,D); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
+  if(S.kind==="run"){renderRun(box,D); if(!D.done) pushReady(); if(cycMode()) box.insertAdjacentHTML("afterbegin",`<div class="card" style="margin:0 0 10px;padding:12px 14px"><b>🌙 ${cycInfo().phase==="period"?"Period day":"Period due soon"}: run it easy.</b> Walk breaks are fine, and it's OK to stop at the shorter end. It still counts.</div>`); return}
   box.innerHTML=`<div class="row" style="justify-content:flex-end;gap:6px;margin:0 0 8px"><span class="mute small">Weights in</span>${["lb","kg"].map(u=>`<button class="chip${WU()===u?" on":""}" data-wu="${u}" style="min-height:30px;padding:0 14px">${u}</button>`).join("")}</div>`+cycBanner()+(inRamp()?`<p class="mute small" style="margin:0 0 8px">On-ramp weeks: one less set on the big lifts until ${new Date(rampEnd()+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Stop 1–2 reps short of failure; take only the last set of machine and isolation work to failure.</p>`:"")+(inVac(AD())?`<p class="tip new" style="margin:0 0 10px">Vacation workout. Tap ✎ to rename an exercise to the machine you're on. These weights stay out of your home progress.</p>`:"")+sessEx(S,D).map(ex0=>{const ex=exFor(ex0), base=ex0[0], bk=bkPick(ex0), bkOpt=bk||inVac(AD())||VARIANTS[base]?[]:bkOptions(ex0,S); let [id,name,,nsets,lo,hi]=ex; nsets=setsToday(ex,D); const vacDay=inVac(AD()); const sg=vacDay?{w:null,kind:"vac"}:suggestion(ex,AD()); name=rnOf(id,D)||name; const logged=D.sets[id]||[];
     let tip=""; if(sg.kind==="up") tip=`<span class="tip up">Earned it: last set hit ${sg.need}. Try ${wTxt(sg.w)} today (up from ${wTxt(sg.from)})</span>`;
     else if(sg.kind==="stall") tip=`<span class="tip new">No progress in ${stallN()} session${stallN()>1?"s":""}. Drop to ${wTxt(sg.w)} and build back up</span>`;
