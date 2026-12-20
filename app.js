@@ -586,7 +586,7 @@ function schedFor(d){fixRot(); const pl=P(), wk=pl.week||[]; if(!pl.rot||d<pl.ro
   const next=()=>{pos++; for(let g=0;g<n&&wk[pos%n]&&ahead.includes(wk[pos%n]);g++){ahead.splice(ahead.indexOf(wk[pos%n]),1); pos++}};
   for(let k=pl.rot;k<d;k=addD(k,1)){if(inVac(k)) continue; const cur=wk[pos%n], D=db.days[k];
     if(k>=td){next(); continue}
-    if(!trained(D)){if(!cur) next(); continue}
+    if(!trained(D)){if(!cur||(pl.sessions[cur]||{}).opt) next(); continue} // an optional day passes like a rest day when skipped
     const did=D.session&&D.session!=="REST"&&wk.includes(D.session)?D.session:cur;
     if(!cur){if(did&&wk.indexOf(did)>pos%n&&!ahead.includes(did)) ahead.push(did); next()} // trained on a rest day: counts toward what you did, rest passes
     else if(did===cur) next();
@@ -656,7 +656,7 @@ function renderTodayIn(animate){
   const D=day(); const {c:cur,sched,pre}=curSession();
   const ad=new Date(AD()+"T12:00"), back=Math.round((T(today())-T(AD()))/864e5);
   $("#today-date").innerHTML=`${esc(me.name)} · <button class="daynav" data-day="-1" aria-label="Previous day">‹</button> ${ad.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}${back?` <span class="pill" style="font-size:11px;padding:1px 8px">logging a past day</span>`:""} <button class="daynav" data-day="1" aria-label="Next day" ${back?"":"disabled"}>›</button>`;
-  $("#today-title").textContent=cur?P().sessions[cur].name:inVac()?"Vacation mode":pre&&!D.session&&!P().preDays?"Pick today's session":"Rest day";
+  $("#today-title").textContent=cur?P().sessions[cur].name+(P().sessions[cur].opt&&cur===sched&&!trained(D)?" (optional)":""):inVac()?"Vacation mode":pre&&!D.session&&!P().preDays?"Pick today's session":"Rest day";
   // every session you have: this plan's days in week order (Run included), then the old bro-split days
   const wk=(P().week||[]).filter(Boolean), order=k=>{const i=wk.indexOf(k); return i>=0?i:P().sessions[k].bro?100:50};
   $("#session-chips").innerHTML=Object.entries(P().sessions).filter(([k,s])=>s.kind==="run"||(s.ex&&s.ex.length)).sort((a,b)=>order(a[0])-order(b[0])).map(([k,s])=>`<button class="chip${k===cur?" on":""}" data-s="${esc(k)}">${esc(s.name)}${k===sched?" · today":""}</button>`).join("")+`<button class="chip${!cur?" on":""}" data-s="REST">${inVac()?"Vacation · quick workouts":"Rest + stretch"}${!sched&&!inVac()&&(!pre||P().preDays)?" · today":""}</button>`;
