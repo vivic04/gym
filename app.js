@@ -1106,7 +1106,41 @@ async function getFile(pid){const r=await fetch(api(`logs/${pid}.json`),{headers
   const j=await r.json(); return {sha:j.sha,data:JSON.parse(b64d(j.content))}}
 let HEALTH={}, MEALS=null;
 async function getJSON(path){try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return null}}
+/* ---------- Apple Watch: the Log Set shortcut reads watch/<id>/menu.json and saves each set as watch/<id>/<date>/<HHmmss>.json.
+   The app adds those sets to the day like any tapped set (stamped with the watch's time, so a re-sync never doubles them). ---------- */
+function watchMenu(){const td=today(), ex={}, used={}, taken={};
+  const add=(e,sn)=>{const id=e[0]; if(used[id]) return used[id];
+    let L=String(e[1]||nameOf(id)).replace(/\s*\(each (arm|leg)\)/i,"").replace(/\s*\([^)]*;[^)]*\)/,"").replace(/\./g,"").trim(); if(taken[L]) L+=` (${sn})`; taken[L]=1; used[id]=L;
+    let sg=null; try{sg=suggestion(e,td)}catch(_){}
+    const w=sg&&sg.w>0?sg.w:null, st=w?stepOf(id,w):5, ws=w?[w,w+st,w+2*st,w-st,w-2*st].filter(x=>x>0).map(x=>String(+x.toFixed(1))):[]; ws.push("Other");
+    const lo=Math.max(1,(+e[4]||8)-3), hi=(+e[5]||12)+3, rs=[]; for(let r=lo;r<=hi;r++) rs.push(String(r));
+    ex[L]={id,w:ws,r:rs}; return L};
+  const S=P().sessions, ok=c=>c&&c!=="REST"&&S[c]&&(S[c].ex||[]).length;
+  const order=[...new Set([...(P().week||[]),...Object.keys(S)])].filter(ok), per={};
+  for(const c of order) per[c]=S[c].ex.map(e0=>add(exFor(e0),S[c].name||c));
+  const any=[...new Set(order.flatMap(c=>per[c]))], days={};
+  for(let i=0;i<7;i++){const d=addD(td,i), D=db.days[d]; const c=i===0&&sessionKept(D)?D.session:schedFor(d);
+    days[d]=ok(c)?[...per[c],...any.filter(x=>!per[c].includes(x))]:any}
+  return {person:me.id,days,any,ex}}
+async function pushWatchMenu(){ if(!cfg.token||!me) return; try{const m=watchMenu(), key="gym.wmenu."+me.id, body=JSON.stringify(m);
+  if(LS.get(key,"")===body) return; const path=`watch/${me.id}/menu.json`;
+  const g=await fetch(api(path),{headers:HDR(),cache:"no-store"}); const sha=g.ok?(await g.json()).sha:undefined;
+  const r=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.name}: watch menu ${today()}`,content:b64e(JSON.stringify({...m,updated:new Date().toISOString()},null,1)),sha})});
+  if(r.ok) LS.set(key,body)}catch(e){}}
+async function pullWatch(pid){let changed=false;
+  for(const d of [daysAgo(1),today()]){let r; try{r=await fetch(api(`watch/${pid}/${d}`),{headers:HDR(),cache:"no-store"})}catch(e){continue} if(!r.ok) continue;
+    let files=[]; try{files=(await r.json()).filter(f=>/^\d{6}\.json$/.test(f.name)).sort((a,b)=>a.name<b.name?-1:1)}catch(e){continue}
+    for(const f of files){ if(!me||me.id!==pid) return false; const D0=db.days[d]; if(D0&&(D0.wIn||[]).includes(f.name)) continue;
+      const x=await getJSON(`watch/${pid}/${d}/${f.name}`); if(x===null) continue; if(!me||me.id!==pid) return false;
+      const id=String((x&&x.ex)||""), w=parseFloat(String((x&&x.w)??"").replace(/,/g,"")), rr=parseInt(String((x&&x.r)??""),10);
+      const D=day(d); (D.wIn=D.wIn||[]).push(f.name); D.t=Date.now(); changed=true;
+      if(!id||!(w>0)||!(rr>0)) continue;
+      const n=f.name, t=new Date(`${d}T${n.slice(0,2)}:${n.slice(2,4)}:${n.slice(4,6)}`).getTime();
+      D.sets=D.sets||{}; const arr=D.sets[id]=D.sets[id]||[];
+      if(!arr.some(s=>s&&s.t===t)){let i=arr.findIndex(s=>!s||!s.done); if(i<0) i=arr.length; arr[i]={w,r:rr,done:true,t,src:"watch"}} } }
+  if(changed){persist(); if($("#v-today").classList.contains("on")) renderToday()} return changed}
 async function pullExtras(){ if(!cfg.token||!me) return; const pid=me.id; const gone=()=>!me||me.id!==pid;
+  await pullWatch(pid); if(gone()) return; pushWatchMenu();
   const ds=[...Array(30)].map((_,i)=>daysAgo(i)), cache=LS.get("gym.hraw."+pid,{})||{};
   // 0 = no file that day (cached), undefined = network trouble (not cached, retried next time)
   const getH=async p=>{try{const r=await fetch(api(p),{headers:HDR(),cache:"no-store"}); if(r.status===404) return 0; if(!r.ok) return undefined; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return undefined}};
