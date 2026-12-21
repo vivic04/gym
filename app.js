@@ -1137,7 +1137,7 @@ let HEALTH={}, MEALS=null;
 async function getJSON(path){try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return JSON.parse(b64d(j.content))}catch(e){return null}}
 /* ---------- Apple Watch: the Log Set shortcut reads watch/<id>/menu.json and saves each set as watch/<id>/<date>/<HHmmss>.json.
    The app adds those sets to the day like any tapped set (stamped with the watch's time, so a re-sync never doubles them). ---------- */
-function watchMenu(){const td=today(), ex={}, used={}, taken={}, queue={};
+function watchMenu(){const td=today(), ex={}, used={}, taken={};
   const add=(e,sn)=>{const id=e[0]; if(used[id]) return used[id];
     let L=String(e[1]||nameOf(id)).replace(/\s*\(each (arm|leg)\)/i,"").replace(/\s*\([^)]*;[^)]*\)/,"").replace(/\./g,"").trim(); if(taken[L]) L+=` (${sn})`; taken[L]=1; used[id]=L;
     let sg=null; try{sg=suggestion(e,td)}catch(_){}
@@ -1149,15 +1149,8 @@ function watchMenu(){const td=today(), ex={}, used={}, taken={}, queue={};
   for(const c of order) per[c]=S[c].ex.map(e0=>add(exFor(e0),S[c].name||c));
   const any=[...new Set(order.flatMap(c=>per[c]))], days={};
   for(let i=0;i<7;i++){const d=addD(td,i), D=db.days[d]; const c=i===0&&sessionKept(D)?D.session:schedFor(d);
-    days[d]=ok(c)?[...per[c],...any.filter(x=>!per[c].includes(x))]:any;
-    // queue: the sets still to do today, in order, each with its weight. The shortcut counts its own saves for the day (commits under
-    // watch/<id>/<date>) and takes item count+1, so the first `seen` items are placeholders for watch sets the app already added.
-    const seen=(D&&D.wIn||[]).length, q=[...Array(seen)].map(()=>({}));
-    if(ok(c)) for(const e0 of S[c].ex){const e=exFor(e0), L=used[e[0]]||add(e,S[c].name||c), it=ex[L], n=rampSets(+e[3]||3);
-      const done=((D&&D.sets&&D.sets[e[0]])||[]).filter(x=>x&&x.done), lw=done.length?done[done.length-1].w:null, w=lw||(it.w[0]!=="Other"?it.w[0]:"");
-      for(let k=done.length;k<n;k++) q.push({id:e[0],w:String(w),r:it.r,p:`${L}${w?` · ${w} lb`:""} · ${k+1}/${n}`})}
-    for(let k=0;k<40;k++) q.push({end:1}); queue[d]=q}
-  return {person:me.id,days,any,ex,queue}}
+    days[d]=ok(c)?[...per[c],...any.filter(x=>!per[c].includes(x))]:any}
+  return {person:me.id,days,any,ex}}
 async function pushWatchMenu(){ if(!cfg.token||!me) return; try{const m=watchMenu(), key="gym.wmenu."+me.id, body=JSON.stringify(m);
   if(LS.get(key,"")===body) return; const path=`watch/${me.id}/menu.json`;
   const g=await fetch(api(path),{headers:HDR(),cache:"no-store"}); const sha=g.ok?(await g.json()).sha:undefined;
