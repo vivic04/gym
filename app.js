@@ -114,6 +114,9 @@ function deloadDue(){const pl=P(); if(inDeload()||inRamp()) return null; const l
     const b=x=>best(x.sets), l=h.slice(-5), down=b(l[4])<Math.max(b(l[0]),b(l[1]))*0.97; if(plateau(h)||down) bad++}
   return n>=4&&bad/n>=0.5?{n,bad}:null}
 function migrate(d){const pl=d.plan; if(!pl||!pl.sessions) return d;
+  // forgot to tap Finish: a past day with ticked sets for a real session counts as done
+  {const td=today(); for(const [k,D] of Object.entries(d.days||{})){if(k>=td||!D||D.done||!D.session||!pl.sessions[D.session]||pl.sessions[D.session].kind==="run") continue;
+    if(Object.values(D.sets||{}).some(a=>(a||[]).some(x=>x&&x.done))){D.done=true; D.sessionName=D.sessionName||pl.sessions[D.session].name}}}
   if(!pl.runV){ if(!pl.sessions.RUN) pl.sessions.RUN={name:"Run",kind:"run",ex:[]};
     const def=DEFAULT_PLANS[d.profile&&d.profile.id]; if(!pl.t&&def) pl.week=def.week.slice(); else if(!pl.week.includes("RUN")&&!pl.week[6]) pl.week[6]="RUN";
     pl.runV=1 }
