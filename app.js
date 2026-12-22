@@ -22,6 +22,7 @@ const HOWTO={
  leg_curl:["leg curl machine form","Pad just above your heels, knees lined up with the pivot.","Curl all the way and pause.","Lower slowly."],
  leg_ext:["leg extension form","Line your knees up with the pivot, pad on your lower shin.","Straighten fully and squeeze your quads.","Lower slowly."],
  calf:["calf raise machine form","Get a full stretch at the bottom and pause for a second.","Rise as high as you can.","No bouncing."],
+ hack_squat:["hack squat machine form","Feet shoulder-width, mid-platform; back flat on the pad.","Lower until thighs are at least parallel, knees tracking over toes.","Drive through your whole foot; don't lock out hard."],
  smith_squat:["smith machine squat form","Feet slightly in front of the bar, shoulder-width.","Sit down and back to at least thighs parallel.","Brace your core and drive up."],
  back_ext:["back extension form","Hips on the edge of the pad.","Hinge down with a flat back.","Rise until your body is straight, without over-arching."],
  cable_abduction:["standing cable hip abduction form","Ankle cuff on the outside leg, hold the machine for balance.","Lift the leg out to the side, toes forward, and pause.","Lower slowly without leaning."],abductor:["hip abductor machine form","Sit tall against the pad.","Push your knees out under control and pause.","Return slowly."],
@@ -178,7 +179,7 @@ const BACKUP={cable_abduction:[["abductor","Abductor machine",null]],abductor:[[
  bench_curl:[["curl_machine","Bicep curl machine",100]],curl_machine:[["bench_curl","Bicep bench curl",35]],preacher:[["curl_machine","Bicep curl machine",100]],
  pushdown:[["overhead_ext","Overhead cable tricep extension",40],["dips","Tricep dips machine",195]],overhead_ext:[["dips","Tricep dips machine",195],["pushdown","Tricep pushdown",120]],dips:[["pushdown","Tricep pushdown",120]],
  rev_pec:[["face_pull","Face pull",null]],face_pull:[["rev_pec","Reverse pec deck",null]],pec_fly:[["cable_fly","Cable fly",null]],lateral:[["db_lateral","DB lateral raise",null]],
- leg_press:[["smith_squat","Smith squat",null]],smith_squat:[["leg_press","Leg press",260]],rdl:[["back_ext","Back extension",140]],back_ext:[["rdl","DB Romanian deadlift",null]],
+ leg_press:[["smith_squat","Smith squat",null]],smith_squat:[["leg_press","Leg press",260],["hack_squat","Hack squat",null]],rdl:[["back_ext","Back extension",140]],back_ext:[["rdl","DB Romanian deadlift",null]],
  leg_ext:[["split_squat","DB split squat",null]],leg_curl:[["rdl","DB Romanian deadlift",null]],calf:[["calf_machine","Calf machine",null],["calf_lp","Calf press on the leg press",null]],cable_crunch:[["crunch_machine","Ab crunch machine",null]],hip_thrust:[["back_ext","Back extension",140]]};
 const BK_NAME={}; for(const vs of Object.values(BACKUP)) for(const v of vs) BK_NAME[v[0]]=v[1];
 // swaps per exercise: your own list from Settings (plan.swaps[id]) if you've edited it, otherwise the built-in one
@@ -427,7 +428,7 @@ function strengthClass(){
 
 /* ---------- rest timer between sets ---------- */
 // Rest between sets: 3:00 for squats, 2:00 for big compounds, 1:45 for mid-size machine work, 1:30 for small isolation
-const BIG=new Set(["smith_press","chest_machine","mts_row","mts_pull","seated_row","pulldown","pulldown_b","leg_press","smith_squat","rdl","hip_thrust","db_ohp","ohp_machine","cable_row","assist_pullup","bulgarian","pull_through"]);
+const BIG=new Set(["smith_press","chest_machine","mts_row","mts_pull","seated_row","pulldown","pulldown_b","leg_press","smith_squat","hack_squat","rdl","hip_thrust","db_ohp","ohp_machine","cable_row","assist_pullup","bulgarian","pull_through"]);
 const MID=new Set(["leg_curl","leg_ext","pec_fly","back_ext","dips","tricep_machine","overhead_ext","adductor","abductor","rev_pec","face_pull"]);
 // Squats (any exercise with "squat" in its id or name, plus Bulgarian split squats): 3:00, they leave you most out of breath
 const isSquat=id=>/squat|bulgarian/i.test(id)||/squat/i.test(nameOf(id)||"");
