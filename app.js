@@ -615,15 +615,17 @@ const trained=D=>!!D&&(!!D.done||Object.values(D.sets||{}).some(a=>(a||[]).some(
 function schedFor(d){fixRot(); const pl=P(), wk=pl.week||[]; if(!pl.rot||d<pl.rot) return wk[new Date(d+"T12:00").getDay()]||null;
   // Out of order: training a different session than the one up (say the run on Accessory Day) checks that one off
   // for this lap of the cycle. The skipped one stays up next, and the one you did early is skipped when its turn comes.
-  const n=wk.length||7, td=today(); let pos=0; const ahead=[];
-  const next=()=>{pos++; for(let g=0;g<n&&wk[pos%n]&&ahead.includes(wk[pos%n]);g++){ahead.splice(ahead.indexOf(wk[pos%n]),1); pos++}};
+  const n=wk.length||7, td=today(); let pos=0; const ahead=[], nextLap=[];
+  const adv=()=>{pos++; if(pos%n===0&&nextLap.length){for(const x of nextLap) if(!ahead.includes(x)) ahead.push(x); nextLap.length=0}};
+  const next=()=>{adv(); for(let g=0;g<n&&wk[pos%n]&&ahead.includes(wk[pos%n]);g++){ahead.splice(ahead.indexOf(wk[pos%n]),1); adv()}};
   for(let k=pl.rot;k<d;k=addD(k,1)){if(inVac(k)) continue; const cur=wk[pos%n], D=db.days[k];
     if(k>=td){next(); continue}
     if(!trained(D)){if(!cur||(pl.sessions[cur]||{}).opt) next(); continue} // an optional day passes like a rest day when skipped
     const did=D.session&&D.session!=="REST"&&wk.includes(D.session)?D.session:cur;
-    if(!cur){if(did&&wk.indexOf(did)>pos%n&&!ahead.includes(did)) ahead.push(did); next()} // trained on a rest day: counts toward what you did, rest passes
+    const early=x=>{if(!x) return; if(wk.indexOf(x)>pos%n){if(!ahead.includes(x)) ahead.push(x)} else if(!nextLap.includes(x)) nextLap.push(x)};
+    if(!cur){early(did); next()} // trained on a rest day: counts toward what you did, rest passes
     else if(did===cur) next();
-    else if(wk.indexOf(did)>pos%n&&!ahead.includes(did)) ahead.push(did)} // did one that's later this lap: checked off, the scheduled one waits (an earlier one is just a repeat)
+    else early(did)} // did a different one: checked off (later this lap, or already done this lap so it counts for the next lap); the scheduled one waits
   return wk[pos%n]||null}
 const fixRot=()=>{const pl=P(); if(pl&&typeof pl.cycle==="string"){if(!pl.rot) pl.rot=pl.cycle; pl.cycle=null}};
 const dayLbl=i=>P().rot?"D"+(i+1):DAYS[i];
