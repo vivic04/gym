@@ -791,7 +791,12 @@ function drawBW(){const svg=$("#bw-fig svg"); const W=svg.clientWidth||320,H=svg
 function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id of Object.keys(db.days[d].sets||{})) if(history(id).length) s.add(id); return [...s]}
 /* Strength index: every lift's estimated 1-rep max relative to its own first session (100 = where it started), averaged across lifts.
    A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
-function liftSeries(id){return history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0)}
+function liftSeries(id){return smoothLift(history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0))}
+// Strength can't jump 15% in a week: a step above ~5% plus 1% a week (new machine, first tries, a typo) counts as a normal week's gain,
+// a sudden drop over 12% counts as no change. Built back from your latest session so the current number stays real.
+function smoothLift(h){if(h.length<2) return h; const o=h.map(p=>({...p,raw:p.v}));
+  for(let i=o.length-1;i>0;i--){const wk=Math.max(1,(T(h[i].d)-T(h[i-1].d))/(7*864e5)), r=h[i].v/h[i-1].v, cap=1.05+0.01*wk;
+    const step=r>cap?1+0.01*Math.min(wk,4):r<0.88?1:r; o[i-1].v=o[i].v/step; o[i-1].sm=o[i-1].sm||Math.abs(step-r)>1e-9} return o}
 function strengthIndex(from){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(!h.length) continue; const pre=from?h.filter(p=>p.d<from).pop():null, inr=from?h.filter(p=>p.d>=from):h; if(!inr.length&&!pre) continue; S[id]={base:(pre||inr[0]).v,pre,h:inr}}
   const dates=[...new Set(Object.values(S).flatMap(x=>x.h.map(p=>p.d)))].sort(); const out=[];
   if(from&&Object.values(S).some(x=>x.pre)&&(!dates.length||dates[0]>from)) out.push({d:from,v:100,n:Object.values(S).filter(x=>x.pre).length});
