@@ -202,7 +202,7 @@ const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]&&!db.days[d].vg).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&(s.r>0||s.fail))})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
 // how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
-function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return w>=100?10:5}
+function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return 5} // Matrix machines at Planet Fitness have a 5 lb add-on, so machines always go up 5
 // reps the last set needs before going up: 8, or the bottom of the range if that's higher (e.g. 10 on a 10–15 calf raise);
 // light dumbbells (15 lb and under) need 3 more, since a 5 lb jump there is huge
 function upReps(ex,w){const lo=+ex[4]||8, hi=+ex[5]||12; let n=Math.min(hi,Math.max(8,lo)); if(w>0&&w<=15) n=Math.min(n+3,hi+3); return n}
