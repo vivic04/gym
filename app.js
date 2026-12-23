@@ -740,8 +740,7 @@ function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); 
   { const c=curSession().c, S=c&&P().sessions[c]; const ex=S&&sessEx(S).map(exFor).find(e=>e[0]===id);
     if(ex&&f==="r"&&i===setsToday(ex)-1){const n=setsToday(ex), xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=upReps(ex,lw), lastS=arr[n-1];
       D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
-        const ph=history(id,AD()).filter(x=>x.date<AD()), pv=ph[ph.length-1], pt=pv&&pv.sets.filter(s=>s.w===lw), twice=pv&&pt.length>=2&&pt.length===pv.sets.length&&pt[pt.length-1].r>=need;
-        toast(twice?`Last set hit ${need}+ twice in a row. Next time try ${fmt(lw+stepOf(id,lw))} lb`:`Last set hit ${lastS.r}. Do it again next workout and you'll move up`)} } }
+        toast(`Last set hit ${lastS.r}. Next time try ${fmt(lw+stepOf(id,lw))} lb`)} } } // once is enough to move up (matches suggestion())
   if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>anchored(()=>renderHero(false)),400)}
 let heroT=null;
 function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
