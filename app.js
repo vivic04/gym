@@ -678,12 +678,14 @@ let shownSession=null, pendingRender=false;
 // typing in a set box: hold redraws until the box is left, so the page doesn't jump or switch under your fingers
 const typing=()=>{const a=document.activeElement; return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")&&a.closest&&a.closest("#v-today"))};
 // Safari has no scroll anchoring: when Today is redrawn, keep the set row you were looking at in the same place on screen
+let lastTap=null; document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#session .ex"); lastTap=c?{i:[...document.querySelectorAll("#session .ex")].indexOf(c),at:Date.now()}:null},true);
 function scrollAnchor(){if(!$("#v-today").classList.contains("on")||scrollY<=0) return null; const vh=innerHeight, f=document.activeElement; let best=null,bd=1e9;
-  if(f&&f!==document.body&&f.closest&&f.closest("#v-today")&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return {el:f,top:f.getBoundingClientRect().top};
+  if(f&&f!==document.body&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return {kb:1};
+  if(lastTap&&Date.now()-lastTap.at<1500&&lastTap.i>=0){const c=document.querySelectorAll("#session .ex")[lastTap.i]; if(c) return {card:lastTap.i,top:c.getBoundingClientRect().top}}
   for(const el of document.querySelectorAll("#session input[data-f]")){const r=el.getBoundingClientRect(); if(!r.height||r.bottom<0||r.top>vh) continue; const d=Math.abs(r.top-vh*0.35); if(d<bd){bd=d; best=el}}
   if(!best) return null; const k=`#session input[data-id="${best.dataset.id}"][data-i="${best.dataset.i}"][data-f="${best.dataset.f}"]`;
   return {k,top:best.getBoundingClientRect().top}}
-function keepAnchor(a){if(!a) return; const el=a.el?(a.el.isConnected?a.el:null):document.querySelector(a.k); if(!el) return; const d=el.getBoundingClientRect().top-a.top; if(Math.abs(d)>1) window.scrollBy(0,d)}
+function keepAnchor(a){if(!a||a.kb) return; const el=a.card!=null?document.querySelectorAll("#session .ex")[a.card]:document.querySelector(a.k); if(!el) return; const d=el.getBoundingClientRect().top-a.top; if(Math.abs(d)>1) window.scrollBy(0,d)}
 const anchored=fn=>{const a=scrollAnchor(); try{fn()}finally{keepAnchor(a)}};
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender&&!typing()){pendingRender=false; renderToday()}},150));
 function renderToday(animate){if(typing()){pendingRender=true; return} const anc=$("#v-today").classList.contains("on")?scrollAnchor():null; try{renderTodayIn(animate)}finally{keepAnchor(anc)}}
@@ -716,7 +718,7 @@ function renderTodayIn(animate){
     const est=i=>estReps(ex,sg,i);
     const rows=[...Array(+nsets||1)].map((_,i)=>{const s=logged[i]||{}; const w=s.w!=null?(WU()==="kg"&&s.kg!=null?s.kg:toU(s.w)):(sg.w!=null?toU(sg.w):""); return `<span class="setn">${i+1}</span>
       <input type="number" inputmode="decimal" step="${WU()==="kg"?1:2.5}" value="${w===""||w==null?"":+w}" data-id="${esc(id)}" data-i="${i}" data-f="w" aria-label="${esc(name)} set ${i+1} weight">
-      <input type="number" inputmode="numeric" value="${s.r??""}" placeholder="${isFail(id)?"opt.":est(i)??`${lo}–${hi}`}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
+      <input type="number" inputmode="decimal" value="${s.r??""}" placeholder="${isFail(id)?"opt.":est(i)??`${lo}–${hi}`}" data-id="${esc(id)}" data-i="${i}" data-f="r" aria-label="${esc(name)} set ${i+1} reps">
       <button class="tick${s.done?" on":""}" data-id="${esc(id)}" data-i="${i}" aria-label="Mark set ${i+1} done">✓</button>`}).join("");
     const vt=VARIANTS[base]?`<div class="seg" style="display:flex;gap:6px;margin:2px 0 6px">${varChips(base,ex0[1]).map(v=>`<button class="chip${v[0]===id?" on":""}" data-var="${esc(base)}" data-varid="${esc(v[0])}" style="min-height:30px;padding:0 12px">${v[1]}</button>`).join("")}</div>`:"";
     return `<div class="ex"><div class="ex-h"><h3>${esc(name)}${vacDay?` <button class="ghost" data-rn="${esc(id)}" aria-label="Rename" style="min-height:28px;padding:0 8px;font-size:14px">✎</button>`:""}</h3><span style="display:flex;align-items:center;gap:8px;flex:none"><span class="mute small" style="white-space:nowrap;display:inline-flex;align-items:center;gap:2px"><button class="ghost" data-nset="${esc(id)}" data-d="-1" aria-label="One less set" style="min-height:26px;padding:0 7px">−</button><b style="min-width:14px;text-align:center">${nsets}</b><button class="ghost" data-nset="${esc(id)}" data-d="1" aria-label="One more set" style="min-height:26px;padding:0 7px">+</button></span><button class="ghost bin" data-skip="${esc(base)}" aria-label="Skip ${esc(name)} today" title="Skip today" style="min-height:32px;width:32px;min-width:32px;padding:0;line-height:0"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="lid"><path d="M4 7h16"/><path d="M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7"/></g><path d="M6 7l.9 11.6c.1 1 .9 1.9 2 1.9h6.2c1 0 1.9-.8 2-1.9L18 7"/><path class="ln" d="M10 11v5.5M14 11v5.5"/></svg></button></span></div>${bk?"":vt}${bk?`<button class="chip" data-bk="${esc(base)}" data-bkid="" style="min-height:30px;padding:0 12px;margin:2px 0 6px">↩ Back to ${esc(ex0[1].replace(" (each arm)",""))}</button>`:bkOpt.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px">${bkOpt.map(o=>`<button class="chip" data-bk="${esc(base)}" data-bkid="${esc(o[0])}" style="min-height:30px;padding:0 12px">⇄ ${esc(o[1])}</button>`).join("")}</div>`:""}
@@ -741,7 +743,7 @@ function setVal(id,i,f,v){const D=day(); const arr=D.sets[id]||(D.sets[id]=[]); 
     if(ex&&f==="r"&&i===setsToday(ex)-1){const n=setsToday(ex), xs=arr.slice(0,n).filter(x=>x&&x.r!=null&&x.w>0), lw=xs.length?Math.max(...xs.map(x=>x.w)):0, need=upReps(ex,lw), lastS=arr[n-1];
       D.upNote=D.upNote||{}; if(xs.length>=n&&xs.every(x=>x.w===lw)&&lastS&&lastS.r>=need&&!D.upNote[id]){D.upNote[id]=1;
         toast(`Last set hit ${lastS.r}. Next time try ${fmt(lw+stepOf(id,lw))} lb`)} } } // once is enough to move up (matches suggestion())
-  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>anchored(()=>renderHero(false)),400)}
+  if(!D.session) D.session=curSession().c; db.names[id]=nameOf(id); touch(AD()); persist(); clearTimeout(heroT); heroT=setTimeout(()=>{if(typing()){pendingRender=true; return} anchored(()=>renderHero(false))},400)}
 let heroT=null;
 function finish(){stopRest(); const D=day(); {const cm=cycMode(); if(cm) D.cl=cm; else delete D.cl} const cur=curSession().c; const before=growth();
   if(!Object.values(D.sets).some(a=>(a||[]).some(s=>s&&s.done))){toast("Tick off at least one set first");return}
