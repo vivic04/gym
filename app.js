@@ -183,7 +183,7 @@ const BACKUP={cable_abduction:[["abductor","Abductor machine",null]],abductor:[[
  pushdown:[["overhead_ext","Overhead cable tricep extension",40],["dips","Tricep dips machine",195]],overhead_ext:[["dips","Tricep dips machine",195],["pushdown","Tricep pushdown",120]],dips:[["pushdown","Tricep pushdown",120]],
  rev_pec:[["face_pull","Face pull",null]],face_pull:[["rev_pec","Reverse pec deck",null]],pec_fly:[["cable_fly","Cable fly",null]],lateral:[["db_lateral","DB lateral raise",null]],
  leg_press:[["smith_squat","Smith squat",null]],smith_squat:[["leg_press","Leg press",260],["hack_squat","Hack squat",null]],rdl:[["back_ext","Back extension",140]],back_ext:[["rdl","DB Romanian deadlift",null]],
- leg_ext:[["split_squat","DB split squat",null]],leg_curl:[["rdl","DB Romanian deadlift",null]],calf:[["calf_machine","Calf machine",null],["calf_lp","Calf press on the leg press",null]],cable_crunch:[["crunch_machine","Ab crunch machine",null]],hip_thrust:[["back_ext","Back extension",140]]};
+ leg_ext:[["split_squat","DB split squat",null]],leg_curl:[["rdl","DB Romanian deadlift",null]],calf:[["calf_machine","Calf machine",null],["calf_lp","Calf press on the leg press",null]],cable_crunch:[["crunch_machine","Ab crunch machine",null]],hip_thrust:[["smith_hip_thrust","Smith machine hip thrust",null],["glute_kickback","Cable glute kickback (each leg)",null]]};
 const BK_NAME={}; for(const vs of Object.values(BACKUP)) for(const v of vs) BK_NAME[v[0]]=v[1];
 // swaps per exercise: your own list from Settings (plan.swaps[id]) if you've edited it, otherwise the built-in one
 const swapsOf=id=>{const own=P()&&P().swaps&&P().swaps[id]; return own||BACKUP[id]||[]};
@@ -193,7 +193,7 @@ const BK_HOW={db_bench:["dumbbell bench press form","Dumbbells over mid-chest, s
  calf_lp:["calf press on leg press form","Balls of your feet on the bottom edge of the platform.","Full stretch, then press as high as you can.","Keep your knees soft but still."],crunch_machine:["ab crunch machine form","Hold the handles, round your spine down.","Squeeze your abs, don't pull with your arms.","Return slowly."]};
 for(const [k,v] of Object.entries(BK_HOW)) if(!HOWTO[k]) HOWTO[k]=typeof v==="string"?HOWTO[v]:v;
 function bkPick(ex0){const D=day(), ch=D.bk&&D.bk[ex0[0]]; if(!ch) return null; return swapsOf(ex0[0]).find(v=>v[0]===ch)||null}
-function bkOptions(ex0,S){const used=new Set(S.ex.map(e=>e[0])); return swapsOf(ex0[0]).filter(v=>!used.has(v[0]))}
+function bkOptions(ex0,S){const D=day(), used=new Set(S.ex.map(e=>e[0])); for(const [b,v] of Object.entries(D.bk||{})) if(b!==ex0[0]) used.add(v); return swapsOf(ex0[0]).filter(v=>!used.has(v[0]))} // never offer an exercise already on today's list, or already swapped in elsewhere
 // the exercise as it'll be done today: a chosen backup first, otherwise the dumbbell/machine variant
 function exFor(ex0){const b=bkPick(ex0); if(!b) return asVariant(ex0); const e=ex0.slice(); e[0]=b[0]; e[1]=b[1]; e[2]=b[2]??null; e[6]=null; return e}
 
