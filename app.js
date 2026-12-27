@@ -146,13 +146,17 @@ let viewDay=null; const AD=()=>viewDay||today();
 function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
 // iOS 26 bug: after the keyboard closes Safari can leave fixed bars (tab bar, rest timer) at the old keyboard line. Pin them to what's on screen.
-(function vvPin(){const vv=window.visualViewport; if(!vv) return; const R=document.documentElement.style;
+(function pinBar(){const vv=window.visualViewport, R=document.documentElement;
+  // The bottom bar is plain position:fixed and never moves while you scroll. The one exception: iOS 26 can leave fixed bars
+  // at the old keyboard line after the keyboard closes, so only then (until your next touch or scroll) is the bar nudged to the screen edge.
   const edit=()=>{const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
-  const fix=()=>{let b=0,t=0; document.documentElement.classList.toggle("kb",edit()); if(!edit()){b=Math.round(vv.offsetTop+vv.height-innerHeight); t=Math.round(vv.offsetTop); if(Math.abs(b)<2) b=0; if(Math.abs(t)<2) t=0} R.setProperty("--vvb",b+"px"); R.setProperty("--vvt",t+"px")};
-  let q=0; const soon=()=>{cancelAnimationFrame(q); q=requestAnimationFrame(fix)};
-  vv.addEventListener("resize",soon); vv.addEventListener("scroll",soon); addEventListener("scroll",soon,{passive:true});
-  document.addEventListener("focusin",soon); document.addEventListener("focusout",()=>{soon(); setTimeout(fix,350); setTimeout(fix,800)});
-  addEventListener("pageshow",soon); document.addEventListener("visibilitychange",soon)})();
+  let fixing=false; const set=b=>R.style.setProperty("--vvb",b+"px");
+  const fix=()=>{R.classList.toggle("kb",edit()); if(!fixing||edit()||!vv){set(0); return} let b=Math.round(vv.offsetTop+vv.height-innerHeight); if(Math.abs(b)<2||Math.abs(b)>420) b=0; set(b)};
+  const done=()=>{if(fixing){fixing=false; set(0)}};
+  document.addEventListener("focusin",fix);
+  document.addEventListener("focusout",()=>{fixing=true; setTimeout(fix,60); setTimeout(fix,350); setTimeout(fix,800)});
+  if(vv) vv.addEventListener("resize",()=>{if(fixing) fix()});
+  addEventListener("touchstart",done,{passive:true}); addEventListener("wheel",done,{passive:true}); set(0)})();
 function watchNudge(){const D=day(); if(D.watchNudged||AD()!==today()) return; D.watchNudged=1; persist();
   setTimeout(()=>{const el=$("#resttimer"); if(!el) return; const tmp=el.hidden; if(tmp) el.hidden=false;
     const done=()=>{el.classList.remove("watch"); el.removeEventListener("click",done,true); if(tmp) setTimeout(()=>{if(!el.classList.contains("watch")&&tmp&&!rtEnd) el.hidden=true},450)};
@@ -252,7 +256,11 @@ function runStep(before){return Math.min(RP().length-1,sortedDays().filter(d=>(!
 const vdotOf=(m,minutes)=>{const v=m/minutes; const vo2=-4.6+0.182258*v+0.000104*v*v; const pct=0.8+0.1894393*Math.exp(-0.012778*minutes)+0.2989558*Math.exp(-0.1932605*minutes); return vo2/pct};
 function runVO2(D){const r=D&&D.run; if(!r||!(r.km>0)||!(r.min>0)) return null; let km=r.km, min=r.min;
   const st=r.step!=null?RP()[r.step]:null;
-  if(st&&st.runMin){const walkMin=Math.max(0,min-st.runMin); km=km-walkMin*0.1; min=st.runMin}
+  // run-walk days: take off the warm-up, walk breaks and cool-down at their treadmill speeds, which leaves your running speed.
+  // New runners work at about 85% of max in run-walk intervals, so VO2 max = the oxygen cost of that speed and incline (ACSM) / 0.85; this keeps predicted 5K times realistic.
+  if(st&&st.runMin){const S=runSpeeds(), walkMin=Math.max(0,min-st.runMin), warm=Math.min(5,walkMin), cool=Math.min(5,walkMin-warm), mid=walkMin-warm-cool;
+    const runKm=km-(warm*S.warm+mid*S.walk+cool*S.cool)/60; if(runKm<0.3) return null;
+    const v=runKm*1000/st.runMin, vo2=(0.2*v+0.9*v*(S.runInc/100)+3.5)/0.85; return vo2>20&&vo2<80?Math.round(vo2*10)/10:null}
   if(km<0.4||min<4) return null; const v=vdotOf(km*1000,min); return v>15&&v<85?Math.round(v*10)/10:null}
 // time for a distance at a given VDOT (bisection on the same formula)
 function predictMin(vdot,m){let lo=5,hi=240; for(let i=0;i<40;i++){const mid=(lo+hi)/2; if(vdotOf(m,mid)>vdot) lo=mid; else hi=mid} return (lo+hi)/2}
