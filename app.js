@@ -1179,9 +1179,12 @@ function runMinutes(st){if(!st) return 30; if(st.min) return st.min; const k=st.
 function kindOf(c){if(!c||c==="REST") return "rest"; if(c==="RUN") return "run"; const n=((P().sessions[c]||{}).name||c); return /lower|leg/i.test(n)||/^L/.test(c)?"lower":"upper"}
 function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[daysAgo(1)]||{})}; if(!h.sleep_h&&sleepOf(today())) h.sleep_h=sleepOf(today());
   const week=P().week.map(c=>({code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}));
-  const td=day(today()); const pre=preStart(today()); const ok=sessionKept(td)&&(td.done||td.session==="REST"||!!(P().sessions[td.session]||{}).bro===pre); const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
+  const td=day(today()); const pre=preStart(today()); const ok=sessionKept(td); // a session you picked or started today counts right away, not only once finished const preDays=P().preDays&&P().start&&today()<P().start?Object.fromEntries(Object.entries(P().preDays).map(([k,c])=>[k,{code:c,name:(P().sessions[c]||{}).name||c,kind:kindOf(c)}])):null;
   const todayKind=ok?kindOf(td.session):pre?(preDays?(preDays[today()]||{kind:"rest"}).kind:null):kindOf(schedFor(today()));
   const sched=P().rot?Object.fromEntries([...Array(14)].map((_,i)=>{const ds=addD(today(),i), c=schedFor(ds); return [ds,{code:c||null,name:c?((P().sessions[c]||{}).name||c):"Rest",kind:kindOf(c)}]})):null;
+  // what each of the last 14 days actually was, so the cookbook fuels the real day (a skipped day is a rest day, a swapped one is what you did)
+  const done=Object.fromEntries([...Array(14)].map((_,i)=>{const ds=daysAgo(i+1), D=db.days[ds]; const c=D&&D.session&&D.session!=="REST"&&trained(D)?D.session:D&&D.run?"RUN":null;
+    return [ds,c?{code:c,name:(P().sessions[c]||{}).name||(c==="RUN"?"Run":c),kind:kindOf(c)}:{code:null,name:"Rest",kind:"rest"}]}));
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
   const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};
   const v7=vol(7), v28=vol(28)/4;
@@ -1191,7 +1194,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
     const weeks=(new Date(last+"T12:00")-new Date(ref+"T12:00"))/(7*864e5); if(weeks>=2) trend=+((kg-(weekAvg(ref)||db.days[ref].bw))/weeks).toFixed(2)}
   const st=RP()[runStep()]; const runMin=runMinutes(st);
   const extra={}; for(const i of [0,1,2]){const ds=daysAgo(i),xs=(db.days[ds]&&db.days[ds].extra)||[]; if(xs.length) extra[ds]={kcal:xs.reduce((a,x)=>a+x.kcal,0),label:xs.map(x=>`${x.label||x.type} ${x.min} min`).join(" + ")}}
-  return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,sched,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
+  return {person:me.id,date:today(),vacation:vac(),extra,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return null}})(),start:P().start||null,preDays,week,sched,done,todayKind,todaySession:ok?{code:td.session,name:(P().sessions[td.session]||{}).name||td.session,kind:kindOf(td.session)}:null,
     readiness:R0?{v:R0.v,label:R0.label,f:Object.fromEntries(R0.F.filter(x=>x.w>0).map(x=>[x.k,x.v]))}:null, sleep_h:h.sleep_h||null, sleep_avg7:hAvg("sleep_h",7)?+hAvg("sleep_h",7).toFixed(1):null,
     load:{sessions7:last7,volume7:Math.round(v7),volume28avg:Math.round(v28)}, weight:{kg,trend_kg_per_week:trend}, run:{next:st?st.t:null,minutes:runMin}}}
 async function pushSignals(){ if(!cfg.token||!me) return; try{const sig=signals(); const key="gym.sig."+me.id, body=JSON.stringify(sig);
