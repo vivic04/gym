@@ -626,12 +626,15 @@ const trained=D=>!!D&&(!!D.done||Object.values(D.sets||{}).some(a=>(a||[]).some(
 function schedFor(d){fixRot(); const pl=P(), wk=pl.week||[]; if(!pl.rot||d<pl.rot) return wk[new Date(d+"T12:00").getDay()]||null;
   // Out of order: training a different session than the one up (say the run on Accessory Day) checks that one off
   // for this lap of the cycle. The skipped one stays up next, and the one you did early is skipped when its turn comes.
-  const n=wk.length||7, td=today(); let pos=0; const ahead=[], nextLap=[];
-  const adv=()=>{pos++; if(pos%n===0&&nextLap.length){for(const x of nextLap) if(!ahead.includes(x)) ahead.push(x); nextLap.length=0}};
-  const next=()=>{adv(); for(let g=0;g<n&&wk[pos%n]&&ahead.includes(wk[pos%n]);g++){ahead.splice(ahead.indexOf(wk[pos%n]),1); adv()}};
+  // Rest works the same way: a day off taken early (a training day you skipped) uses up this lap's rest day, so the rest
+  // still to come is skipped and training carries on. More days off than the lap has rest days just wait, like a missed session.
+  const n=wk.length||7, td=today(); let pos=0, restAhead=0; const ahead=[], nextLap=[];
+  const adv=()=>{pos++; if(pos%n===0){restAhead=0; if(nextLap.length){for(const x of nextLap) if(!ahead.includes(x)) ahead.push(x); nextLap.length=0}}};
+  const next=()=>{adv(); for(let g=0;g<n;g++){const c=wk[pos%n]; if(c&&ahead.includes(c)){ahead.splice(ahead.indexOf(c),1); adv()} else if(!c&&restAhead>0){restAhead--; adv()} else break}};
+  const restsLeft=()=>{let r=0; for(let i=pos%n+1;i<n;i++) if(!wk[i]) r++; return r};
   for(let k=pl.rot;k<d;k=addD(k,1)){if(inVac(k)) continue; const cur=wk[pos%n], D=db.days[k];
     if(k>=td){next(); continue}
-    if(!trained(D)){if(!cur||(pl.sessions[cur]||{}).opt) next(); continue} // an optional day passes like a rest day when skipped
+    if(!trained(D)){if(!cur||(pl.sessions[cur]||{}).opt) next(); else if(restAhead<restsLeft()) restAhead++; continue} // an optional day passes like a rest day when skipped; any other skipped day is this lap's rest taken early
     const did=D.session&&D.session!=="REST"&&wk.includes(D.session)?D.session:cur;
     const early=x=>{if(!x) return; if(wk.indexOf(x)>pos%n){if(!ahead.includes(x)) ahead.push(x)} else if(!nextLap.includes(x)) nextLap.push(x)};
     if(!cur){early(did); next()} // trained on a rest day: counts toward what you did, rest passes
