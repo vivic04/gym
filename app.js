@@ -1100,7 +1100,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b|
     // drop anything typed but not ticked for it; sets you already ticked stay in your log
     for(const k of Object.keys(D.sets||{})) if(k===id||VAR_OF[k]&&VAR_OF[k][0]===id||swapsOf(id).some(v=>v[0]===k)){const kept=(D.sets[k]||[]).filter(x=>x&&x.done); if(kept.length) D.sets[k]=kept; else delete D.sets[k]}
     touch(AD()); persist(); renderToday(); toast("Skipped for today"); return}
-  if(b.dataset&&b.dataset.unskip){const D=day(); D.skip=(D.skip||[]).filter(x=>x!==b.dataset.unskip); if(!D.skip.length) delete D.skip; touch(AD()); persist(); renderToday(); return}
+  if(b.dataset&&b.dataset.unskip){const D=day(); D.skip=(D.skip||[]).filter(x=>x!==b.dataset.unskip); /* an empty list, never deleted, so the restore wins every sync */ touch(AD()); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.wu){P().wu=b.dataset.wu; P().t=Date.now(); persist(); renderToday(); return}
   if(b.dataset&&b.dataset.vgym){const D=day(); D.session=b.dataset.vgym; D.vg=1; pick=null; touch(AD()); persist(); renderToday(); return}
   if(b.id==="vac-quick"){const D=day(); delete D.session; pick=null; touch(AD()); persist(); renderToday(); return}
@@ -1139,7 +1139,10 @@ function mergeSets(a,b){if(!Array.isArray(b)) return a; if(!Array.isArray(a)) re
 function mergeDay(x,y){if(!x) return y; if(!y) return x; const nw=(y.t||0)>(x.t||0), N=nw?y:x, O=nw?x:y;
   const cnt=a=>(a||[]).filter(s=>s&&s.done).length, sets={...(O.sets||{})};
   for(const [id,arr] of Object.entries(N.sets||{})) sets[id]=mergeSets(arr,sets[id]);
-  const out={...O,...N,sets}; if(O.done&&!N.done&&Object.values(O.sets||{}).some(a=>cnt(a))) {out.done=O.done; if(O.session) out.session=O.session}
+  // The newer copy is the truth for everything except sets (merged set by set above), so anything it removed stays
+  // removed: a restored exercise, a cleared session, a dropped variation. Only flags that are never removed carry over.
+  const out={...N,sets}; for(const k of ["watchNudged"]) if(O[k]&&!(k in N)) out[k]=O[k];
+  if(O.done&&!N.done&&Object.values(O.sets||{}).some(a=>cnt(a))) {out.done=O.done; if(O.session) out.session=O.session; if(O.sessionName) out.sessionName=O.sessionName}
   return out}
 function merge(a,b){if(!b) return a; const out={...a,wraps:{...((b&&b.wraps)||{}),...(a.wraps||{})},varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
   for(const [d,v] of Object.entries(b.days||{})) out.days[d]=mergeDay(out.days[d],v);
