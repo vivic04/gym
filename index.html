@@ -334,6 +334,7 @@ html.kb nav{visibility:hidden;pointer-events:none}
 .mname{font-size:15px;font-weight:600;line-height:1.2;overflow:hidden}.mname small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:2px}
 .spk{width:64px;height:24px}.mpct{text-align:right;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}.mchev{color:var(--mute);font-size:20px;transition:transform .2s}.mrow.open .mchev{transform:rotate(90deg)}
 .mdetail{padding:6px 0 12px;border-bottom:1px solid var(--line)}.mdetail .fig,.mdetail svg{height:170px}
+tr.rlink{cursor:pointer}tr.rlink:active td{opacity:.6}
 </style>
 </head>
 <body>
@@ -389,11 +390,6 @@ html.kb nav{visibility:hidden;pointer-events:none}
   <h1 style="margin-bottom:14px">Progress</h1>
   <div class="stats" id="stats"></div>
   <div class="card">
-    <div class="row"><h3>Bodyweight</h3><span class="sp"></span><span class="mute small">kg · 7-day average</span></div>
-    <div class="fig" id="bw-fig"><svg></svg></div>
-    <div class="mute small" id="bw-note"></div>
-  </div>
-  <div class="card">
   <div id="mus-card">
     <div class="row"><h3>Strength</h3><span class="sp"></span><div class="seg" id="lift-range"></div><span id="lift-unit" hidden></span></div>
     <div class="mtabs" id="mus-tabs"></div>
@@ -402,6 +398,11 @@ html.kb nav{visibility:hidden;pointer-events:none}
     <div class="fig" id="lift-fig"><svg></svg></div>
     <div class="mute small lnote" id="lift-note"></div>
     <div id="mus-body"></div>
+  </div>
+  <div class="card">
+    <div class="row"><h3>Bodyweight</h3><span class="sp"></span><span class="mute small">kg · 7-day average</span></div>
+    <div class="fig" id="bw-fig"><svg></svg></div>
+    <div class="mute small" id="bw-note"></div>
   </div>
   <div class="card cardio-card" id="cardio"></div>
   <div class="card" id="run-card" hidden>

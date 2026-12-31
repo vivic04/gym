@@ -143,6 +143,7 @@ function loadUser(pid){const d=LS.get("gym.v2."+pid,null)||blank(pid); if(!d.pla
 function persist(){LS.set("gym.v2."+me.id,db); scheduleSync()}
 const P=()=>db.plan;
 let viewDay=null; const AD=()=>viewDay||today();
+document.addEventListener("click",e=>{const r=e.target.closest("tr[data-open]"); if(!r) return; const d=r.dataset.open; $('nav button[data-v="today"]').click(); viewDay=d===today()?null:d; pick=null; renderToday(); setTimeout(()=>scrollTo(0,0),30)});
 function day(d=AD()){return db.days[d]||(db.days[d]={sets:{}})}
 function touch(d){day(d).t=Date.now()}
 // iOS 26 bug: after the keyboard closes Safari can leave fixed bars (tab bar, rest timer) at the old keyboard line. Pin them to what's on screen.
@@ -296,7 +297,7 @@ function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSer
    ${S.length>1?`<div class="tr"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bc}" stop-opacity=".35"/><stop offset="1" stop-color="${bc}" stop-opacity="0"/></linearGradient></defs>${bandLines}
      <path d="${line} L${X(S.length-1)},${H-pb} L${X(0)},${H-pb} Z" fill="url(#cg)"/><path d="${line}" fill="none" stroke="${bc}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
      <circle cx="${X(S.length-1)}" cy="${Y(last.v)}" r="4.5" fill="${bc}"/><text x="2" y="${H-4}" font-size="10" fill="var(--mute)">${fmtD(first.d)}</text><text x="${W-2}" y="${H-4}" text-anchor="end" font-size="10" fill="var(--mute)">${fmtD(last.d)}</text></svg></div>`:""}
-   <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""}. Estimated from pace with walk breaks removed, so easy days read a little lower. Watch the trend.</p>`}
+   <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""} · estimated from pace</p>`}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const m=SPU()==="mph", s=Math.round(min*60/(m?km/1.609344:km)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/${m?"mi":"km"}`};
 const dist=km=>SPU()==="mph"?`${fmt(km/1.609344,2)} mi`:`${fmt(km,1)} km`;
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RP()[step]; const r=D.run||{};
@@ -794,7 +795,8 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
     $("#run-list").innerHTML=runs.slice(0,6).map(d=>{const r=db.days[d].run;return `<tr><td>${fmtD(d)}</td><td class="n">${r.km?dist(r.km):"—"}</td><td class="n">${pace(r.km,r.min)}</td><td class="n">${esc(r.feel||"")}</td></tr>`}).join("")}
   const rows=sortedDays().filter(d=>db.days[d].done).reverse().slice(0,8);
   $("#recent").innerHTML=rows.length?rows.map(d=>{const D=db.days[d]; const n=Object.values(D.sets||{}).reduce((a,s)=>a+(s||[]).filter(x=>x&&x.done).length,0);
-    const nm=D.sessionName||(P().sessions[D.session]||{}).name||""; return `<tr><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${n} sets</td></tr>`}).join("")
+    const nm=D.sessionName||(P().sessions[D.session]||{}).name||"", r=D.run, dist=r&&(r.km>0||r.mi>0)?(SPU()==="mph"?`${fmt(r.mi??r.km/1.609,1)} mi`:`${fmt(r.km??r.mi*1.609,1)} km`):"", open=T(d)>=T(today())-14*864e5;
+      return `<tr${open?` class="rlink" data-open="${d}"`:""}><td>${new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</td><td>${esc(nm)}</td><td class="n">${dist||(n?`${n} sets`:"")}${open?' <span class="mute">›</span>':""}</td></tr>`}).join("")
     :`<tr><td class="mute">No sessions yet. Your first one shows up here.</td></tr>`;
   $("#bw-note").textContent=bw.length<2?"Weigh in each morning to see your trend.":(GOAL()==="bulk"?"Target: +0.25–0.5 kg a month (shaded). ":GOAL()==="cut"?"Target: −0.25 to −0.5 kg a week. ":"")+`Averaging ${fmt(g.sessions/weeks,1)} sessions a week.`}
 function axes(W,H,pad,lo,hi,t){let s=""; for(const v of t){const y=pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
@@ -811,10 +813,12 @@ function drawBW(){const svg=$("#bw-fig svg"); const W=svg.clientWidth||320,H=svg
   svg.innerHTML=axes(W,H,pad,lo,hi,ticks(lo,hi,4,1))+band+pts.map(p=>`<circle cx="${X(T(p.d))}" cy="${Y(p.v)}" r="2.5" fill="var(--mute)" opacity=".55"/>`).join("")
    +`<path d="${pts.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.a)}`).join(" ")}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`
    +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(pts[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(pts[pts.length-1].d)}</text>`}
-function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id of Object.keys(db.days[d].sets||{})) if(history(id).length) s.add(id); return [...s]}
+function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id of Object.keys(db.days[d].sets||{})) if(history(id).length) s.add(LIFT_ALIAS[id]&&history(LIFT_ALIAS[id]).length?LIFT_ALIAS[id]:id); return [...s]}
 /* Strength index: every lift's estimated 1-rep max relative to its own first session (100 = where it started), averaged across lifts.
    A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
-function liftSeries(id){return smoothLift(history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0))}
+const LIFT_ALIAS={pulldown_b:"pulldown",ex_mx4k9rrb:"overhead_ext"}, aliasesOf=id=>[id,...Object.keys(LIFT_ALIAS).filter(k=>LIFT_ALIAS[k]===id)];
+function liftHist(id){const ids=aliasesOf(id); return ids.length<2?history(id):ids.flatMap(x=>history(x)).sort((a,b)=>a.date<b.date?-1:1)}
+function liftSeries(id){return smoothLift(liftHist(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0))}
 // Strength can't jump 15% in a week: a step above ~5% plus 1% a week (new machine, first tries, a typo) counts as a normal week's gain,
 // a sudden drop over 12% counts as no change. Built back from your latest session so the current number stays real.
 // One side vs both sides: a session that's about double or half its neighbours (median of up to 2 on each side) was logged
