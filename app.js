@@ -817,7 +817,11 @@ function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id 
 function liftSeries(id){return smoothLift(history(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0))}
 // Strength can't jump 15% in a week: a step above ~5% plus 1% a week (new machine, first tries, a typo) counts as a normal week's gain,
 // a sudden drop over 12% counts as no change. Built back from your latest session so the current number stays real.
-function smoothLift(h){if(h.length<2) return h; const o=h.map(p=>({...p,raw:p.v}));
+// One side vs both sides: a session that's about double or half its neighbours (median of up to 2 on each side) was logged
+// per side instead of total, or the other way round, so it's scaled back before smoothing. The log itself isn't changed.
+function fixSides(h){if(h.length<3) return h; return h.map((p,i)=>{const nb=[...h.slice(Math.max(0,i-2),i),...h.slice(i+1,i+3)].map(x=>x.v).sort((a,b)=>a-b), m=nb.length%2?nb[(nb.length-1)/2]:(nb[nb.length/2-1]+nb[nb.length/2])/2, r=p.v/m;
+  return r>1.7&&r<2.35?{...p,v:p.v/2,side:1}:r>0.42&&r<0.6?{...p,v:p.v*2,side:1}:p})}
+function smoothLift(h){h=fixSides(h); if(h.length<2) return h; const o=h.map(p=>({...p,raw:p.v}));
   for(let i=o.length-1;i>0;i--){const wk=Math.max(1,(T(h[i].d)-T(h[i-1].d))/(7*864e5)), r=h[i].v/h[i-1].v, cap=1.05+0.01*wk;
     const step=r>cap?1+0.01*Math.min(wk,4):r<0.88?1:r; o[i-1].v=o[i].v/step; o[i-1].sm=o[i-1].sm||Math.abs(step-r)>1e-9} return o}
 function strengthIndex(from){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(!h.length) continue; const pre=from?h.filter(p=>p.d<from).pop():null, inr=from?h.filter(p=>p.d>=from):h; if(!inr.length&&!pre) continue; S[id]={base:(pre||inr[0]).v,pre,h:inr}}
