@@ -319,6 +319,21 @@ nav,.toast,#resttimer{transition:padding .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes wpop{0%{scale:.9}100%{scale:1}}
 @media (prefers-reduced-motion:reduce){#resttimer,#resttimer *{transition:none!important;animation:none!important}}
 html.kb nav{visibility:hidden;pointer-events:none}
+.mtabs{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 4px;padding:0 16px 4px;scrollbar-width:none;scroll-snap-type:x proximity}.mtabs::-webkit-scrollbar{display:none}
+.mtab{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);scroll-snap-align:center}
+.mtab b{font-size:15px}.mtab span{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.mtab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.mtab.on span{color:inherit;opacity:.75}
+.up{color:var(--ok,#5cb87a)}.dn{color:var(--red)}.mtab.on .up,.mtab.on .dn{color:inherit}
+#mus-card .seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;gap:2px}#mus-card .seg .chip{min-height:28px!important;border:0;background:none;border-radius:8px;padding:0 10px!important;font-size:13px!important;color:var(--mute)}
+#mus-card .seg .chip.on{background:var(--line);color:var(--ink)}
+#si-head{margin:12px 0 4px}.si-big{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.si-sub{color:var(--mute);font-size:14px;margin-top:4px}
+.lnote{margin:2px 0 6px}.lg{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin:0 5px 0 0}.lg.red{background:var(--red)}.lg.grey{background:var(--mute);opacity:.6;margin-left:12px}
+.mhead{display:flex;align-items:baseline;gap:10px;margin:12px 0 2px}.mbig{font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.mfig{height:150px}.mfig svg{height:150px}
+.mlist{margin-top:8px;border-top:1px solid var(--line)}
+.mrow{display:grid;grid-template-columns:1fr 64px 56px 14px;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);text-align:left}
+.mname{font-size:15px;font-weight:600;line-height:1.2;overflow:hidden}.mname small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:2px}
+.spk{width:64px;height:24px}.mpct{text-align:right;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}.mchev{color:var(--mute);font-size:20px;transition:transform .2s}.mrow.open .mchev{transform:rotate(90deg)}
+.mdetail{padding:6px 0 12px;border-bottom:1px solid var(--line)}.mdetail .fig,.mdetail svg{height:170px}
 </style>
 </head>
 <body>
@@ -379,12 +394,14 @@ html.kb nav{visibility:hidden;pointer-events:none}
     <div class="mute small" id="bw-note"></div>
   </div>
   <div class="card">
-    <div class="row"><h3>Strength</h3><span class="sp"></span><span class="mute small" id="lift-unit">Strength index</span></div>
-    <div class="row" id="lift-range" style="gap:6px;margin:8px 0 0"></div>
-    <div id="si-head" style="margin:8px 0 2px"></div>
-    <div class="chips" id="lift-chips" style="margin:10px 0"></div>
+  <div id="mus-card">
+    <div class="row"><h3>Strength</h3><span class="sp"></span><div class="seg" id="lift-range"></div><span id="lift-unit" hidden></span></div>
+    <div class="mtabs" id="mus-tabs"></div>
+    <div id="si-head"></div>
+    <div class="chips" id="lift-chips" hidden></div>
     <div class="fig" id="lift-fig"><svg></svg></div>
-    <div class="mute small" id="lift-note"></div>
+    <div class="mute small lnote" id="lift-note"></div>
+    <div id="mus-body"></div>
   </div>
   <div class="card cardio-card" id="cardio"></div>
   <div class="card" id="run-card" hidden>

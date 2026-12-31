@@ -824,31 +824,32 @@ function fixSides(h){if(h.length<3) return h; return h.map((p,i)=>{const nb=[...
 function smoothLift(h){h=fixSides(h); if(h.length<2) return h; const o=h.map(p=>({...p,raw:p.v}));
   for(let i=o.length-1;i>0;i--){const wk=Math.max(1,(T(h[i].d)-T(h[i-1].d))/(7*864e5)), r=h[i].v/h[i-1].v, cap=1.05+0.01*wk;
     const step=r>cap?1+0.01*Math.min(wk,4):r<0.88?1:r; o[i-1].v=o[i].v/step; o[i-1].sm=o[i-1].sm||Math.abs(step-r)>1e-9} return o}
-function strengthIndex(from){const S={}; for(const id of liftIds()){const h=liftSeries(id); if(!h.length) continue; const pre=from?h.filter(p=>p.d<from).pop():null, inr=from?h.filter(p=>p.d>=from):h; if(!inr.length&&!pre) continue; S[id]={base:(pre||inr[0]).v,pre,h:inr}}
+function strengthIndex(from,only){const S={}; for(const id of only||liftIds()){const h=liftSeries(id); if(!h.length) continue; const pre=from?h.filter(p=>p.d<from).pop():null, inr=from?h.filter(p=>p.d>=from):h; if(!inr.length&&!pre) continue; S[id]={base:(pre||inr[0]).v,pre,h:inr}}
   const dates=[...new Set(Object.values(S).flatMap(x=>x.h.map(p=>p.d)))].sort(); const out=[];
   if(from&&Object.values(S).some(x=>x.pre)&&(!dates.length||dates[0]>from)) out.push({d:from,v:100,n:Object.values(S).filter(x=>x.pre).length});
   for(const d of dates){const r=[]; for(const x of Object.values(S)){if(!x.pre&&x.h[0].d>d) continue; let cur=x.pre||x.h[0]; for(const p of x.h){if(p.d<=d) cur=p; else break} r.push(cur.v/x.base)}
     r.sort((a,b)=>a-b); const t=r.length>4?r.slice(1,-1):r; out.push({d,v:100*t.reduce((a,b)=>a+b,0)/t.length,n:r.length})}
   return out}
 const liftChange=(id,from)=>{let h=liftSeries(id); if(from){const pre=h.filter(p=>p.d<from).pop(); h=[...(pre?[pre]:[]),...h.filter(p=>p.d>=from)]} return h.length>1?(h[h.length-1].v/h[0].v-1)*100:null};
-function renderLiftChips(){const ids=liftIds(); if(liftSel!=="all"&&!ids.includes(liftSel)) liftSel="all";
-  const ch=Object.fromEntries(ids.map(id=>[id,liftChange(id,liftRange==="year"?today().slice(0,4)+"-01-01":null)])); const order=[...ids].sort((a,b)=>(ch[b]??-1e9)-(ch[a]??-1e9));
+function renderLiftChips(){liftSel="all"; renderMuscles(); return; const ids=liftIds();
+  const ch=Object.fromEntries(ids.map(id=>[id,liftChange(id,liftRange==="year"?addD(today(),-91):null)])); const order=[...ids].sort((a,b)=>(ch[b]??-1e9)-(ch[a]??-1e9));
   $("#lift-chips").innerHTML=(ids.length?`<button class="chip${liftSel==="all"?" on":""}" data-lift="all">Overall</button>`:"")+order.map(id=>`<button class="chip${id===liftSel?" on":""}" data-lift="${esc(id)}">${esc(nameOf(id))}${ch[id]!=null?` <span style="opacity:.7;font-weight:500">${ch[id]>=0?"+":""}${fmt(ch[id],0)}%</span>`:""}</button>`).join("")}
 function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H=svg.clientHeight||220,pad={l:38,r:10,t:10,b:22};
-  const all=liftSel==="all"; $("#lift-unit").textContent=all?(liftRange==="year"?"100 = where you ended last year":"Strength index · start = 100"):"est. 1-rep max, lb";
-  const yr=today().slice(0,4)+"-01-01", from=liftRange==="year"?yr:null;
-  $("#lift-range").innerHTML=[["year","This year"],["all","All time"]].map(([k,l])=>`<button class="chip${liftRange===k?" on":""}" data-lr="${k}" style="min-height:28px;padding:0 12px;font-size:13px">${l}</button>`).join("");
-  if(all){const si=strengthIndex(from); if(!si.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your strength index</text>`; $("#si-head").innerHTML=""; $("#lift-note").textContent=""; return}
+  const all=liftSel==="all"; $("#lift-unit").textContent="";
+  const from=liftRange==="year"?addD(today(),-91):null;
+  $("#lift-range").innerHTML=[["year","3 months"],["all","All time"]].map(([k,l])=>`<button class="chip${liftRange===k?" on":""}" data-lr="${k}" style="min-height:28px;padding:0 12px;font-size:13px">${l}</button>`).join("");
+  if(all){const ov=strengthIndex(from), grp=musSel&&musSel!=="All"?(groupLifts().find(g=>g.m===musSel)||{}).ids:null, si=grp?strengthIndex(from,grp):ov; if(!si.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your strength index</text>`; $("#si-head").innerHTML=""; $("#lift-note").textContent=""; return}
     const last=si[si.length-1], m30=si.filter(p=>T(p.d)<=T(last.d)-30*864e5).pop();
-    $("#si-head").innerHTML=`<span style="font:700 40px/1 var(--display,inherit)">${fmt(last.v,0)}</span> <span class="mute">${last.v>=100?"+":""}${fmt(last.v-100,0)}% ${from?"this year":"since you started"}${m30?` · ${last.v-m30.v>=0?"+":""}${fmt(last.v-m30.v,1)} pts in 30 days`:""}</span>`;
-    const vs=si.map(p=>p.v), lo=Math.floor(Math.min(96,...vs)/5)*5, hi=lo+Math.max(20,Math.ceil((Math.max(104,...vs)-lo)/20)*20);
-    const t0=T(si[0].d),t1=Math.max(T(last.d),t0+14*864e5); const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b);
+    const chg=last.v-si[0].v; $("#si-head").innerHTML=`<div class="si-big ${pctCls(chg)}">${pctTxt(chg)}</div><div class="si-sub">${grp?esc(musSel):"Overall"} · ${from?"last 3 months":"since you started"}${m30?` · ${last.v-m30.v>=0?"+":""}${fmt(last.v-m30.v,1)} in 30 days`:""}</div>`;
+    const vs=[...si,...(grp?ov:[])].map(p=>p.v), lo=Math.floor(Math.min(98,...vs)/2)*2, hi=Math.max(lo+8,Math.ceil(Math.max(102,...vs)/2)*2);
+    const t0=Math.min(T(si[0].d),grp&&ov.length?T(ov[0].d):Infinity),t1=Math.max(T(last.d),grp&&ov.length?T(ov[ov.length-1].d):0,t0+14*864e5); const X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b);
     const line=si.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.v)}`).join(" ");
     svg.innerHTML=axes(W,H,pad,lo,hi,ticks(lo,hi,4,0))+`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--mute)" stroke-dasharray="3 4" opacity=".6"/>`
-      +`<path d="${line} L${X(T(last.d))},${H-pad.b} L${X(t0)},${H-pad.b} Z" fill="var(--red)" opacity=".10"/><path d="${line}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`
+      +(grp&&ov.length>1?`<path d="${ov.map((p,i)=>`${i?"L":"M"}${X(T(p.d))},${Y(p.v)}`).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="1.5" opacity=".55"/>`:"")
+      +`<path d="${line} L${X(T(last.d))},${H-pad.b} L${X(T(si[0].d))},${H-pad.b} Z" fill="var(--red)" opacity=".10"/><path d="${line}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`
       +`<circle cx="${X(T(last.d))}" cy="${Y(last.v)}" r="4.5" fill="var(--red)"/>`
       +`<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mute)">${fmtD(si[0].d)}</text><text x="${W-pad.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(last.d)}</text>`;
-    $("#lift-note").textContent=`Average of ${last.n} lifts, each measured against its own first session. Tap a lift to see it on its own.`; return}
+    $("#lift-note").innerHTML=grp?`<span class="lg red"></span>${esc(musSel)} <span class="lg grey"></span>Overall`:`Average of ${last.n} lifts, each measured against its own first session (start = 100).`; return}
   $("#si-head").innerHTML="";
   if(!liftSel){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log a session to see your lifts</text>`;$("#lift-note").textContent="";return}
   let h=history(liftSel).map(x=>({d:x.date,v:best(x.sets)})); if(from){const pre=h.filter(p=>p.d<from).pop(), inr=h.filter(p=>p.d>=from); h=inr.length?(pre?[{d:from,v:pre.v},...inr]:inr):(pre?[pre]:h)}
@@ -861,6 +862,33 @@ function drawLift(){const svg=$("#lift-fig svg"); const W=svg.clientWidth||320,H
   const ch=h.length>1?(h[h.length-1].v/h[0].v-1)*100:0;
   $("#lift-note").textContent=h.length>1?`${ch>=0?"+":""}${fmt(ch,0)}% since ${fmtD(h[0].d)} across ${h.length} sessions.`:"One session so far."}
 $("#lift-range")&&$("#lift-range").addEventListener("click",e=>{const b=e.target.closest("[data-lr]"); if(!b) return; liftRange=b.dataset.lr; renderLiftChips(); drawLift()});
+const MUS=[["Chest",/chest|pec_fly|pec fly|bench press|smith_press|dips|fly/i],["Back",/row|pulldown|pull-up|pullup|lat |back_ext|back ext|straight.arm|pushdown_back/i],["Shoulders",/ohp|shoulder|lateral|rev_pec|reverse pec|face.pull|rear delt|cuff/i],
+  ["Arms",/curl(?!.*leg)|preacher|pushdown|tricep|overhead_ext|extension.*(tri|over)|wrist/i],["Legs",/squat|leg_|leg |press_leg|hack|calf|adductor|lunge/i],["Glutes",/hip_thrust|hip thrust|glute|abductor|kickback/i],["Core",/crunch|plank|core|ab /i]];
+function muscleOf(id){const key=id+" "+nameOf(id); if(/leg_curl|leg curl/i.test(key)) return "Legs"; if(/tricep|bicep|curl|overhead.?ext|preacher/i.test(key)) return "Arms"; for(const [m,re] of MUS) if(re.test(key)) return m; return "Other"}
+let musSel=null, musOpen=null;
+function groupLifts(){const g={}; for(const id of liftIds()){const m=muscleOf(id); (g[m]=g[m]||[]).push(id)} return [...MUS.map(x=>x[0]),"Other"].filter(m=>g[m]).map(m=>({m,ids:g[m]}))}
+function plot(svg,pts,col,{base,unit}={}){const W=svg.clientWidth||320,H=svg.clientHeight||160,pad={l:34,r:8,t:8,b:20}; if(pts.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="13">One session so far</text>`; return}
+  const vs=pts.map(p=>p.v); let lo=Math.min(...vs,base??Infinity), hi=Math.max(...vs,base??-Infinity); const pd=(hi-lo)*.12||2; lo=Math.floor(lo-pd); hi=Math.ceil(hi+pd);
+  const t0=T(pts[0].d),t1=Math.max(T(pts[pts.length-1].d),t0+14*864e5), X=t=>pad.l+(t-t0)/(t1-t0)*(W-pad.l-pad.r), Y=v=>pad.t+(1-(v-lo)/((hi-lo)||1))*(H-pad.t-pad.b), L=pts[pts.length-1];
+  const line=pts.map((p,i)=>`${i?"L":"M"}${X(T(p.d)).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  svg.innerHTML=axes(W,H,pad,lo,hi,ticks(lo,hi,3,0))+(base!=null?`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--mute)" stroke-dasharray="3 4" opacity=".5"/>`:"")
+    +`<path d="${line} L${X(T(L.d))},${H-pad.b} L${X(t0)},${H-pad.b} Z" fill="${col}" opacity=".10"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`+(pts.length<25?pts.map(p=>`<circle cx="${X(T(p.d))}" cy="${Y(p.v)}" r="3" fill="${col}"/>`).join(""):`<circle cx="${X(T(L.d))}" cy="${Y(L.v)}" r="4" fill="${col}"/>`)
+    +`<text x="${pad.l}" y="${H-5}" font-size="11" fill="var(--mute)">${fmtD(pts[0].d)}</text><text x="${W-pad.r}" y="${H-5}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtD(L.d)}</text>`}
+function spark(pts,col){if(pts.length<2) return `<svg class="spk"></svg>`; const vs=pts.map(p=>p.v), lo=Math.min(...vs), hi=Math.max(...vs), t0=T(pts[0].d), t1=T(pts[pts.length-1].d)||t0+1;
+  return `<svg class="spk" viewBox="0 0 64 24"><path d="${pts.map((p,i)=>`${i?"L":"M"}${(2+(T(p.d)-t0)/((t1-t0)||1)*60).toFixed(1)},${(21-(p.v-lo)/((hi-lo)||1)*18).toFixed(1)}`).join("")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
+const pctTxt=v=>v==null?"–":`${v>=0?"+":""}${fmt(v,v!==0&&Math.abs(v)<10?1:0)}%`, pctCls=v=>v==null?"":v>0.5?"up":v<-0.5?"dn":"";
+function liftPts(id,from){let h=liftSeries(id); if(from){const pre=h.filter(p=>p.d<from).pop(); h=[...(pre?[{d:from,v:pre.v}]:[]),...h.filter(p=>p.d>=from)]} return h}
+function renderMuscles(){const box=$("#mus-card"); if(!box) return; const G=groupLifts(); box.hidden=!G.length; if(!G.length) return;
+  const from=liftRange==="year"?addD(today(),-91):null, gi=Object.fromEntries(G.map(g=>[g.m,strengthIndex(from,g.ids)]));
+  const gch=m=>{const x=gi[m]; return x&&x.length>1?x[x.length-1].v-x[0].v:null};
+  if(!musSel||(musSel!=="All"&&!G.some(g=>g.m===musSel))) musSel="All"; const ov=strengthIndex(from), och=ov.length>1?ov[ov.length-1].v-ov[0].v:null;
+  $("#mus-tabs").innerHTML=`<button class="mtab${musSel==="All"?" on":""}" data-mus="All"><b>All</b><span class="${pctCls(och)}">${pctTxt(och)}</span></button>`+G.map(x=>`<button class="mtab${x.m===musSel?" on":""}" data-mus="${esc(x.m)}"><b>${x.m}</b><span class="${pctCls(gch(x.m))}">${pctTxt(gch(x.m))}</span></button>`).join("");
+  if(musSel==="All"){$("#mus-body").innerHTML=`<div class="mlist">${G.map(x=>`<button class="mrow" data-mus="${esc(x.m)}"><span class="mname">${x.m}<small>${x.ids.length} lift${x.ids.length>1?"s":""}</small></span>${spark(gi[x.m]||[],"var(--red)")}<span class="mpct ${pctCls(gch(x.m))}">${pctTxt(gch(x.m))}</span><span class="mchev">›</span></button>`).join("")}</div>`; return}
+  const g=G.find(x=>x.m===musSel); const rows=g.ids.map(id=>({id,pts:liftPts(id,from),ch:liftChange(id,from)})).sort((a,b)=>(b.ch??-1e9)-(a.ch??-1e9));
+  $("#mus-body").innerHTML=`<div class="mlist">${rows.map(r=>{const last=r.pts[r.pts.length-1]; return `<button class="mrow${musOpen===r.id?" open":""}" data-mrow="${esc(r.id)}"><span class="mname">${esc(nameOf(r.id))}<small>${last?`${fmt(toU(last.v),0)} ${WU()} est. max`:""}</small></span>${spark(r.pts,"var(--steel)")}<span class="mpct ${pctCls(r.ch)}">${pctTxt(r.ch)}</span><span class="mchev">›</span></button>${musOpen===r.id?`<div class="mdetail"><div class="fig"><svg id="mrow-fig"></svg></div><div class="mute small">${r.pts.length>1?`${pctTxt(r.ch)} since ${fmtD(r.pts[0].d)} across ${r.pts.length} sessions · est. 1-rep max, ${WU()}`:"One session so far."}</div></div>`:""}`}).join("")}</div>`;
+  requestAnimationFrame(()=>{const o=$("#mrow-fig"); if(o&&musOpen) plot(o,liftPts(musOpen,from).map(p=>({d:p.d,v:toU(p.v)})),"var(--steel)")})}
+$("#mus-card")&&$("#mus-card").addEventListener("click",e=>{const t=e.target.closest("[data-mus]"); if(t){musSel=t.dataset.mus; musOpen=null; renderMuscles(); drawLift(); const tb=$(`#mus-tabs [data-mus="${musSel}"]`); if(tb) tb.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"}); return}
+  const r=e.target.closest("[data-mrow]"); if(r){musOpen=musOpen===r.dataset.mrow?null:r.dataset.mrow; renderMuscles()}});
 $("#lift-chips").addEventListener("click",e=>{const b=e.target.closest("[data-lift]"); if(!b) return; liftSel=b.dataset.lift; renderLiftChips(); drawLift()});
 new ResizeObserver(()=>{if(me&&$("#v-progress").classList.contains("on")){drawBW();drawLift()}}).observe($("#bw-fig"));
 
