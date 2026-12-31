@@ -171,6 +171,14 @@ input{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1
 .sets{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 48px;gap:8px;align-items:center;margin-top:10px}
 .sets .lab{font-size:12px;color:var(--mute);text-transform:none}
 .setn{font-family:"Barlow Condensed";font-size:20px;color:var(--mute);text-align:center}
+button.setn{background:none;border:0;padding:0;min-height:44px;width:28px;position:relative}
+button.setn.has::after{content:"";position:absolute;right:1px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--steel)}
+.snote{grid-column:2/-1;margin:-4px 0 2px;background:none;border:0;padding:0 2px;min-height:0;text-align:left;font-size:13px;font-weight:500;color:var(--mute);font-style:italic}
+.snote::before{content:"↳ ";font-style:normal}
+.snote-ed{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;margin:-2px 0 4px;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.snote-ed input{min-height:40px;font-size:15px}.snote-ed>button{min-height:40px;padding:0 14px}
+.nchips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.nchips .chip{min-height:30px;padding:0 11px;font-size:13px}
+.tip.lastnote{display:block;width:fit-content;color:var(--mute);font-style:italic;padding:0;margin-top:2px;font-size:13px}
 .tick{min-height:44px;width:48px;padding:0;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:20px;color:var(--mute)}
 .tick.on{background:var(--ok);border-color:var(--ok);color:#fff}
 /* habits */
