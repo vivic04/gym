@@ -456,14 +456,15 @@ function strengthClass(){
     const h=history(id); let est=h.length?best(h[h.length-1].sets):(e[2]?e1rm(e[2],Math.round((e[4]+e[5])/2)):null); if(!est) continue;
     est=realW(id,est);
     if(/each (arm|leg)|one.arm|single/i.test(nm)&&!STD_PER_SIDE.has(k)) est*=2; // one side at a time on a machine whose standard is both sides
-    best_[k]=Math.max(best_[k]||0,est)}
+    if(est>(best_[k]||0)){best_[k]=est; (strengthClass.nm=strengthClass.nm||{})[k]=nm}}
   const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))):[];
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
   ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
   let i=0; while(i<CLASSES.length-1&&score>=CLASSES[i+1][0]) i++;
   const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.5;
   return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.5)/1.5)),i,n:ratios.length,
-    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))]))};
+    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))])),
+    det:Object.entries(best_).map(([k,est])=>{const tg=STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67); return {k,name:strengthClass.nm[k],est,target:tg,r:est/tg}}).sort((a,b)=>b.r-a.r)};
 }
 
 /* ---------- rest timer between sets ---------- */
@@ -1436,6 +1437,10 @@ function wrapSlides(Q){const st=wrapStats(Q), v=wrapVerdict(st), u=WU(), done=Q.
   if(st.top.length){const mx=st.top[0].chg; S.push({c:"pink",html:`${a(`<div class="w-k">Your top lifts</div>`)}${a(`<div class="w-h2">${esc(st.top[0].name)}</div><div class="w-lab">${fmt(toU(st.top[0].from),0)} → ${fmt(toU(st.top[0].to),0)} ${u} (best set, estimated)</div>`,.15,"pop")}<div class="w-race">${st.top.map((l,i)=>`<div class="a" style="--d:${.5+i*.15}s"><span>${i+1}. ${esc(l.name)}</span><b>+${fmt(l.chg*100,0)}%</b><i style="--w:${Math.max(8,l.chg/mx*100)}%;--d:${.6+i*.15}s"></i></div>`).join("")}</div>`})}
   if(st.bw||st.runs||st.sleep!=null) S.push({c:"orange",html:`${a(`<div class="w-k">Body & engine</div>`)}${st.bw?a(`<div class="w-big">${wN(st.bw.chg,1,st.bw.chg>=0?"+":""," kg")}</div><div class="w-lab">bodyweight, ${fmt(st.bw.from,1)} → ${fmt(st.bw.to,1)}</div>`,.15)+a(wLine(se.bw,"#1a1205",120),.25):""}<div class="w-row">${st.runs?a(`<div class="w-mid">${wN(st.km,1)}</div><div class="w-lab">km run</div>`,1):""}${st.vo2?a(`<div class="w-mid">${wN(st.vo2.to,1)}</div><div class="w-lab">VO2 max${st.vo2.to!==st.vo2.from?` (from ${fmt(st.vo2.from,1)})`:""}</div>`,1.15):""}${st.sleep!=null?a(`<div class="w-mid">${wN(st.sleep,1,""," h")}</div><div class="w-lab">sleep</div>`,1.3):""}</div>`});
   if(st.food) S.push({c:"violet",html:`${a(`<div class="w-k">Fuel</div>`)}<div class="w-ringbox">${a(wRing(st.food.protein,"#c6f432"),.15)}<div class="w-ringt">${a(`<div class="w-mid">${wN(st.food.protein*100,0,"","%")}</div>`,.3)}</div></div>${a(`<div class="w-lab" style="text-align:center">of logged days hit protein</div>`,.4)}<div class="w-row">${st.food.kcalRatio?a(`<div class="w-mid">${wN(st.food.kcalRatio*100,0,"","%")}</div><div class="w-lab">of calorie target</div>`,1):""}${a(`<div class="w-mid">${wN(st.food.fiber,0,""," g")}</div><div class="w-lab">fiber a day</div>`,1.15)}</div>`});
+  const C=strengthClass(); if(C.det&&C.det.length>=4){const up=C.det.slice(0,3), dn=C.det.slice(-3).reverse(), mx=Math.max(1.6,...up.map(x=>x.r));
+    const bar=(x,i,cls,d0)=>`<div class="a w-vs ${cls}" style="--d:${d0+i*.12}s"><div class="w-vsn"><span>${esc(x.name)}</span><b>${fmt(x.r*100,0)}%</b></div><div class="w-vsb"><i style="--w:${Math.min(100,x.r/mx*100)}%;--d:${d0+.1+i*.12}s"></i><em style="left:${100/mx}%"></em></div>${cls==="dn"?`<small>+${fmt(Math.max(0,Math.ceil(toU(x.target-x.est)/5)*5),0)} ${u} to intermediate</small>`:""}</div>`;
+    S.push({c:"navy",html:`${a(`<div class="w-k">You vs lifters your weight</div>`)}${a(`<div class="w-h2">${C.name}</div><div class="w-lab">Stronger than ~${fmt(pctOf(C.score),0)}% of lifters</div>`,.15)}
+      ${a(`<div class="w-cap">${up[0].r>=1?"Ahead":"Strongest"} <span style="float:right;text-transform:none;letter-spacing:0">| = intermediate</span></div>`,.3)}${up.map((x,i)=>bar(x,i,"up",.35)).join("")}${a(`<div class="w-cap" style="margin-top:14px">Needs work</div>`,.8)}${dn.map((x,i)=>bar(x,i,"dn",.85)).join("")}`})}
   S.push({c:"lime",html:`${a(`<div class="w-k">Your lifter type</div>`)}${a(`<div class="w-emoji">${ty[1]}</div>`,.2,"spin")}${a(`<div class="w-h2">${ty[2]}</div>`,.6,"pop")}${a(`<p class="w-p">${esc(ty[3])}</p>`,.9)}`});
   S.push({c:"teal",html:`${a(`<div class="w-k">Where you grew</div>`)}<div class="w-cards">${(v.up.length?v.up:["Logging started. Next quarter has a baseline to beat"]).map((x,i)=>`<div class="a up" style="--d:${.15+i*.12}s">↑ ${esc(x)}</div>`).join("")}${v.down.map((x,i)=>`<div class="a dn" style="--d:${.3+(v.up.length+i)*.12}s">→ ${esc(x)}</div>`).join("")}</div>`});
   S.push({c:"red",html:`${a(`<div class="w-k">Try this next quarter</div>`)}<div class="w-tips">${v.tips.map(([t,b],i)=>`<div class="a" style="--d:${.15+i*.15}s"><b>${esc(t)}</b><p>${esc(b)}</p></div>`).join("")}</div>`});
