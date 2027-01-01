@@ -820,7 +820,7 @@ function renderProgress(){const g=growth(); const bw=sortedDays().filter(d=>db.d
   const weeks=Math.max(1,(Date.now()-new Date((sortedDays()[0]||today())+"T12:00"))/6048e5);
   $("#stats").innerHTML=[[g.sessions,"sessions"],[(g.gain>=0?"+":"")+fmt(g.gain*100,0)+"%","strength"],[change==null?"—":(change>=0?"+":"")+fmt(change,1)+" kg","bodyweight"]]
     .map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
-  drawBW(); renderLiftChips(); drawLift(); renderCardio();
+  drawBW(); renderLiftChips(); drawLift(); renderCardio(); renderWrapBtn();
   const runs=runDays().reverse(); const rc=$("#run-card"); rc.hidden=!runs.length;
   if(runs.length){const longest=Math.max(0,...runs.map(d=>db.days[d].run.km||0)); const step=runStep();
     $("#run-stats").innerHTML=[[runs.length,"runs"],[longest?fmt(longest,1)+" km":"—","longest"],[`${step+1}/${RP().length}`,"plan"]].map(([n,l])=>`<div class="stat"><div class="num">${n}</div><div class="mute small">${l}</div></div>`).join("");
@@ -1455,7 +1455,7 @@ function wrapSlides(Q){const st=wrapStats(Q), v=wrapVerdict(st), u=WU(), done=Q.
   return {S,st,v}}
 let wrapI=0, wrapN=0, wrapT=null, wrapHold=0, wrapLeft=0, wrapStart=0; const WDUR=7000;
 function openWrap(Q){const {S,st,v}=wrapSlides(Q); wrapI=0; wrapN=S.length;
-  db.wraps=db.wraps||{}; const w=db.wraps[Q.key]||{}; w.seen=true; if(Q.to<today()||!w.final){w.stats=st; w.verdict=v; w.at=new Date().toISOString(); if(Q.to<today()) w.final=true} db.wraps[Q.key]=w; persist();
+  db.wraps=db.wraps||{}; const w=db.wraps[Q.key]||{}; w.seen=true; if(Q.to<today()) w.seenDone=true; if(Q.to<today()||!w.final){w.stats=st; w.verdict=v; w.at=new Date().toISOString(); if(Q.to<today()) w.final=true} db.wraps[Q.key]=w; persist();
   let el=$("#wrap"); if(!el){el=document.createElement("div"); el.id="wrap"; document.body.appendChild(el)}
   el.innerHTML=`<div class="w-bars">${S.map(()=>`<i><b></b></i>`).join("")}</div><button class="w-x" id="wrap-close" aria-label="Close">✕</button>${S.map((s,i)=>`<section class="w-s c-${s.c}" data-i="${i}"${s.last?' data-last="1"':""}><div class="w-in">${s.html}</div></section>`).join("")}`;
   el.classList.add("on"); document.documentElement.style.overflow="hidden"; wrapGo(0)}
@@ -1470,10 +1470,16 @@ function closeWrap(){clearTimeout(wrapT); const el=$("#wrap"); if(el) el.classLi
 document.addEventListener("pointerdown",e=>{if(!e.target.closest("#wrap")||e.target.closest("button")) return; wrapHold=Date.now(); clearTimeout(wrapT); wrapLeft=Math.max(300,wrapLeft-(Date.now()-wrapStart)); $("#wrap").classList.add("hold")});
 document.addEventListener("pointerup",e=>{if(!wrapHold) return; const held=Date.now()-wrapHold; wrapHold=0; const w=$("#wrap"); if(!w||!w.classList.contains("on")) return; w.classList.remove("hold");
   if(held>250){wrapTimer(wrapLeft); return} if(e.target.closest("button")) return; const x=e.clientX/innerWidth; wrapGo(x<0.3?wrapI-1:Math.min(wrapN-1,wrapI+1))});
-document.addEventListener("click",e=>{const el=e.target.closest("#wrap"); if(!el) {if(e.target.closest("#wrap-open")) openWrap(qOf(today())); return}
+const wrapDefault=()=>{const c=qOf(today()), p=prevQ(today()); return T(today())-T(c.from)<=21*864e5&&sortedDays().some(d=>d>=p.from&&d<=p.to&&db.days[d].done)?p:c};
+function wrapQuarters(){const out=[], seen=new Set(); for(const d of sortedDays()) if(db.days[d].done){const q=qOf(d); if(!seen.has(q.key)){seen.add(q.key); out.push(q)}} const c=qOf(today()); if(!seen.has(c.key)) out.push(c); return out.reverse()}
+function renderWrapBtn(){const b=$("#wrap-open"); if(!b||!db) return; const D=wrapDefault(); b.dataset.q=D.key; b.textContent=`✨ ${qName(D)} ${D.to<today()?"review":"so far"}`;
+  const qs=wrapQuarters().filter(q=>q.key!==D.key); let row=$("#wrap-more"); if(!row){row=document.createElement("div"); row.id="wrap-more"; row.className="chips"; row.style.cssText="justify-content:center;margin:-2px 0 10px"; b.after(row)}
+  row.innerHTML=qs.map(q=>`<button class="chip" data-wrapq="${q.key}">${qName(q)}</button>`).join(""); row.hidden=!qs.length}
+const qByKey=k=>{const [y,q]=k.split("-Q"); return qOf(`${y}-${String((q-1)*3+1).padStart(2,"0")}-15`)};
+document.addEventListener("click",e=>{const el=e.target.closest("#wrap"); if(!el) {const o=e.target.closest("#wrap-open,[data-wrapq]"); if(o) openWrap(qByKey(o.dataset.q||o.dataset.wrapq)); return}
   if(e.target.closest("#wrap-close,#wrap-close2")){closeWrap(); return}});
 // pops up once, in the first 3 weeks of a new quarter, for the quarter that just ended (only if there's something to show)
 function maybeWrap(){if(!me||!db) return false; const Q=prevQ(today()); if(T(today())-T(qOf(today()).from)>21*864e5) return false;
-  if(db.wraps&&db.wraps[Q.key]&&db.wraps[Q.key].seen) return false; if(!sortedDays().some(d=>d>=Q.from&&d<=Q.to&&db.days[d].done)) return false; openWrap(Q); return true}
+  if(db.wraps&&db.wraps[Q.key]&&db.wraps[Q.key].seenDone) return false; if(!sortedDays().some(d=>d>=Q.from&&d<=Q.to&&db.days[d].done)) return false; openWrap(Q); return true}
 
 }
