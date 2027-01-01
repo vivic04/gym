@@ -57,6 +57,7 @@ select{font:inherit;font-size:16px;font-weight:600;background:var(--bg);color:va
 .w-bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}.w-bars i b{display:block;height:100%;width:0;background:#fff}
 .w-bars i.done b{width:100%}.w-bars i.run b{animation:wBar var(--t) linear forwards}#wrap.hold .w-bars i.run b{animation-play-state:paused}
 @keyframes wBar{to{width:100%}}
+.w-snd{position:absolute;top:calc(20px + env(safe-area-inset-top));right:56px;z-index:4;background:rgba(0,0,0,.25);color:#fff;border:0;border-radius:20px;min-height:36px;min-width:36px;padding:0 10px;font-size:16px;font-weight:700}.w-snd.wide{font-size:13px;animation:wPulse2 1.6s ease-in-out infinite}@keyframes wPulse2{50%{background:rgba(0,0,0,.45)}}
 .w-x{position:absolute;top:calc(20px + env(safe-area-inset-top));right:12px;z-index:4;background:rgba(0,0,0,.25);color:#fff;border:0;border-radius:20px;min-height:36px;width:36px;font-size:16px}
 .w-s{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:70px 26px 40px;overflow:hidden;--ink:#fff}
 .w-s.on{display:flex}#wrap.hold .w-s *{animation-play-state:paused!important}

@@ -1453,21 +1453,56 @@ function wrapSlides(Q){const st=wrapStats(Q), v=wrapVerdict(st), u=WU(), done=Q.
   const tile=(n,l,c,d)=>`<div class="a w-tile ${c}" style="--d:${d}s"><b>${n}</b><span>${l}</span></div>`;
   S.push({c:"dark",last:1,html:`${a(`<div class="w-k">${qName(Q)} · ${esc(me.name)}</div>`)}<div class="w-tiles">${tile(st.sessions,"workouts","green",.1)}${tile(fmt(Math.round(toU(st.volume)/1000))+"k",u+" lifted","blue",.18)}${tile(st.si?`${st.si.chg>=0?"+":""}${fmt(st.si.chg*100,1)}%`:"–","strength","black",.26)}${tile(st.prs,"PRs","pink",.34)}${tile(st.runs,"runs","orange",.42)}${tile(ty[1],ty[2].replace("The ",""),"lime",.5)}</div><button class="w-btn a" style="--d:.7s" id="wrap-close2">Let's go</button>`});
   return {S,st,v}}
+// ---- music for the review: an original house loop made live with Web Audio (no files, no licensing) ----
+// A minor, 118 BPM: kick, offbeat hats, clap on 2 and 4, rolling bass, pumping chords and a delayed pluck arpeggio.
+// Chords Am F C G (i VI III VII); the drums come in after 2 bars so the intro breathes.
+const WM={BPM:118, CH:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]], ROOT:[45,41,48,43]};
+const mHz=n=>440*Math.pow(2,(n-69)/12);
+function musicGraph(ac,out){const g={ac}, noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate), nd=noise.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1; g.noise=noise;
+  g.bus=ac.createGain(); g.bus.gain.value=.9; g.bus.connect(out);
+  g.pad=ac.createGain(); g.pad.gain.value=.55; const lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=1400; lp.Q.value=.6; g.pad.connect(lp); lp.connect(g.bus);
+  g.dl=ac.createDelay(1); g.dl.delayTime.value=60/WM.BPM*.75; const fb=ac.createGain(); fb.gain.value=.35; const dlp=ac.createBiquadFilter(); dlp.frequency.value=2500; g.dl.connect(dlp); dlp.connect(fb); fb.connect(g.dl); dlp.connect(g.bus);
+  return g}
+function mEnv(ac,node,t,a,peak,d){node.gain.setValueAtTime(0.0001,t); node.gain.exponentialRampToValueAtTime(peak,t+a); node.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
+function mKick(g,t){const ac=g.ac,o=ac.createOscillator(),v=ac.createGain(); o.frequency.setValueAtTime(160,t); o.frequency.exponentialRampToValueAtTime(42,t+.14); mEnv(ac,v,t,.003,1,.32); o.connect(v); v.connect(g.bus); o.start(t); o.stop(t+.4);
+  g.pad.gain.cancelScheduledValues(t); g.pad.gain.setValueAtTime(.12,t); g.pad.gain.linearRampToValueAtTime(.55,t+.22)} // sidechain pump
+function mHit(g,t,type,f,q,peak,d){const ac=g.ac,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),v=ac.createGain(); s.buffer=g.noise; fl.type=type; fl.frequency.value=f; fl.Q.value=q; mEnv(ac,v,t,.002,peak,d); s.connect(fl); fl.connect(v); v.connect(g.bus); s.start(t,Math.random()*.5); s.stop(t+d+.05)}
+function mTone(g,t,n,dur,type,peak,dest,cut){const ac=g.ac,o=ac.createOscillator(),v=ac.createGain(); o.type=type; o.frequency.value=mHz(n); let node=o; if(cut){const f=ac.createBiquadFilter(); f.frequency.setValueAtTime(cut*2.5,t); f.frequency.exponentialRampToValueAtTime(cut,t+dur); o.connect(f); node=f}
+  mEnv(ac,v,t,.008,peak,dur); node.connect(v); v.connect(dest||g.bus); o.start(t); o.stop(t+dur+.05)}
+// one 16th step: s = absolute step count since the start
+function musicStep(g,s,t){const st=60/WM.BPM/4, bar=Math.floor(s/16), i=s%16, c=bar%4, drums=bar>=2;
+  if(i===0) for(const n of WM.CH[c]) for(const det of [-6,6]){const ac=g.ac,o=ac.createOscillator(),v=ac.createGain(); o.type="sawtooth"; o.frequency.value=mHz(n); o.detune.value=det; v.gain.setValueAtTime(0.0001,t); v.gain.exponentialRampToValueAtTime(.05,t+.3); v.gain.setValueAtTime(.05,t+st*15); v.gain.exponentialRampToValueAtTime(0.0001,t+st*16.5); o.connect(v); v.connect(g.pad); o.start(t); o.stop(t+st*17)}
+  if(drums&&i%4===0) mKick(g,t);
+  if(drums&&i%4===2) mHit(g,t,"highpass",8000,.7,.22,.05);
+  if(drums&&i%2===1) mHit(g,t,"highpass",10000,.7,.06,.025);
+  if(drums&&(i===4||i===12)) mHit(g,t,"bandpass",1600,.8,.5,.16);
+  if(i%4===2||i%4===3) mTone(g,t,WM.ROOT[c]+(i%8===7?12:0),st*.9,"sawtooth",.22,null,380);
+  if(bar>=1&&i%2===0){const ch=WM.CH[c], n=[ch[0],ch[1],ch[2],ch[1]+12][(i/2)%4]+12; mTone(g,t,n,st*1.2,"square",.045,g.dl); mTone(g,t,n,st*1.2,"square",.05,null,2200)}}
+const music={ac:null,on:false,timer:null};
+function musicStart(){if(music.on) return; try{const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; music.ac=music.ac||new AC(); const ac=music.ac; if(ac.state==="suspended") ac.resume();
+  music.master=ac.createGain(); music.master.gain.setValueAtTime(0.0001,ac.currentTime); music.master.gain.exponentialRampToValueAtTime(.8,ac.currentTime+1.2); music.master.connect(ac.destination);
+  const g=musicGraph(ac,music.master); let s=0, next=ac.currentTime+.08; const st=60/WM.BPM/4; music.on=true;
+  music.timer=setInterval(()=>{while(next<ac.currentTime+.25){musicStep(g,s++,next); next+=st}},50)}catch(e){music.on=false}}
+function musicStop(){if(!music.on) return; music.on=false; clearInterval(music.timer); const m=music.master, ac=music.ac; try{m.gain.cancelScheduledValues(ac.currentTime); m.gain.setValueAtTime(m.gain.value||.5,ac.currentTime); m.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+.6); setTimeout(()=>m.disconnect(),700)}catch(e){}}
+const soundOn=()=>LS.get("gym.wrapsound",1)!==0;
+function syncSoundBtn(){const b=$("#wrap-snd"); if(b){const live=music.on&&music.ac&&music.ac.state==="running"; b.textContent=soundOn()?(live?"♪":"♪ Tap for sound"):"♪̸"; b.classList.toggle("wide",soundOn()&&!live); b.setAttribute("aria-label",soundOn()?"Sound on":"Sound off")}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden) musicStop()});
 let wrapI=0, wrapN=0, wrapT=null, wrapHold=0, wrapLeft=0, wrapStart=0; const WDUR=7000;
 function openWrap(Q){const {S,st,v}=wrapSlides(Q); wrapI=0; wrapN=S.length;
   db.wraps=db.wraps||{}; const w=db.wraps[Q.key]||{}; w.seen=true; if(Q.to<today()) w.seenDone=true; if(Q.to<today()||!w.final){w.stats=st; w.verdict=v; w.at=new Date().toISOString(); if(Q.to<today()) w.final=true} db.wraps[Q.key]=w; persist();
   let el=$("#wrap"); if(!el){el=document.createElement("div"); el.id="wrap"; document.body.appendChild(el)}
-  el.innerHTML=`<div class="w-bars">${S.map(()=>`<i><b></b></i>`).join("")}</div><button class="w-x" id="wrap-close" aria-label="Close">✕</button>${S.map((s,i)=>`<section class="w-s c-${s.c}" data-i="${i}"${s.last?' data-last="1"':""}><div class="w-in">${s.html}</div></section>`).join("")}`;
-  el.classList.add("on"); document.documentElement.style.overflow="hidden"; wrapGo(0)}
+  el.innerHTML=`<div class="w-bars">${S.map(()=>`<i><b></b></i>`).join("")}</div><button class="w-x" id="wrap-close" aria-label="Close">✕</button><button class="w-snd" id="wrap-snd"></button>${S.map((s,i)=>`<section class="w-s c-${s.c}" data-i="${i}"${s.last?' data-last="1"':""}><div class="w-in">${s.html}</div></section>`).join("")}`;
+  el.classList.add("on"); document.documentElement.style.overflow="hidden"; wrapGo(0); if(soundOn()) musicStart(); syncSoundBtn(); setTimeout(syncSoundBtn,400)}
 function wrapCount(sec){for(const el of sec.querySelectorAll("[data-n]")){const v=+el.dataset.n, dec=+el.dataset.dec, pre=el.dataset.pre, suf=el.dataset.suf, d0=parseFloat(getComputedStyle(el.closest(".a")||el).getPropertyValue("--d"))||0, t0=performance.now()+d0*1000+150;
   const step=t=>{const k=Math.max(0,Math.min(1,(t-t0)/1100)), e=1-Math.pow(1-k,3); el.textContent=pre+fmt(v*e,dec)+suf; if(k<1&&sec.classList.contains("on")) requestAnimationFrame(step)}; el.textContent=pre+fmt(0,dec)+suf; requestAnimationFrame(step)}}
 function wrapTimer(ms){clearTimeout(wrapT); const sec=$$("#wrap .w-s")[wrapI]; if(!sec||sec.dataset.last) return; wrapStart=Date.now(); wrapLeft=ms; wrapT=setTimeout(()=>wrapGo(wrapI+1),ms)}
 function wrapGo(i){if(i>=wrapN) return; wrapI=Math.max(0,i); const secs=$$("#wrap .w-s"); secs.forEach((s,k)=>{s.classList.remove("on"); if(k===wrapI){void s.offsetWidth; s.classList.add("on"); wrapCount(s)}});
   $$("#wrap .w-bars i").forEach((b,k)=>{b.classList.toggle("done",k<wrapI); b.classList.remove("run","paused"); if(k===wrapI){void b.offsetWidth; b.style.setProperty("--t",(secs[k].dataset.last?0.3:WDUR/1000)+"s"); b.classList.add("run")}});
   $("#wrap").classList.remove("hold"); wrapTimer(WDUR)}
-function closeWrap(){clearTimeout(wrapT); const el=$("#wrap"); if(el) el.classList.remove("on"); document.documentElement.style.overflow=""}
+function closeWrap(){musicStop(); clearTimeout(wrapT); const el=$("#wrap"); if(el) el.classList.remove("on"); document.documentElement.style.overflow=""}
 // hold to pause (like stories), tap left third to go back, anywhere else to go on
-document.addEventListener("pointerdown",e=>{if(!e.target.closest("#wrap")||e.target.closest("button")) return; wrapHold=Date.now(); clearTimeout(wrapT); wrapLeft=Math.max(300,wrapLeft-(Date.now()-wrapStart)); $("#wrap").classList.add("hold")});
+document.addEventListener("pointerdown",e=>{if(e.target.closest("#wrap")&&soundOn()&&music.ac&&music.ac.state!=="running"){music.ac.resume().then(syncSoundBtn).catch(()=>{})}
+  if(!e.target.closest("#wrap")||e.target.closest("button")) return; wrapHold=Date.now(); clearTimeout(wrapT); wrapLeft=Math.max(300,wrapLeft-(Date.now()-wrapStart)); $("#wrap").classList.add("hold")});
 document.addEventListener("pointerup",e=>{if(!wrapHold) return; const held=Date.now()-wrapHold; wrapHold=0; const w=$("#wrap"); if(!w||!w.classList.contains("on")) return; w.classList.remove("hold");
   if(held>250){wrapTimer(wrapLeft); return} if(e.target.closest("button")) return; const x=e.clientX/innerWidth; wrapGo(x<0.3?wrapI-1:Math.min(wrapN-1,wrapI+1))});
 const wrapDefault=()=>{const c=qOf(today()), p=prevQ(today()); return T(today())-T(c.from)<=21*864e5&&sortedDays().some(d=>d>=p.from&&d<=p.to&&db.days[d].done)?p:c};
@@ -1477,7 +1512,8 @@ function renderWrapBtn(){const b=$("#wrap-open"); if(!b||!db) return; const D=wr
   row.innerHTML=qs.map(q=>`<button class="chip" data-wrapq="${q.key}">${qName(q)}</button>`).join(""); row.hidden=!qs.length}
 const qByKey=k=>{const [y,q]=k.split("-Q"); return qOf(`${y}-${String((q-1)*3+1).padStart(2,"0")}-15`)};
 document.addEventListener("click",e=>{const el=e.target.closest("#wrap"); if(!el) {const o=e.target.closest("#wrap-open,[data-wrapq]"); if(o) openWrap(qByKey(o.dataset.q||o.dataset.wrapq)); return}
-  if(e.target.closest("#wrap-close,#wrap-close2")){closeWrap(); return}});
+  if(e.target.closest("#wrap-close,#wrap-close2")){closeWrap(); return}
+  if(e.target.closest("#wrap-snd")){const live=music.on&&music.ac&&music.ac.state==="running"; if(soundOn()&&!live){if(music.on) music.ac.resume(); else musicStart()} else if(soundOn()){LS.set("gym.wrapsound",0); musicStop()} else {LS.set("gym.wrapsound",1); musicStart()} setTimeout(syncSoundBtn,150); return}});
 // pops up once, in the first 3 weeks of a new quarter, for the quarter that just ended (only if there's something to show)
 function maybeWrap(){if(!me||!db) return false; const Q=prevQ(today()); if(T(today())-T(qOf(today()).from)>21*864e5) return false;
   if(db.wraps&&db.wraps[Q.key]&&db.wraps[Q.key].seenDone) return false; if(!sortedDays().some(d=>d>=Q.from&&d<=Q.to&&db.days[d].done)) return false; openWrap(Q); return true}
