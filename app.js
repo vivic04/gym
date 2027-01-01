@@ -418,28 +418,49 @@ function stretchTick(){stLeft=Math.max(0,Math.round((stEnd-Date.now())/1000)); i
 function stretchDone(){const D=day(); D.stretch=true; touch(AD()); persist(); renderToday(); celebrate(); toast("Stretch logged")}
 
 /* ---------- strength class ---------- */
-// Intermediate 1RM-to-bodyweight ratios. Sourced from Strength Level community standards (strengthlevel.com) where it publishes them;
-// "est" = derived from Strength Level absolute numbers or a rough estimate where no standard exists.
-const BENCH_M={smith_press:1.0,chest_machine:1.0,mts_row:1.0,seated_row:1.0,cable_row:1.0,pulldown:1.0,pulldown_b:1.0,leg_press:2.5,
-  ohp_machine:.9/*est*/,smith_squat:1.5/*est*/,db_ohp:.4/*est*/,leg_curl:.75/*est*/,leg_ext:1.5/*est*/,hip_thrust:1.5/*est*/,rdl:.5/*est*/};
-const BENCH_F={chest_machine:.55,pulldown:.75,pulldown_b:.75,seated_row:.75,cable_row:.75,mts_row:.75,leg_press:1.75,
-  smith_press:.7/*est*/,ohp_machine:.45/*est*/,smith_squat:1.0/*est*/,db_ohp:.25/*est*/,leg_curl:.5/*est*/,leg_ext:1.0/*est*/,hip_thrust:1.25/*est*/,rdl:.4/*est*/};
-const TWO_ARM=new Set(["pulldown","pulldown_b","mts_row","seated_row","cable_row","chest_machine","smith_press"]);
-const CLASSES=[[0,"Rookie"],[.6,"Novice"],[.85,"Intermediate"],[1.15,"Advanced"],[1.45,"Elite"],[1.8,"Legend"]];
+// Intermediate 1-rep max (lb) from Strength Level's community standards (strengthlevel.com, checked Dec 2026), men / women.
+// Those are for the average lifter's bodyweight (about 172 lb men, 145 lb women), so each is scaled to your bodyweight by
+// (bw / avg)^0.67: lighter lifters move less in absolute terms but more per pound, the way the site's own bodyweight tables bend.
+// Dumbbell standards are per dumbbell; unilateral ones are per side.
+const STD={chest_press:[194,83],smith_bench:[207,108],smith_incline:[186,97],chest_fly:[192,89],machine_row:[222,124],cable_row:[187,105],
+  pulldown:[180,103],machine_ohp:[166,72],db_ohp:[71,34],machine_lateral:[126,48],face_pull:[101,73],rev_fly:[141,67],dip_machine:[236,132],
+  pushdown:[122,67],overhead_ext:[91,50],machine_curl:[125,63],incline_db_curl:[43,28],db_curl:[52,30],conc_curl:[49,30],preacher_db:[45,26],
+  leg_press:[425,258],sled_leg_press:[499,320],hack_squat:[341,205],smith_squat:[265,146],leg_ext:[215,131],leg_curl:[175,106],
+  calf:[295,182],hip_thrust:[284,205],adduction:[241,157],abduction:[222,162],db_rdl:[90,57]};
+const STD_BW=[172,145], STD_PER_SIDE=new Set(["db_ohp","incline_db_curl","db_curl","conc_curl","preacher_db","db_rdl"]);
+// Machines are Planet Fitness ones (selectorized leg press, Hammer Strength MTS row and pulldown, etc.).
+// what a lift is, from its name (ids aren't reliable: an exercise can be renamed or swapped). Left out on purpose: ab, forearm and
+// single-arm cable work, back extensions, split squats, cable abduction and machine preacher curls - no solid standard, or the
+// machine's stack number doesn't match the load.
+function stdKey(id,name){const n=(name||"").toLowerCase();
+  if(/crunch|wrist|back ext|bulgarian|split squat|single.?arm|cuff|cable (hip )?abduction/.test(n)) return null;
+  if(/leg curl/.test(n)) return "leg_curl"; if(/leg ext/.test(n)) return "leg_ext"; if(/hack/.test(n)) return "hack_squat"; if(/leg press/.test(n)) return /sled|45/.test(n)?"sled_leg_press":"leg_press";
+  if(/smith/.test(n)&&/squat/.test(n)) return "smith_squat"; if(/smith/.test(n)&&/incline/.test(n)) return "smith_incline"; if(/smith/.test(n)&&/press|bench/.test(n)) return "smith_bench";
+  if(/reverse pec|reverse fly|rear delt/.test(n)) return "rev_fly"; if(/pec fly|chest fly|pec deck/.test(n)) return "chest_fly"; if(/chest press/.test(n)) return "chest_press";
+  if(/pulldown/.test(n)) return "pulldown"; if(/row/.test(n)) return /mts|machine/.test(n)?"machine_row":"cable_row";
+  if(/shoulder press|overhead press|\bohp\b/.test(n)) return /db|dumbbell/.test(n)?"db_ohp":"machine_ohp"; if(/face pull/.test(n)) return "face_pull";
+  if(/lateral|shoulder fl/.test(n)) return /machine/.test(n)?"machine_lateral":null;
+  if(/dip|tricep machine/.test(n)) return "dip_machine"; if(/pushdown/.test(n)) return "pushdown"; if(/overhead.*ext/.test(n)) return /cable/.test(n)?"overhead_ext":null;
+  if(/preacher/.test(n)) return /db|dumbbell/.test(n)?"preacher_db":null; if(/curl machine|machine curl/.test(n)) return "machine_curl"; if(/concentration/.test(n)) return /machine/.test(n)?null:"conc_curl";
+  if(/bench curl|incline.*curl/.test(n)) return "incline_db_curl"; if(/(db|dumbbell) curl|bicep curl/.test(n)) return "db_curl";
+  if(/hip thrust|glute lift/.test(n)) return "hip_thrust"; if(/calf/.test(n)) return "calf"; if(/adduct/.test(n)) return "adduction"; if(/abduct/.test(n)) return "abduction";
+  if(/\brdl\b|romanian/.test(n)) return /db|dumbbell/.test(n)?"db_rdl":null; return null}
+const CLASSES=[[0,"Rookie"],[.66,"Novice"],[1,"Intermediate"],[1.37,"Advanced"],[1.8,"Elite"],[2.3,"Legend"]]; // Strength Level's level boundaries relative to its intermediate
 function strengthClass(){
   const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(null);
-  const ratios=[]; const seen=new Set();
-  for(const S of Object.values(P().sessions)) for(const e of S.ex){const BN=me.avatar==="f"?BENCH_F:BENCH_M; const id=e[0]; if(seen.has(id)||!BN[id]) continue; seen.add(id);
-    const h=history(id); let est=null;
-    if(h.length) est=best(h[h.length-1].sets); // where you stand now: your latest logged session, so corrections and drops count right away
-    else if(e[2]) est=e1rm(e[2],Math.round((e[4]+e[5])/2));
-    if(est&&/each arm/i.test(e[1])&&TWO_ARM.has(id)) est*=2; // one arm at a time on a machine whose standard is for both arms
-    if(est&&bwKg) ratios.push(est/(bwKg*2.2046)/BN[id])}
+  const fi=me.avatar==="f"?1:0, bwLb=bwKg?bwKg*2.2046:null, best_={}, pl=P(), codes=(pl.week||[]).filter(Boolean);
+  for(const c of codes) for(const e of (pl.sessions[c]||{}).ex||[]){const id=e[0], nm=nameOf(id)||e[1], k=stdKey(id,nm); if(!k) continue;
+    const h=history(id); let est=h.length?best(h[h.length-1].sets):(e[2]?e1rm(e[2],Math.round((e[4]+e[5])/2)):null); if(!est) continue;
+    est=realW(id,est);
+    if(/each (arm|leg)|one.arm|single/i.test(nm)&&!STD_PER_SIDE.has(k)) est*=2; // one side at a time on a machine whose standard is both sides
+    best_[k]=Math.max(best_[k]||0,est)}
+  const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))):[];
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
   ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
   let i=0; while(i<CLASSES.length-1&&score>=CLASSES[i+1][0]) i++;
-  const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.4;
-  return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.6)/1.2)),i};
+  const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.5;
+  return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.5)/1.5)),i,n:ratios.length,
+    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))]))};
 }
 
 /* ---------- rest timer between sets ---------- */
@@ -566,7 +587,7 @@ let av=null, avFor=null, lastP=null;
 function renderHero(animate){const g=growth(); const C=strengthClass(); g.p=C.p;
   if(!av||avFor!==me.id){if(av&&av.destroy) av.destroy(); av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
   else if(Math.abs(g.p-lastP)>0.0005){av.set(g.p,!!animate); lastP=g.p}
-  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`Strength score ${fmt(C.score,2)}`:""; $("#xpbar").style.width=C.pct+"%";
+  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`${fmt(C.score*100,0)}% of intermediate · ${C.n} lifts`:""; $("#xpbar").style.width=C.pct+"%";
   $("#xp-note").textContent=C.score==null?C.why:(C.next?`${fmt(C.pct)}% of the way to ${C.next}`:"Top class")+` · Level ${g.level} · ${g.prs} PRs`; g.cls=C; return g}
 function celebrate(){const w=$("#figwrap"); if(av) av.flex();
   for(let i=0;i<10;i++){const s=document.createElement("span"); s.className="spark"; s.textContent=["✦","★","•"][i%3];
