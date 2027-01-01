@@ -213,8 +213,8 @@ const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r))), realBest=(id,sets)=>Ma
 // Iso-lateral machines (Hammer Strength MTS row/pulldown, the shoulder press machine): one stack per arm, logged per arm, both arms
 // pushed together, so the load is double. Logging and weight suggestions stay on the stack number.
 // Plate-loaded chest press (Life Fitness): logged as the plates on one side, so the load is both sides plus the arms' own starting
-// resistance (about 20 lb, the middle of the usual 15-25).
-const PULLEY={face_pull:.5,pushdown_cuff:.5,ohp_machine:2,chest_machine:2}, SLED={chest_machine:20},
+// resistance (15 lb).
+const PULLEY={face_pull:.5,pushdown_cuff:.5,ohp_machine:2,chest_machine:2}, SLED={chest_machine:15},
   loadX=id=>PULLEY[id]||(/\bmts\b/i.test(nameOf(id)||"")?2:1), realW=(id,w)=>w>0?w*loadX(id)+(SLED[id]||0):w;
 // how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
 function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return 5} // Matrix machines at Planet Fitness have a 5 lb add-on, so machines always go up 5
