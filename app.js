@@ -1523,7 +1523,8 @@ function musicStep(g,s,t){const st=60/WM.BPM/4, bar=Math.floor(s/16), i=s%16, c=
   if(i%4===2||i%4===3) mTone(g,t,WM.ROOT[c]+(i%8===7?12:0),st*.9,"sawtooth",.22,null,380);
   if(bar>=1&&i%2===0){const ch=WM.CH[c], n=[ch[0],ch[1],ch[2],ch[1]+12][(i/2)%4]+12; mTone(g,t,n,st*1.2,"square",.045,g.dl); mTone(g,t,n,st*1.2,"square",.05,null,2200)}}
 const music={ac:null,on:false,timer:null};
-function musicStart(){if(music.on) return; try{const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; music.ac=music.ac||new AC(); const ac=music.ac; if(ac.state==="suspended") ac.resume();
+function musicStart(){if(music.on) return; try{const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  try{if(navigator.audioSession) navigator.audioSession.type="playback"}catch(e){} // iPhone: play like media, even with the silent switch on music.ac=music.ac||new AC(); const ac=music.ac; if(ac.state==="suspended") ac.resume();
   music.master=ac.createGain(); music.master.gain.setValueAtTime(0.0001,ac.currentTime); music.master.gain.exponentialRampToValueAtTime(.8,ac.currentTime+1.2); music.master.connect(ac.destination);
   const g=musicGraph(ac,music.master); let s=0, next=ac.currentTime+.08; const st=60/WM.BPM/4; music.on=true;
   music.timer=setInterval(()=>{while(next<ac.currentTime+.25){musicStep(g,s++,next); next+=st}},50)}catch(e){music.on=false}}
