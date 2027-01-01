@@ -209,6 +209,7 @@ function exFor(ex0){const b=bkPick(ex0); if(!b) return asVariant(ex0); const e=e
 const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]&&!db.days[d].vg).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&(s.r>0||s.fail))})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
+const PULLEY={face_pull:.5,pushdown_cuff:.5}, realW=(id,w)=>w*(PULLEY[id]||1); // double pulley: the handle carries half the stack number
 // how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
 function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return 5} // Matrix machines at Planet Fitness have a 5 lb add-on, so machines always go up 5
 // reps the last set needs before going up: 8, or the bottom of the range if that's higher (e.g. 10 on a 10–15 calf raise);
@@ -818,7 +819,7 @@ function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id 
    A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
 const LIFT_ALIAS={pulldown_b:"pulldown",ex_mx4k9rrb:"overhead_ext"}, aliasesOf=id=>[id,...Object.keys(LIFT_ALIAS).filter(k=>LIFT_ALIAS[k]===id)];
 function liftHist(id){const ids=aliasesOf(id); return ids.length<2?history(id):ids.flatMap(x=>history(x)).sort((a,b)=>a.date<b.date?-1:1)}
-function liftSeries(id){return smoothLift(liftHist(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:best(x.sets)})).filter(p=>p.v>0))}
+function liftSeries(id){return smoothLift(liftHist(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:realW(id,best(x.sets))})).filter(p=>p.v>0))}
 // Strength can't jump 15% in a week: a step above ~5% plus 1% a week (new machine, first tries, a typo) counts as a normal week's gain,
 // a sudden drop over 12% counts as no change. Built back from your latest session so the current number stays real.
 // One side vs both sides: a session that's about double or half its neighbours (median of up to 2 on each side) was logged
@@ -1236,7 +1237,7 @@ function signals(){const R0=readiness(); const h={...(HEALTH[today()]||HEALTH[da
   const done=Object.fromEntries([...Array(14)].map((_,i)=>{const ds=daysAgo(i+1), D=db.days[ds]; const c=D&&D.session&&D.session!=="REST"&&trained(D)?D.session:D&&D.run?"RUN":null;
     return [ds,c?{code:c,name:(P().sessions[c]||{}).name||(c==="RUN"?"Run":c),kind:kindOf(c)}:{code:null,name:"Rest",kind:"rest"}]}));
   const last7=[1,2,3,4,5,6,7].map(daysAgo).filter(d=>db.days[d]&&db.days[d].done).length;
-  const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const arr of Object.values(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=x.w*x.r} return v};
+  const vol=n=>{let v=0; for(let i=0;i<n;i++){const D=db.days[daysAgo(i)]; if(!D||!D.sets) continue; for(const [id,arr] of Object.entries(D.sets)) for(const x of arr||[]) if(x&&x.done&&x.w>0&&x.r>0) v+=realW(id,x.w)*x.r} return v};
   const v7=vol(7), v28=vol(28)/4;
   const bws=sortedDays().filter(d=>db.days[d].bw); let trend=null, kg=null;
   if(bws.length){const last=bws[bws.length-1]; kg=+(weekAvg(last)||db.days[last].bw).toFixed(1);
@@ -1333,7 +1334,7 @@ function wrapStats(Q){const to=Q.to<today()?Q.to:today(), inQ=d=>d>=Q.from&&d<=t
   const st={key:Q.key,from:Q.from,to,unit:WU()};
   const lifts=ds.filter(d=>db.days[d].done&&db.days[d].session&&!(P().sessions[db.days[d].session]||{}).kind);
   st.sessions=lifts.length; st.vacWorkouts=ds.filter(d=>db.days[d].vacDone).length;
-  let sets=0,vol=0; for(const d of ds) for(const a of Object.values(db.days[d].sets||{})) for(const s of a||[]) if(s&&s.done&&s.w>0&&s.r>0){sets++; vol+=s.w*s.r}
+  let sets=0,vol=0; for(const d of ds) for(const [id,a] of Object.entries(db.days[d].sets||{})) for(const s of a||[]) if(s&&s.done&&s.w>0&&s.r>0){sets++; vol+=realW(id,s.w)*s.r}
   st.sets=sets; st.volume=Math.round(vol);
   const first=sortedDays().find(d=>db.days[d].done)||Q.from, st0=first>Q.from?first:Q.from; st.start=st0;
   const weeks=Math.max(1,(T(to)-T(st0))/6048e5+1/7), perWeek=(P().week||[]).filter(Boolean).length||4;
@@ -1389,7 +1390,7 @@ const qName=Q=>`Q${Q.q+1} ${Q.y}`;
 // ---- charts and motion for the review (all drawn from your logs) ----
 function wrapSeries(Q,st){const to=st.to, inQ=d=>d>=Q.from&&d<=to, days=[];
   for(let d=Q.from;d<=to;d=addD(d,1)){const D=db.days[d]||{}; days.push({d,k:d<(st.start||Q.from)?"pre":D.done&&D.run?"run":D.done&&D.session&&D.session!=="REST"?"lift":D.vacDone?"lift":"off"})}
-  const wk=[]; for(const x of days){const i=Math.floor((T(x.d)-T(Q.from))/6048e5); wk[i]=wk[i]||0; for(const a of Object.values((db.days[x.d]||{}).sets||{})) for(const s of a||[]) if(s&&s.done&&s.w>0&&s.r>0) wk[i]+=s.w*s.r}
+  const wk=[]; for(const x of days){const i=Math.floor((T(x.d)-T(Q.from))/6048e5); wk[i]=wk[i]||0; for(const [id,a] of Object.entries((db.days[x.d]||{}).sets||{})) for(const s of a||[]) if(s&&s.done&&s.w>0&&s.r>0) wk[i]+=realW(id,s.w)*s.r}
   const si=strengthIndex(Q.from).filter(p=>p.d<=to), bw=sortedDays().filter(d=>inQ(d)&&db.days[d].bw).map(d=>({d,v:db.days[d].bw}));
   return {days,wk:[...wk].map(v=>v||0),si,bw}}
 function wLine(pts,col,h=150){if(pts.length<2) return ""; const xs=pts.map(p=>T(p.d)), ys=pts.map(p=>p.v), x0=Math.min(...xs), x1=Math.max(...xs)||x0+1, lo=Math.min(...ys), hi=Math.max(...ys), pad=(hi-lo)*.15||1;
