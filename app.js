@@ -443,8 +443,11 @@ function stdKey(id,name){const n=(name||"").toLowerCase();
   if(/dip|tricep machine/.test(n)) return "dip_machine"; if(/pushdown/.test(n)) return "pushdown"; if(/overhead.*ext/.test(n)) return /cable/.test(n)?"overhead_ext":null;
   if(/preacher/.test(n)) return /db|dumbbell/.test(n)?"preacher_db":null; if(/curl machine|machine curl/.test(n)) return "machine_curl"; if(/concentration/.test(n)) return /machine/.test(n)?null:"conc_curl";
   if(/bench curl|incline.*curl/.test(n)) return "incline_db_curl"; if(/(db|dumbbell) curl|bicep curl/.test(n)) return "db_curl";
-  if(/hip thrust|glute lift/.test(n)) return "hip_thrust"; if(/calf/.test(n)) return "calf"; if(/adduct/.test(n)) return "adduction"; if(/abduct/.test(n)) return "abduction";
+  if(/hip thrust|glute lift|calf/.test(n)) return null; // machine doesn't match the standard's equipment if(/adduct/.test(n)) return "adduction"; if(/abduct/.test(n)) return "abduction";
   if(/\brdl\b|romanian/.test(n)) return /db|dumbbell/.test(n)?"db_rdl":null; return null}
+// Strength Level levels are percentiles of lifters who log there: beginner 5%, novice 20%, intermediate 50%, advanced 80%, elite 95%
+const PCTL=[[0,0],[.35,5],[.66,20],[1,50],[1.37,80],[1.8,95],[2.3,99]];
+const pctOf=r=>{for(let i=1;i<PCTL.length;i++) if(r<=PCTL[i][0]){const [a,pa]=PCTL[i-1],[b,pb]=PCTL[i]; return pa+(r-a)/(b-a)*(pb-pa)} return 99};
 const CLASSES=[[0,"Rookie"],[.66,"Novice"],[1,"Intermediate"],[1.37,"Advanced"],[1.8,"Elite"],[2.3,"Legend"]]; // Strength Level's level boundaries relative to its intermediate
 function strengthClass(){
   const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(null);
@@ -587,7 +590,7 @@ let av=null, avFor=null, lastP=null;
 function renderHero(animate){const g=growth(); const C=strengthClass(); g.p=C.p;
   if(!av||avFor!==me.id){if(av&&av.destroy) av.destroy(); av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
   else if(Math.abs(g.p-lastP)>0.0005){av.set(g.p,!!animate); lastP=g.p}
-  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`${fmt(C.score*100,0)}% of intermediate · ${C.n} lifts`:""; $("#xpbar").style.width=C.pct+"%";
+  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`Stronger than ~${fmt(pctOf(C.score),0)}% of lifters · ${fmt(C.score*100,0)}% of intermediate`:""; $("#xpbar").style.width=C.pct+"%";
   $("#xp-note").textContent=C.score==null?C.why:(C.next?`${fmt(C.pct)}% of the way to ${C.next}`:"Top class")+` · Level ${g.level} · ${g.prs} PRs`; g.cls=C; return g}
 function celebrate(){const w=$("#figwrap"); if(av) av.flex();
   for(let i=0;i<10;i++){const s=document.createElement("span"); s.className="spark"; s.textContent=["✦","★","•"][i%3];
