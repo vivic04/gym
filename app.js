@@ -1522,15 +1522,32 @@ function musicStep(g,s,t){const st=60/WM.BPM/4, bar=Math.floor(s/16), i=s%16, c=
   if(drums&&(i===4||i===12)) mHit(g,t,"bandpass",1600,.8,.5,.16);
   if(i%4===2||i%4===3) mTone(g,t,WM.ROOT[c]+(i%8===7?12:0),st*.9,"sawtooth",.22,null,380);
   if(bar>=1&&i%2===0){const ch=WM.CH[c], n=[ch[0],ch[1],ch[2],ch[1]+12][(i/2)%4]+12; mTone(g,t,n,st*1.2,"square",.045,g.dl); mTone(g,t,n,st*1.2,"square",.05,null,2200)}}
-const music={ac:null,on:false,timer:null};
-function musicStart(){if(music.on) return; try{const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
-  try{if(navigator.audioSession) navigator.audioSession.type="playback"}catch(e){} // iPhone: play like media, even with the silent switch on music.ac=music.ac||new AC(); const ac=music.ac; if(ac.state==="suspended") ac.resume();
-  music.master=ac.createGain(); music.master.gain.setValueAtTime(0.0001,ac.currentTime); music.master.gain.exponentialRampToValueAtTime(.8,ac.currentTime+1.2); music.master.connect(ac.destination);
-  const g=musicGraph(ac,music.master); let s=0, next=ac.currentTime+.08; const st=60/WM.BPM/4; music.on=true;
-  music.timer=setInterval(()=>{while(next<ac.currentTime+.25){musicStep(g,s++,next); next+=st}},50)}catch(e){music.on=false}}
-function musicStop(){if(!music.on) return; music.on=false; clearInterval(music.timer); const m=music.master, ac=music.ac; try{m.gain.cancelScheduledValues(ac.currentTime); m.gain.setValueAtTime(m.gain.value||.5,ac.currentTime); m.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+.6); setTimeout(()=>m.disconnect(),700)}catch(e){}}
+// The track is rendered once, offline, into an audio file and played through a normal <audio> player: on iPhone that plays
+// as media (like a video), so the silent switch doesn't mute it, and it only needs one tap to start.
+const music={on:false,url:null,p:null,el:null};
+const MUSIC_KEY="/gym-music/house-v1.wav";
+function musicRender(){if(music.p) return music.p; music.p=(async()=>{
+  try{const c=await caches.open("gym-music"), hit=await c.match(MUSIC_KEY); if(hit){music.url=URL.createObjectURL(await hit.blob()); return music.url}}catch(e){}
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OAC) throw new Error("no audio");
+  const sr=22050, st=60/WM.BPM/4, steps=16*24, len=Math.ceil(sr*steps*st), ac=new OAC(1,len,sr), m=ac.createGain(); m.gain.setValueAtTime(0.0001,0); m.gain.exponentialRampToValueAtTime(.8,1.2); m.connect(ac.destination);
+  const g=musicGraph(ac,m); for(let i=0;i<steps;i++) musicStep(g,i,i*st);
+  const buf=await new Promise((res,rej)=>{ac.oncomplete=e=>res(e.renderedBuffer); const r=ac.startRendering(); if(r&&r.then) r.then(res,rej)});
+  const d=buf.getChannelData(0), n=d.length; let pk=0; for(let i=0;i<n;i++) pk=Math.max(pk,Math.abs(d[i])); const k=pk>0?.9/pk:1;
+  const v=new DataView(new ArrayBuffer(44+n*2)), w=(o,t)=>{for(let i=0;i<t.length;i++) v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,"RIFF"); v.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++) v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*k))*32767,true);
+  const blob=new Blob([v.buffer],{type:"audio/wav"}); try{const c=await caches.open("gym-music"); await c.put(MUSIC_KEY,new Response(blob,{headers:{"Content-Type":"audio/wav"}}))}catch(e){}
+  music.url=URL.createObjectURL(blob); return music.url})(); music.p.catch(()=>{music.p=null}); return music.p}
+function musicEl(){if(!music.el){const a=new Audio(); a.preload="auto"; a.setAttribute("playsinline",""); music.el=a} if(music.url&&music.el.src!==music.url){music.el.src=music.url; music.el.loop=true} return music.el}
+const SILENT="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQIAAAAAAA==";
+function musicStart(){const open=()=>$("#wrap.on"); music.want=true;
+  if(!music.url){const a=musicEl(); if(!music.unlocked){try{a.src=SILENT; const q=a.play(); if(q&&q.then) q.then(()=>{music.unlocked=true}).catch(()=>{})}catch(e){}}
+    musicRender().then(()=>{if(open()&&soundOn()&&music.want) musicStart()}).catch(()=>{}); return}
+  const a=musicEl(); const p=a.play(); if(p&&p.then) p.then(()=>{music.on=true; syncSoundBtn()}).catch(()=>{music.on=false; syncSoundBtn()}); else {music.on=true; syncSoundBtn()}}
+function musicStop(){music.on=false; music.want=false; if(music.el){try{music.el.pause(); music.el.currentTime=0}catch(e){}}}
 const soundOn=()=>LS.get("gym.wrapsound",1)!==0;
-function syncSoundBtn(){const b=$("#wrap-snd"); if(b){const live=music.on&&music.ac&&music.ac.state==="running"; b.textContent=soundOn()?(live?"♪":"♪ Tap for sound"):"♪̸"; b.classList.toggle("wide",soundOn()&&!live); b.setAttribute("aria-label",soundOn()?"Sound on":"Sound off")}}
+function syncSoundBtn(){const b=$("#wrap-snd"); if(!b) return; const live=!!(music.el&&!music.el.paused); b.textContent=soundOn()?(live?"♪":"♪ Tap for sound"):"♪̸"; b.classList.toggle("wide",soundOn()&&!live); b.setAttribute("aria-label",soundOn()?"Sound on":"Sound off")}
+setTimeout(()=>{try{musicRender()}catch(e){}},200); // ready before you open a review, so the first tap plays
 document.addEventListener("visibilitychange",()=>{if(document.hidden) musicStop()});
 let wrapI=0, wrapN=0, wrapT=null, wrapHold=0, wrapLeft=0, wrapStart=0; const WDUR=7000;
 function openWrap(Q){const {S,st,v}=wrapSlides(Q); wrapI=0; wrapN=S.length;
@@ -1546,7 +1563,8 @@ function wrapGo(i){if(i>=wrapN) return; wrapI=Math.max(0,i); const secs=$$("#wra
   $("#wrap").classList.remove("hold"); wrapTimer(WDUR)}
 function closeWrap(){musicStop(); clearTimeout(wrapT); const el=$("#wrap"); if(el) el.classList.remove("on"); document.documentElement.style.overflow=""}
 // hold to pause (like stories), tap left third to go back, anywhere else to go on
-document.addEventListener("pointerdown",e=>{if(e.target.closest("#wrap")&&soundOn()&&music.ac&&music.ac.state!=="running"){music.ac.resume().then(syncSoundBtn).catch(()=>{})}
+for(const ev of ["touchend","click"]) document.addEventListener(ev,e=>{if(e.target.closest("#wrap")&&!e.target.closest("#wrap-snd,#wrap-close,#wrap-close2")&&soundOn()&&!(music.el&&!music.el.paused)) musicStart()},true);
+document.addEventListener("pointerdown",e=>{
   if(!e.target.closest("#wrap")||e.target.closest("button")) return; wrapHold=Date.now(); clearTimeout(wrapT); wrapLeft=Math.max(300,wrapLeft-(Date.now()-wrapStart)); $("#wrap").classList.add("hold")});
 document.addEventListener("pointerup",e=>{if(!wrapHold) return; const held=Date.now()-wrapHold; wrapHold=0; const w=$("#wrap"); if(!w||!w.classList.contains("on")) return; w.classList.remove("hold");
   if(held>250){wrapTimer(wrapLeft); return} if(e.target.closest("button")) return; const x=e.clientX/innerWidth; wrapGo(x<0.3?wrapI-1:Math.min(wrapN-1,wrapI+1))});
@@ -1558,7 +1576,7 @@ function renderWrapBtn(){const b=$("#wrap-open"); if(!b||!db) return; const D=wr
 const qByKey=k=>{const [y,q]=k.split("-Q"); return qOf(`${y}-${String((q-1)*3+1).padStart(2,"0")}-15`)};
 document.addEventListener("click",e=>{const el=e.target.closest("#wrap"); if(!el) {const o=e.target.closest("#wrap-open,[data-wrapq]"); if(o) openWrap(qByKey(o.dataset.q||o.dataset.wrapq)); return}
   if(e.target.closest("#wrap-close,#wrap-close2")){closeWrap(); return}
-  if(e.target.closest("#wrap-snd")){const live=music.on&&music.ac&&music.ac.state==="running"; if(soundOn()&&!live){if(music.on) music.ac.resume(); else musicStart()} else if(soundOn()){LS.set("gym.wrapsound",0); musicStop()} else {LS.set("gym.wrapsound",1); musicStart()} setTimeout(syncSoundBtn,150); return}});
+  if(e.target.closest("#wrap-snd")){const live=!!(music.el&&!music.el.paused); if(soundOn()&&!live) musicStart(); else if(soundOn()){LS.set("gym.wrapsound",0); musicStop()} else {LS.set("gym.wrapsound",1); musicStart()} setTimeout(syncSoundBtn,150); return}});
 // pops up once, in the first 3 weeks of a new quarter, for the quarter that just ended (only if there's something to show)
 function maybeWrap(){if(!me||!db) return false; const Q=prevQ(today()); if(T(today())-T(qOf(today()).from)>21*864e5) return false;
   if(db.wraps&&db.wraps[Q.key]&&db.wraps[Q.key].seenDone) return false; if(!sortedDays().some(d=>d>=Q.from&&d<=Q.to&&db.days[d].done)) return false; openWrap(Q); return true}
