@@ -423,10 +423,11 @@ function stretchDone(){const D=day(); D.stretch=true; touch(AD()); persist(); re
 /* ---------- strength class ---------- */
 // Intermediate 1-rep max (lb) from Strength Level's community standards (strengthlevel.com, checked Dec 2026), men / women.
 // Those are for the average lifter's bodyweight (about 172 lb men, 145 lb women), so each is scaled to your bodyweight by
-// (bw / avg)^0.9, fitted to the site's own bodyweight tables (e.g. tricep pushdown, men: 79 lb at 110 lb bodyweight vs 119 lb on average).
+// (bw / avg)^0.88, fitted to the site's own bodyweight tables (chest press, men: 59 kg at 50 kg bodyweight vs 189 lb on average -> 0.84;
+// tricep pushdown: 79 lb at 110 lb vs 119 lb -> 0.92).
 // Dumbbell standards are per dumbbell; unilateral ones are per side.
 const STD={chest_press:[194,83],smith_bench:[207,108],smith_incline:[186,97],chest_fly:[192,89],machine_row:[222,124],cable_row:[187,105],
-  pulldown:[180,103],machine_ohp:[166,72],db_ohp:[71,34],machine_lateral:[126,48],face_pull:[101,73],rev_fly:[141,67],dip_machine:[236,132],
+  pulldown:[180,103],machine_pulldown:[214,123],machine_ohp:[166,72],db_ohp:[71,34],machine_lateral:[126,48],face_pull:[101,73],rev_fly:[141,67],dip_machine:[236,132],
   pushdown:[122,67],overhead_ext:[91,50],machine_curl:[125,63],incline_db_curl:[43,28],db_curl:[52,30],conc_curl:[49,30],preacher_db:[45,26],
   leg_press:[425,258],sled_leg_press:[499,320],hack_squat:[341,205],smith_squat:[265,146],leg_ext:[215,131],leg_curl:[175,106],
   calf:[295,182],hip_thrust:[284,205],adduction:[241,157],abduction:[222,162],db_rdl:[90,57]};
@@ -440,7 +441,7 @@ function stdKey(id,name){const n=(name||"").toLowerCase();
   if(/leg curl/.test(n)) return "leg_curl"; if(/leg ext/.test(n)) return "leg_ext"; if(/hack/.test(n)) return "hack_squat"; if(/leg press/.test(n)) return /sled|45/.test(n)?"sled_leg_press":"leg_press";
   if(/smith/.test(n)&&/squat/.test(n)) return "smith_squat"; if(/smith/.test(n)&&/incline/.test(n)) return "smith_incline"; if(/smith/.test(n)&&/press|bench/.test(n)) return "smith_bench";
   if(/reverse pec|reverse fly|rear delt/.test(n)) return "rev_fly"; if(/pec fly|chest fly|pec deck/.test(n)) return "chest_fly"; if(/chest press/.test(n)) return "chest_press";
-  if(/pulldown/.test(n)) return "pulldown"; if(/row/.test(n)) return /mts|machine/.test(n)?"machine_row":"cable_row";
+  if(/pulldown/.test(n)) return /mts|machine|iso/.test(n)?"machine_pulldown":"pulldown"; if(/row/.test(n)) return /mts|machine/.test(n)?"machine_row":"cable_row";
   if(/shoulder press|overhead press|\bohp\b/.test(n)) return /db|dumbbell/.test(n)?"db_ohp":"machine_ohp"; if(/face pull/.test(n)) return "face_pull";
   if(/lateral|shoulder fl/.test(n)) return /machine/.test(n)?"machine_lateral":null;
   if(/dip|tricep machine/.test(n)) return "dip_machine"; if(/pushdown/.test(n)) return "pushdown"; if(/overhead.*ext/.test(n)) return /cable/.test(n)?"overhead_ext":null;
@@ -456,18 +457,18 @@ function strengthClass(){
   const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(null);
   const fi=me.avatar==="f"?1:0, bwLb=bwKg?bwKg*2.2046:null, best_={}, pl=P(), codes=(pl.week||[]).filter(Boolean);
   for(const c of codes) for(const e of (pl.sessions[c]||{}).ex||[]){const id=e[0], nm=nameOf(id)||e[1], k=stdKey(id,nm); if(!k) continue;
-    const h=history(id); let est=h.length?best(h[h.length-1].sets):(e[2]?e1rm(e[2],Math.round((e[4]+e[5])/2)):null); if(!est) continue;
+    const h=history(id); let est=h.length?Math.max(...h.slice(-3).map(x=>best(x.sets))):(e[2]?e1rm(e[2],Math.round((e[4]+e[5])/2)):null); if(!est) continue;
     est=realW(id,est);
     if(/each (arm|leg)|one.arm|single/i.test(nm)&&!STD_PER_SIDE.has(k)&&loadX(id)<2) est*=2; // one side at a time on a machine whose standard is both sides
     if(est>(best_[k]||0)){best_[k]=est; (strengthClass.nm=strengthClass.nm||{})[k]=nm}}
-  const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.9))):[];
+  const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.88))):[];
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
-  ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
+  ratios.sort((a,b)=>a-b); const cut=ratios.length>4?Math.max(1,Math.round(ratios.length*.1)):0, trim=ratios.slice(cut,ratios.length-cut); const score=trim.reduce((a,b)=>a+b,0)/trim.length;
   let i=0; while(i<CLASSES.length-1&&score>=CLASSES[i+1][0]) i++;
   const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.5;
   return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.5)/1.5)),i,n:ratios.length,
-    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.9))])),
-    det:Object.entries(best_).map(([k,est])=>{const tg=STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.9); return {k,name:strengthClass.nm[k],est,target:tg,r:est/tg}}).sort((a,b)=>b.r-a.r)};
+    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.88))])),
+    det:Object.entries(best_).map(([k,est])=>{const tg=STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.88); return {k,name:strengthClass.nm[k],est,target:tg,r:est/tg}}).sort((a,b)=>b.r-a.r)};
 }
 
 /* ---------- rest timer between sets ---------- */
