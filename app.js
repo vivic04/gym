@@ -208,11 +208,14 @@ function exFor(ex0){const b=bkPick(ex0); if(!b) return asVariant(ex0); const e=e
 /* ---------- history ---------- */
 const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]&&!db.days[d].vg).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&(s.r>0||s.fail))})).filter(h=>h.sets.length)}
-const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
+const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r))), realBest=(id,sets)=>Math.max(...sets.map(s=>e1rm(realW(id,s.w),s.r)));
 // What the stack number means in real load. Double pulley (face pull, single-arm cuff pushdown): the handle carries half.
 // Iso-lateral machines (Hammer Strength MTS row/pulldown, the shoulder press machine): one stack per arm, logged per arm, both arms
 // pushed together, so the load is double. Logging and weight suggestions stay on the stack number.
-const PULLEY={face_pull:.5,pushdown_cuff:.5,ohp_machine:2}, loadX=id=>PULLEY[id]||(/\bmts\b/i.test(nameOf(id)||"")?2:1), realW=(id,w)=>w*loadX(id);
+// Plate-loaded chest press (Life Fitness): logged as the plates on one side, so the load is both sides plus the arms' own starting
+// resistance (about 20 lb, the middle of the usual 15-25).
+const PULLEY={face_pull:.5,pushdown_cuff:.5,ohp_machine:2,chest_machine:2}, SLED={chest_machine:20},
+  loadX=id=>PULLEY[id]||(/\bmts\b/i.test(nameOf(id)||"")?2:1), realW=(id,w)=>w>0?w*loadX(id)+(SLED[id]||0):w;
 // how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
 function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return 5} // Matrix machines at Planet Fitness have a 5 lb add-on, so machines always go up 5
 // reps the last set needs before going up: 8, or the bottom of the range if that's higher (e.g. 10 on a 10–15 calf raise);
@@ -426,7 +429,7 @@ function stretchDone(){const D=day(); D.stretch=true; touch(AD()); persist(); re
 // (bw / avg)^0.88, fitted to the site's own bodyweight tables (chest press, men: 59 kg at 50 kg bodyweight vs 189 lb on average -> 0.84;
 // tricep pushdown: 79 lb at 110 lb vs 119 lb -> 0.92).
 // Dumbbell standards are per dumbbell; unilateral ones are per side.
-const STD={chest_press:[194,83],smith_bench:[207,108],smith_incline:[186,97],chest_fly:[192,89],machine_row:[222,124],cable_row:[187,105],
+const STD={chest_press:[194,83],plate_chest_press:[231,99],smith_bench:[207,108],smith_incline:[186,97],chest_fly:[192,89],machine_row:[222,124],cable_row:[187,105],
   pulldown:[180,103],machine_pulldown:[214,123],machine_ohp:[166,72],db_ohp:[71,34],machine_lateral:[126,48],face_pull:[101,73],rev_fly:[141,67],dip_machine:[236,132],
   pushdown:[122,67],overhead_ext:[91,50],machine_curl:[125,63],incline_db_curl:[43,28],db_curl:[52,30],conc_curl:[49,30],preacher_db:[45,26],
   leg_press:[425,258],sled_leg_press:[499,320],hack_squat:[341,205],smith_squat:[265,146],leg_ext:[215,131],leg_curl:[175,106],
@@ -440,7 +443,7 @@ function stdKey(id,name){const n=(name||"").toLowerCase();
   if(/crunch|wrist|back ext|bulgarian|split squat|single.?arm|cuff|cable (hip )?abduction/.test(n)) return null;
   if(/leg curl/.test(n)) return "leg_curl"; if(/leg ext/.test(n)) return "leg_ext"; if(/hack/.test(n)) return "hack_squat"; if(/leg press/.test(n)) return /sled|45/.test(n)?"sled_leg_press":"leg_press";
   if(/smith/.test(n)&&/squat/.test(n)) return "smith_squat"; if(/smith/.test(n)&&/incline/.test(n)) return "smith_incline"; if(/smith/.test(n)&&/press|bench/.test(n)) return "smith_bench";
-  if(/reverse pec|reverse fly|rear delt/.test(n)) return "rev_fly"; if(/pec fly|chest fly|pec deck/.test(n)) return "chest_fly"; if(/chest press/.test(n)) return "chest_press";
+  if(/reverse pec|reverse fly|rear delt/.test(n)) return "rev_fly"; if(/pec fly|chest fly|pec deck/.test(n)) return "chest_fly"; if(/chest press/.test(n)) return SLED[id]?"plate_chest_press":"chest_press";
   if(/pulldown/.test(n)) return /mts|machine|iso/.test(n)?"machine_pulldown":"pulldown"; if(/row/.test(n)) return /mts|machine/.test(n)?"machine_row":"cable_row";
   if(/shoulder press|overhead press|\bohp\b/.test(n)) return /db|dumbbell/.test(n)?"db_ohp":"machine_ohp"; if(/face pull/.test(n)) return "face_pull";
   if(/lateral|shoulder fl/.test(n)) return /machine/.test(n)?"machine_lateral":null;
@@ -457,8 +460,7 @@ function strengthClass(){
   const bws=sortedDays().filter(d=>db.days[d].bw); const bwKg=bws.length?weekAvg(bws[bws.length-1])||db.days[bws[bws.length-1]].bw:(null);
   const fi=me.avatar==="f"?1:0, bwLb=bwKg?bwKg*2.2046:null, best_={}, pl=P(), codes=(pl.week||[]).filter(Boolean);
   for(const c of codes) for(const e of (pl.sessions[c]||{}).ex||[]){const id=e[0], nm=nameOf(id)||e[1], k=stdKey(id,nm); if(!k) continue;
-    const h=history(id); let est=h.length?Math.max(...h.slice(-3).map(x=>best(x.sets))):(e[2]?e1rm(e[2],Math.round((e[4]+e[5])/2)):null); if(!est) continue;
-    est=realW(id,est);
+    const h=history(id); let est=h.length?Math.max(...h.slice(-3).map(x=>realBest(id,x.sets))):(e[2]?e1rm(realW(id,e[2]),Math.round((e[4]+e[5])/2)):null); if(!est) continue;
     if(/each (arm|leg)|one.arm|single/i.test(nm)&&!STD_PER_SIDE.has(k)&&loadX(id)<2) est*=2; // one side at a time on a machine whose standard is both sides
     if(est>(best_[k]||0)){best_[k]=est; (strengthClass.nm=strengthClass.nm||{})[k]=nm}}
   const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.88))):[];
@@ -848,7 +850,7 @@ function liftIds(){const s=new Set(); for(const d of sortedDays()) for(const id 
    A lift added later joins at 100, so new exercises don't drag it around. Lighter cycle days are skipped. With 5+ lifts the single best and worst are dropped. */
 const LIFT_ALIAS={pulldown_b:"pulldown",ex_mx4k9rrb:"overhead_ext"}, aliasesOf=id=>[id,...Object.keys(LIFT_ALIAS).filter(k=>LIFT_ALIAS[k]===id)];
 function liftHist(id){const ids=aliasesOf(id); return ids.length<2?history(id):ids.flatMap(x=>history(x)).sort((a,b)=>a.date<b.date?-1:1)}
-function liftSeries(id){return smoothLift(liftHist(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:realW(id,best(x.sets))})).filter(p=>p.v>0))}
+function liftSeries(id){return smoothLift(liftHist(id).filter(x=>!(db.days[x.date]&&db.days[x.date].cl)&&!inDeload(x.date)).map(x=>({d:x.date,v:realBest(id,x.sets)})).filter(p=>p.v>0))}
 // Strength can't jump 15% in a week: a step above ~5% plus 1% a week (new machine, first tries, a typo) counts as a normal week's gain,
 // a sudden drop over 12% counts as no change. Built back from your latest session so the current number stays real.
 // One side vs both sides: a session that's about double or half its neighbours (median of up to 2 on each side) was logged
