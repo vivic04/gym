@@ -209,7 +209,10 @@ function exFor(ex0){const b=bkPick(ex0); if(!b) return asVariant(ex0); const e=e
 const sortedDays=()=>Object.keys(db.days).sort();
 function history(id,before){return sortedDays().filter(d=>(!before||d<before)&&db.days[d].sets&&db.days[d].sets[id]&&!db.days[d].vg).map(d=>({date:d,sets:db.days[d].sets[id].filter(s=>s&&s.done&&s.w>0&&(s.r>0||s.fail))})).filter(h=>h.sets.length)}
 const best=sets=>Math.max(...sets.map(s=>e1rm(s.w,s.r)));
-const PULLEY={face_pull:.5,pushdown_cuff:.5}, realW=(id,w)=>w*(PULLEY[id]||1); // double pulley: the handle carries half the stack number
+// What the stack number means in real load. Double pulley (face pull, single-arm cuff pushdown): the handle carries half.
+// Iso-lateral machines (Hammer Strength MTS row/pulldown, the shoulder press machine): one stack per arm, logged per arm, both arms
+// pushed together, so the load is double. Logging and weight suggestions stay on the stack number.
+const PULLEY={face_pull:.5,pushdown_cuff:.5,ohp_machine:2}, loadX=id=>PULLEY[id]||(/\bmts\b/i.test(nameOf(id)||"")?2:1), realW=(id,w)=>w*loadX(id);
 // how much to add when you earn it: dumbbells and light stacks go up 5 lb, heavier machines and the Smith 10 lb
 function stepOf(id,w){const n=(nameOf(id)||"").toLowerCase(); if(/\bdb\b|dumbbell|concentration|split squat/.test(n)||/^db_|conc_curl|rdl/.test(id)) return 5; if(/smith/.test(n)) return 10; return 5} // Matrix machines at Planet Fitness have a 5 lb add-on, so machines always go up 5
 // reps the last set needs before going up: 8, or the bottom of the range if that's higher (e.g. 10 on a 10–15 calf raise);
@@ -420,7 +423,7 @@ function stretchDone(){const D=day(); D.stretch=true; touch(AD()); persist(); re
 /* ---------- strength class ---------- */
 // Intermediate 1-rep max (lb) from Strength Level's community standards (strengthlevel.com, checked Dec 2026), men / women.
 // Those are for the average lifter's bodyweight (about 172 lb men, 145 lb women), so each is scaled to your bodyweight by
-// (bw / avg)^0.67: lighter lifters move less in absolute terms but more per pound, the way the site's own bodyweight tables bend.
+// (bw / avg)^0.9, fitted to the site's own bodyweight tables (e.g. tricep pushdown, men: 79 lb at 110 lb bodyweight vs 119 lb on average).
 // Dumbbell standards are per dumbbell; unilateral ones are per side.
 const STD={chest_press:[194,83],smith_bench:[207,108],smith_incline:[186,97],chest_fly:[192,89],machine_row:[222,124],cable_row:[187,105],
   pulldown:[180,103],machine_ohp:[166,72],db_ohp:[71,34],machine_lateral:[126,48],face_pull:[101,73],rev_fly:[141,67],dip_machine:[236,132],
@@ -443,7 +446,7 @@ function stdKey(id,name){const n=(name||"").toLowerCase();
   if(/dip|tricep machine/.test(n)) return "dip_machine"; if(/pushdown/.test(n)) return "pushdown"; if(/overhead.*ext/.test(n)) return /cable/.test(n)?"overhead_ext":null;
   if(/preacher/.test(n)) return /db|dumbbell/.test(n)?"preacher_db":null; if(/curl machine|machine curl/.test(n)) return "machine_curl"; if(/concentration/.test(n)) return /machine/.test(n)?null:"conc_curl";
   if(/bench curl|incline.*curl/.test(n)) return "incline_db_curl"; if(/(db|dumbbell) curl|bicep curl/.test(n)) return "db_curl";
-  if(/hip thrust|glute lift|calf/.test(n)) return null; // machine doesn't match the standard's equipment if(/adduct/.test(n)) return "adduction"; if(/abduct/.test(n)) return "abduction";
+  if(/hip thrust|glute lift|calf/.test(n)) return null; /* machine doesn't match the standard's equipment */ if(/adduct/.test(n)) return "adduction"; if(/abduct/.test(n)) return "abduction";
   if(/\brdl\b|romanian/.test(n)) return /db|dumbbell/.test(n)?"db_rdl":null; return null}
 // Strength Level levels are percentiles of lifters who log there: beginner 5%, novice 20%, intermediate 50%, advanced 80%, elite 95%
 const PCTL=[[0,0],[.35,5],[.66,20],[1,50],[1.37,80],[1.8,95],[2.3,99]];
@@ -455,16 +458,16 @@ function strengthClass(){
   for(const c of codes) for(const e of (pl.sessions[c]||{}).ex||[]){const id=e[0], nm=nameOf(id)||e[1], k=stdKey(id,nm); if(!k) continue;
     const h=history(id); let est=h.length?best(h[h.length-1].sets):(e[2]?e1rm(e[2],Math.round((e[4]+e[5])/2)):null); if(!est) continue;
     est=realW(id,est);
-    if(/each (arm|leg)|one.arm|single/i.test(nm)&&!STD_PER_SIDE.has(k)) est*=2; // one side at a time on a machine whose standard is both sides
+    if(/each (arm|leg)|one.arm|single/i.test(nm)&&!STD_PER_SIDE.has(k)&&loadX(id)<2) est*=2; // one side at a time on a machine whose standard is both sides
     if(est>(best_[k]||0)){best_[k]=est; (strengthClass.nm=strengthClass.nm||{})[k]=nm}}
-  const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))):[];
+  const ratios=bwLb?Object.entries(best_).map(([k,est])=>est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.9))):[];
   if(!ratios.length||!bwKg) return {score:null,name:"Unranked",next:"Novice",pct:0,p:.1,why:bwKg?"Log a session to get your class":"Weigh in and log a session to get your class"};
   ratios.sort((a,b)=>a-b); const trim=ratios.length>4?ratios.slice(1,-1):ratios; const score=trim.reduce((a,b)=>a+b,0)/trim.length;
   let i=0; while(i<CLASSES.length-1&&score>=CLASSES[i+1][0]) i++;
   const lo=CLASSES[i][0], hi=i<CLASSES.length-1?CLASSES[i+1][0]:lo+.5;
   return {score,name:CLASSES[i][1],next:i<CLASSES.length-1?CLASSES[i+1][1]:null,pct:Math.min(100,(score-lo)/(hi-lo)*100),p:Math.max(.05,Math.min(1,(score-.5)/1.5)),i,n:ratios.length,
-    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67))])),
-    det:Object.entries(best_).map(([k,est])=>{const tg=STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.67); return {k,name:strengthClass.nm[k],est,target:tg,r:est/tg}}).sort((a,b)=>b.r-a.r)};
+    lifts:Object.fromEntries(Object.entries(best_).map(([k,est])=>[k,est/(STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.9))])),
+    det:Object.entries(best_).map(([k,est])=>{const tg=STD[k][fi]*Math.pow(bwLb/STD_BW[fi],0.9); return {k,name:strengthClass.nm[k],est,target:tg,r:est/tg}}).sort((a,b)=>b.r-a.r)};
 }
 
 /* ---------- rest timer between sets ---------- */
@@ -591,8 +594,8 @@ let av=null, avFor=null, lastP=null;
 function renderHero(animate){const g=growth(); const C=strengthClass(); g.p=C.p;
   if(!av||avFor!==me.id){if(av&&av.destroy) av.destroy(); av=Avatar.mount($("#lifter"),me.avatar,g.p); avFor=me.id; lastP=g.p}
   else if(Math.abs(g.p-lastP)>0.0005){av.set(g.p,!!animate); lastP=g.p}
-  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`Stronger than ~${fmt(pctOf(C.score),0)}% of lifters · ${fmt(C.score*100,0)}% of intermediate`:""; $("#xpbar").style.width=C.pct+"%";
-  $("#xp-note").textContent=C.score==null?C.why:(C.next?`${fmt(C.pct)}% of the way to ${C.next}`:"Top class")+` · Level ${g.level} · ${g.prs} PRs`; g.cls=C; return g}
+  $("#lvl").textContent=C.name; $("#lvl-name").textContent=C.score?`Beats ~${fmt(pctOf(C.score),0)}% of lifters`:""; $("#xpbar").style.width=C.pct+"%";
+  $("#xp-note").textContent=C.score==null?C.why:(C.next?`${fmt(C.pct)}% to ${C.next}`:"Top class")+` · ${g.prs} PRs`; g.cls=C; return g}
 function celebrate(){const w=$("#figwrap"); if(av) av.flex();
   for(let i=0;i<10;i++){const s=document.createElement("span"); s.className="spark"; s.textContent=["✦","★","•"][i%3];
     s.style.left=(50+Math.random()*20-10)+"%"; s.style.top="45%"; s.style.color=i%2?"var(--red)":"var(--steel)";
