@@ -280,11 +280,13 @@ const hms=min=>{const s=Math.round(min*60); return `${Math.floor(s/60)}:${String
 const VO2_BANDS={m:[[0,"Building"],[36,"Fair"],[42,"Good"],[48,"Very good"],[54,"Excellent"]],f:[[0,"Building"],[31,"Fair"],[36,"Good"],[41,"Very good"],[47,"Excellent"]]};
 const vo2Band=v=>{const B=VO2_BANDS[me&&me.avatar==="f"?"f":"m"]; let i=0; while(i<B.length-1&&v>=B[i+1][0]) i++; return {name:B[i][1],next:B[i+1]?B[i+1]:null}};
 function cardioSeries(){return runDays().map(d=>({d,v:runVO2(db.days[d])})).filter(p=>p.v)}
+// your current score = the middle of your last 3 runs: one run done at a different pace or interval length can't swing it
+function cardioNow(S){const t=S.slice(-3).map(p=>p.v).sort((a,b)=>a-b); return t.length===2?Math.round((t[0]+t[1])/2*10)/10:t[Math.floor(t.length/2)]}
 const BAND_C=["#e5482f","#f0a32c","#d4c63a","#3fae7a","#2fb4b0"];
 function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSeries(), B=VO2_BANDS[me&&me.avatar==="f"?"f":"m"];
   const head=`<div class="ch"><h3>Cardio</h3><span class="sp"></span><span class="mute small">estimated VO2 max</span></div>`;
   if(!S.length){el.innerHTML=head+`<div class="empty"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="var(--steel)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a2 2 0 1 0 0-.1M7 21l3-6 3 2v5M10 15l1-5 4 3 3-1M6 12l3-3 3 1"/></svg><div>Log a run with its <b style="color:var(--ink)">distance and time</b> and your cardio score shows up here, with predicted 5K and 10K times.</div></div>`; return}
-  const last=S[S.length-1], first=S[0], best=Math.max(...S.map(p=>p.v)); let bi=0; while(bi<B.length-1&&last.v>=B[bi+1][0]) bi++;
+  const last={d:S[S.length-1].d,v:cardioNow(S)}, first=S[0], best=Math.max(...S.map(p=>p.v)); let bi=0; while(bi<B.length-1&&last.v>=B[bi+1][0]) bi++;
   const bc=BAND_C[bi], nxt=B[bi+1], lo0=bi?B[bi][0]:Math.min(B[1][0]-8,Math.floor(last.v)-1), pct=nxt?Math.max(4,Math.min(100,(last.v-lo0)/(nxt[0]-lo0)*100)):100;
   // gauge: a half ring split into the bands, with a marker at your score
   const gmin=B[1][0]-10, gmax=B[B.length-1][0]+8, ang=v=>Math.PI*(1-(Math.max(gmin,Math.min(gmax,v))-gmin)/(gmax-gmin)), R=62, cx=75, cy=80;
@@ -304,7 +306,7 @@ function renderCardio(){const el=$("#cardio"); if(!el) return; const S=cardioSer
    ${S.length>1?`<div class="tr"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bc}" stop-opacity=".35"/><stop offset="1" stop-color="${bc}" stop-opacity="0"/></linearGradient></defs>${bandLines}
      <path d="${line} L${X(S.length-1)},${H-pb} L${X(0)},${H-pb} Z" fill="url(#cg)"/><path d="${line}" fill="none" stroke="${bc}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
      <circle cx="${X(S.length-1)}" cy="${Y(last.v)}" r="4.5" fill="${bc}"/><text x="2" y="${H-4}" font-size="10" fill="var(--mute)">${fmtD(first.d)}</text><text x="${W-2}" y="${H-4}" text-anchor="end" font-size="10" fill="var(--mute)">${fmtD(last.d)}</text></svg></div>`:""}
-   <p class="foot">Best ${fmt(best,1)} · from ${S.length} run${S.length>1?"s":""} · estimated from pace</p>`}
+   <p class="foot">Middle of your last 3 runs · latest ${fmt(S[S.length-1].v,1)} · best ${fmt(best,1)}</p>`}
 const pace=(km,min)=>{if(!(km>0&&min>0)) return "—"; const m=SPU()==="mph", s=Math.round(min*60/(m?km/1.609344:km)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}/${m?"mi":"km"}`};
 const dist=km=>SPU()==="mph"?`${fmt(km/1.609344,2)} mi`:`${fmt(km,1)} km`;
 function renderRun(box,D){const step=D.run&&D.done?D.run.step:runStep(AD()); const R0=RP()[step]; const r=D.run||{};
