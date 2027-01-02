@@ -363,14 +363,15 @@ function rnCue(kind,secs,sp){try{if(navigator.audioSession) navigator.audioSessi
 const PUSH_KEY="BAVigSfO2Ji1rsaF01n7UvcHkPsW2MIGQjXOyO4sISKMLPoulXIT8Eh2bExf9pPlixZmSFjO0VhhLCLhbWK0ZmU";
 const u8=b=>{const s=atob((b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(s,c=>c.charCodeAt(0))};
 async function pushWrite(fn,file){if(!cfg||!cfg.token) return; const path=`push/${file||me.id}.json`;
-  for(let k=0;k<3;k++){let sha=null,cur={subs:[]}; try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(r.ok){const j=await r.json(); sha=j.sha; cur=JSON.parse(b64d(j.content))}}catch(e){}
+  for(let k=0;k<6;k++){if(k) await new Promise(r=>setTimeout(r,300+Math.random()*900*k)); let sha=null,cur={subs:[]}; try{const r=await fetch(api(path),{headers:HDR(),cache:"no-store"}); if(r.ok){const j=await r.json(); sha=j.sha; cur=JSON.parse(b64d(j.content))}}catch(e){}
     const next=fn(cur); const p=await fetch(api(path),{method:"PUT",headers:HDR(),body:JSON.stringify({message:`${me.id}: run pop-ups`,content:b64e(JSON.stringify({...next,t:Date.now()},null,1)),...(sha?{sha}:{})})});
-    if(p.ok) return true; if(p.status!==409&&p.status!==422) return false}}
+    if(p.ok) return true; if(p.status!==409&&p.status!==422) return false} return false}
 // Standby: opening a run day starts the GitHub job early (it takes a minute or two to spin up), so it's already
 // waiting when you tap Start. Start only writes push/<id>-run.json, which the waiting job checks every few seconds.
 const SBY=()=>{try{return +localStorage.getItem("gym.sby."+me.id)||0}catch(e){return 0}};
-async function pushStandby(sj){if(!sj&&Date.now()-SBY()<45*60e3) return; try{localStorage.setItem("gym.sby."+me.id,Date.now())}catch(e){}
-  await pushWrite(cur=>({subs:sj?[sj,...(cur.subs||[]).filter(x=>x.endpoint!==sj.endpoint)].slice(0,4):(cur.subs||[]),standby:Date.now()}))}
+async function pushStandby(sj){if(!sj&&Date.now()-SBY()<45*60e3) return;
+  const ok=await pushWrite(cur=>({subs:sj?[sj,...(cur.subs||[]).filter(x=>x.endpoint!==sj.endpoint)].slice(0,4):(cur.subs||[]),standby:Date.now()}));
+  if(ok) try{localStorage.setItem("gym.sby."+me.id,Date.now())}catch(e){} return ok}
 function pushReady(){try{if(rnI<0&&window.Notification&&Notification.permission==="granted"&&window.PushManager) pushStandby().catch(()=>{})}catch(e){}}
 function pushArm(segs,t0){
   if(!("Notification" in window)||!("serviceWorker" in navigator)||!window.PushManager){toast("Pop-ups need the app added to your home screen"); return}
