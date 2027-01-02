@@ -68,7 +68,10 @@ const RUN_PLAN=[
  {wk:"NHS week 6 · run 1",iv:[5,3,8,3,5],goal:"5K"},{wk:"NHS week 6 · run 2",iv:[10,3,10],goal:"5K"},{wk:"NHS week 6 · run 3",iv:[25],goal:"5K"},
  ...[7,8,9].map(w=>({wk:`NHS week ${w}`,iv:[w===7?25:w===8?28:30],goal:"5K"})),
  {wk:"Graduation",t:"5K run",d:"Your first 5K. Steady pace, finish strong.",goal:"5K",km:5},
- ...[[5.5],[6],[6.5],[5,1],[7],[7.5],[8],[6,1],[8.5],[9],[9.5]].map(([km,easy])=>({t:`${km} km easy${easy?" (lighter week)":""}`,d:easy?"A lighter week to recover.":"Easy, conversational pace.",goal:"10K",km})),
+ // At one run a week, a 5K base comes first (the Couch to 5K community's advice before moving up), then the long run grows about
+ // half a km a week with a lighter week every fourth, the Bridge to 10K pattern stretched for one run a week. 10K lands in late summer / fall.
+ ...[1,2,3,4].map(i=>({wk:"5K base",t:"5 km easy",d:i<4?"Same 5K, a little more relaxed each week. This builds the base for 10K.":"Last base week. Next week the distance starts growing.",goal:"5K",km:5})),
+ ...[[5.5],[6],[6.5],[5,1],[7],[7.5],[8],[6,1],[8.5],[9],[7,1],[9.5],[10,0,1]].filter(x=>!x[2]).map(([km,easy])=>({wk:"10K build",t:`${km} km easy${easy?" (lighter week)":""}`,d:easy?"A lighter week to recover.":"Easy, conversational pace.",goal:"10K",km})),
  {t:"10K run",d:"Your first 10K. Start slow, finish strong.",goal:"10K",km:10}];
 const half=x=>String(x).replace(".5","½");
 function decoRun(st){ if(!st.iv) return st; const runs=st.iv.filter((_,i)=>i%2===0), walks=st.iv.filter((_,i)=>i%2);
