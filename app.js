@@ -1232,7 +1232,11 @@ function mergeDay(x,y){if(!x) return y; if(!y) return x; const nw=(y.t||0)>(x.t|
   const out={...N,sets}; for(const k of ["watchNudged"]) if(O[k]&&!(k in N)) out[k]=O[k];
   if(O.done&&!N.done&&Object.values(O.sets||{}).some(a=>cnt(a))) {out.done=O.done; if(O.session) out.session=O.session; if(O.sessionName) out.sessionName=O.sessionName}
   return out}
-function merge(a,b){if(!b) return a; const out={...a,wraps:{...((b&&b.wraps)||{}),...(a.wraps||{})},varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
+// quarterly reviews: merge each quarter field by field, and once "seen" flags are set they stay set on every device
+function mergeWraps(A,B){A=A||{}; B=B||{}; const o={};
+  for(const k of new Set([...Object.keys(A),...Object.keys(B)])){const x=A[k]||{}, y=B[k]||{}, nx=(x.at||"")>=(y.at||"");
+    o[k]={...(nx?y:x),...(nx?x:y)}; for(const f of ["seen","seenDone","final"]) if(x[f]||y[f]) o[k][f]=true} return o}
+function merge(a,b){if(!b) return a; const out={...a,wraps:mergeWraps(a.wraps,b&&b.wraps),varPref:{...((b&&b.varPref)||{}),...(a.varPref||{})},days:{...a.days},names:{...(a.names||{}),...(b.names||{})}};
   for(const [d,v] of Object.entries(b.days||{})) out.days[d]=mergeDay(out.days[d],v);
   // plan: the newer one wins field by field, but anything the newer device simply doesn't have yet (a session, the vacation,
   // a setting) is kept from the other side, so an out-of-date phone or iPad can't wipe the real plan. Deleted sessions are remembered in plan.dead.
