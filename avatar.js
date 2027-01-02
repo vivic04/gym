@@ -27,12 +27,12 @@ function build(o){
   const {p,sex,id}=o; const f=sex==="f"; const d=dims(p,f); const {q,sw,delt,chest,rib,waist,hips,arm,fore,thigh,calf,neck,hx}=d;
   const cx=55, G="c"+id;
   const skin=f?"#bd8461":"#c48d69", skinS=f?"#a26c4d":"#a97552";
-  const top=f?"#b87786":"#3a3e45", topS=f?"#9f6170":"#2b2e34";
-  const bot=f?"#a46676":"#1f2125", botS=f?"#8a5262":"#151618", hair="#1d1816", ink="#241d1a";
+  const top=f?"#2a2a30":"#3a3e45", topS=f?"#18181c":"#2b2e34";
+  const bot=f?"#e7a0b6":"#1f2125", botS=f?"#c97f98":"#151618", hair="#1d1816", ink="#241d1a";
   // cel shading: flat base with a soft-edged shade on the right
   const cel=(id2,a,b)=>`<linearGradient id="${G}${id2}" x1="0" x2="1"><stop offset=".5" stop-color="${a}"/><stop offset=".78" stop-color="${b}"/></linearGradient>`;
   const defs=`<defs>${cel("s",skin,skinS)}${cel("t",top,topS)}${cel("b",bot,botS)}
-   <clipPath id="${G}c1"><rect x="0" y="${f?39.5:36}" width="110" height="${f?16.5:44}"/></clipPath>
+   <clipPath id="${G}c1"><rect x="0" y="${f?34:36}" width="110" height="${f?24:44}"/></clipPath>
    <clipPath id="${G}c2"><rect x="0" y="${f?72.5:77.5}" width="110" height="${f?60:23}"/></clipPath></defs>`;
   const S=`url(#${G}s)`;
   const torso=tube([[cx,33,neck],[cx,38.5,sw*0.92],[cx,47,chest],[cx,60,rib],[cx,72,waist],[cx,82,hips]]);
@@ -40,13 +40,14 @@ function build(o){
   const legs=tube(legPts(-1))+tube(legPts(1));
   const shoe=s=>{const x=cx+s*(hx+0.2);return `<g transform="translate(${F(x)} 0) scale(${s} 1)"><path d="M-3.8,130.8 C-4,128 -2.6,126.4 -0.5,126.3 C2,126.2 4,127.6 5.8,129.4 C6.6,130.2 6.2,131 5.4,131 Z" fill="#f4f3f0" stroke="#c9c6c0" stroke-width=".35"/><path d="M-3.9,130.2 L6.1,130.2 C6.2,130.7 5.9,131.1 5.3,131.1 L-3.7,131.1Z" fill="#d9d6d0"/><path d="M-3.7,129.9 C-3.9,128.6 -3.4,127.6 -2.4,127.2 L-2,129.9Z" fill="${f?"#f0a6b4":"#d9d6d0"}"/></g>`};
   const tee=f?`<g clip-path="url(#${G}c1)"><path d="${torso}" fill="url(#${G}t)"/></g>
-      <path d="M${F(cx-chest*0.6)},40.4 L${F(cx-sw*0.6)},36.9 M${F(cx+chest*0.6)},40.4 L${F(cx+sw*0.6)},36.9" stroke="${top}" stroke-width="1.9" stroke-linecap="round"/>`
+      <path d="M${cx-4.6},34.6 Q${cx},40.4 ${cx+4.6},34.6" fill="${skin}"/>
+      <path d="M${F(cx-rib*0.98)},57.6 Q${cx},58.8 ${F(cx+rib*0.98)},57.6" stroke="#4a4a52" stroke-width=".55" fill="none"/>`
     :`<g clip-path="url(#${G}c1)"><path d="${torso}" fill="url(#${G}t)"/></g>
       <path d="M${cx-5.4},36 Q${cx},43.2 ${cx+5.4},36" fill="${skin}"/>
       <path d="M${F(cx-sw*0.6)},37 Q${F(cx-sw*0.96)},46 ${F(cx-chest*0.84)},55 M${F(cx+sw*0.6)},37 Q${F(cx+sw*0.96)},46 ${F(cx+chest*0.84)},55" stroke="${skin}" stroke-width="${F(1.2+q*0.7)}" fill="none"/>
       ${q>0.3?`<path d="M${F(cx-chest*0.6)},${F(50+q*2)} Q${F(cx-chest*0.3)},${F(53+q*2.5)} ${cx},${F(51+q*1.2)} Q${F(cx+chest*0.3)},${F(53+q*2.5)} ${F(cx+chest*0.6)},${F(50+q*2)}" stroke="${topS}" stroke-opacity="${F((q-0.3)*1.1)}" stroke-width="1" fill="none" stroke-linecap="round"/>`:""}`;
   const shorts=`<g clip-path="url(#${G}c2)"><path d="${torso}" fill="url(#${G}b)"/><path d="${legs}" fill="url(#${G}b)"/></g>
-    ${f?"":`<path d="M${F(cx-hx-thigh*0.86)},84 L${F(cx-hx-thigh*0.95)},99.4 M${F(cx+hx+thigh*0.86)},84 L${F(cx+hx+thigh*0.95)},99.4" stroke="#5a5e66" stroke-opacity=".9" stroke-width=".6"/>`}${f?`<path d="M${F(cx-hx-thigh*0.8)},86 Q${F(cx-hx-thigh*0.55)},100 ${F(cx-hx-3.2)},112 M${F(cx+hx+thigh*0.8)},86 Q${F(cx+hx+thigh*0.55)},100 ${F(cx+hx+3.2)},112 M${cx-9},76 Q${cx},79.5 ${cx+9},76" stroke="${top}" stroke-opacity=".8" stroke-width=".6" fill="none"/>`:""}`;
+    ${f?"":`<path d="M${F(cx-hx-thigh*0.86)},84 L${F(cx-hx-thigh*0.95)},99.4 M${F(cx+hx+thigh*0.86)},84 L${F(cx+hx+thigh*0.95)},99.4" stroke="#5a5e66" stroke-opacity=".9" stroke-width=".6"/>`}${f?`<path d="M${F(cx-hx-thigh*0.8)},86 Q${F(cx-hx-thigh*0.55)},100 ${F(cx-hx-3.2)},112 M${F(cx+hx+thigh*0.8)},86 Q${F(cx+hx+thigh*0.55)},100 ${F(cx+hx+3.2)},112 M${cx-9},76 Q${cx},79.5 ${cx+9},76" stroke="${botS}" stroke-opacity=".8" stroke-width=".6" fill="none"/>`:""}`;
   const head=`
     <path d="${tube([[cx,26,neck],[cx,35,neck]])}" fill="${skinS}"/>
     <circle cx="${cx-9.6}" cy="21" r="2.1" fill="${skin}"/><circle cx="${cx+9.6}" cy="21" r="2.1" fill="${skinS}"/>
@@ -69,11 +70,12 @@ function build(o){
   const ponytail=f?`<g data-part="pony"><path d="M${cx-10.4},12 C${cx-14.6},20 ${cx-13},28 ${cx-15.6},36 C${cx-17.8},43 ${cx-14},48 ${cx-16.4},55 C${cx-13},57.4 ${cx-9},55.6 ${cx-7.6},52 L${cx+7.6},52 C${cx+9},55.6 ${cx+13},57.4 ${cx+16.4},55 C${cx+14},48 ${cx+17.8},43 ${cx+15.6},36 C${cx+13},28 ${cx+14.6},20 ${cx+10.4},12 C${cx+6},6 ${cx-6},6 ${cx-10.4},12Z" fill="${hair}"/></g>`:"";
   // a lock of her hair falls in front of one shoulder
   const lock=f?`<path d="M${cx+10.4},23 C${cx+13.4},28 ${cx+11.6},33 ${cx+13.6},38 C${cx+15},42 ${cx+13},47 ${cx+14},51 C${cx+11.6},49 ${cx+10.6},45 ${cx+11.2},41 C${cx+9.8},36 ${cx+10.6},31 ${cx+9.4},27Z" fill="${hair}"/>`:"";
+  const SL=f?`url(#${G}t)`:S, cuff=f?`<path d="M-2.6,14.2 L2.6,14.2" stroke="#4a4a52" stroke-width=".6"/>`:"";
   const armG=s=>{const K=s<0?"L":"R"; const lower=tube([[0,0,arm*0.8],[0,6,fore],[0,15,2.4]]);
     return `<g data-part="sh${K}" transform="translate(${F(cx+s*sw)} 39.5)"><g data-part="arm${K}" transform="rotate(${F(-s*d.base)})">
-      <path data-part="up${K}" d="${upperPath(d,s,0)}" fill="${S}"/>
-      <g transform="translate(0 16.5)"><g data-part="fo${K}" transform="rotate(${F(-s*4)})"><path d="${lower}" fill="${S}"/><ellipse cx="0" cy="17.8" rx="2.7" ry="3.2" fill="${s<0?skin:skinS}"/></g></g>
-      <ellipse cx="0" cy="1" rx="${F(delt)}" ry="${F(delt*1.06)}" fill="${S}"/>
+      <path data-part="up${K}" d="${upperPath(d,s,0)}" fill="${SL}"/>
+      <g transform="translate(0 16.5)"><g data-part="fo${K}" transform="rotate(${F(-s*4)})"><path d="${lower}" fill="${SL}"/>${cuff}<ellipse cx="0" cy="17.8" rx="2.7" ry="3.2" fill="${s<0?skin:skinS}"/></g></g>
+      <ellipse cx="0" cy="1" rx="${F(delt)}" ry="${F(delt*1.06)}" fill="${SL}"/>
     </g></g>`};
   return `${defs}<ellipse cx="${cx}" cy="131.2" rx="${F(18+q*6)}" ry="2.8" fill="#000" opacity=".1"/>
    <g transform="${f?`translate(${cx} 131) scale(.92) translate(${-cx} -131)`:""}"><g data-part="root">${ponytail}
